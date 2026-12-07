@@ -251,6 +251,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .page-head h1{font-size:clamp(2rem,3.5vw,3.35rem);line-height:1.14;margin-bottom:11px}
 .page-head .muted{max-width:56ch;line-height:1.75}
 .page-head>.eyebrow{display:block;margin-bottom:13px;color:var(--muted)}
+.page-head>.eyebrow,.search-step,.live-pill,.sidebar-label{display:none!important}
 .app-footer{border-color:var(--line);color:var(--muted)}
 .mobile-nav{background:var(--page);border-top:1px solid var(--line);box-shadow:none}
 .mobile-nav .nav-item{justify-content:center;gap:0;padding:8px 2px;font-size:.66rem}
