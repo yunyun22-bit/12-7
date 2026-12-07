@@ -1,0 +1,42 @@
+# 中央大學校園交友平台｜前端原型
+
+本專案依據 [最終系統規格書](./最終系統規格書.md) 實作，使用原生 HTML、CSS 與 JavaScript ES Modules。介面以虛構資料呈現，不會連接 Firebase、寄送電子郵件或呼叫外部 AI API。
+
+## 本機執行
+
+請勿直接以 `file://` 開啟 `index.html`；瀏覽器可能阻擋 JavaScript 模組載入。Windows 可雙擊專案根目錄的 `開啟原型.cmd`，它會啟動本機伺服器並開啟預覽頁。需安裝 Node.js。
+
+也可在專案根目錄執行：
+
+```powershell
+node scripts/serve.mjs
+```
+
+再以瀏覽器開啟 `http://127.0.0.1:4173`。
+
+## 功能測試
+
+```powershell
+node --test
+```
+
+測試使用 Node.js 內建測試執行器，不需安裝套件。
+
+## GitHub Pages
+
+`main` 分支更新時，`.github/workflows/deploy-pages.yml` 會自動部署靜態前端。部署完成後網址為 `https://yunyun22-bit.github.io/12-7/`。
+
+首次部署前，請在 repository 的 **Settings → Pages → Build and deployment → Source** 選擇 **GitHub Actions**。官方部署流程需要先將 Pages 發佈來源設為 GitHub Actions。
+
+## 檔案導覽
+
+- `index.html`：應用程式入口。
+- `styles.css`：介面設計系統與 RWD 樣式。
+- `src/app.js`：頁面呈現、導覽與互動事件。
+- `src/services/app-service.js`：前端功能規則與模擬服務。
+- `src/data/data-access.js`：本機資料存取介面。
+- `src/data/mock-data.js`：原型虛構資料。
+- `tests/functional.test.mjs`：功能規則驗收測試。
+- `assets/ui-mockup.png`：系統模擬 UI 圖。
+
+目前資料存在瀏覽器 `localStorage`，僅供原型試用。正式版須依規格書改接 Firebase Authentication、Cloud Firestore 及安全的學生信箱驗證服務。

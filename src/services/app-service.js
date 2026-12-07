@@ -1,0 +1,115 @@
+import { repository } from '../data/data-access.js';
+
+const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+const clock = () => new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+export const service = {
+  state: () => repository.state,
+  signInGoogle(email = 'student.demo@gmail.com') {
+    repository.state.session = { googleEmail: email, verifiedStudentEmail: null, verified: false };
+    repository.save();
+  },
+  requestStudentVerification(email) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('請輸入有效的學生信箱格式。');
+    repository.state.session.pendingStudentEmail = email;
+    repository.save();
+  },
+  verifyStudentEmail() {
+    const session = repository.state.session;
+    if (!session?.pendingStudentEmail) throw new Error('請先填寫學生信箱。');
+    session.verifiedStudentEmail = session.pendingStudentEmail;
+    session.verified = true;
+    repository.save();
+  },
+  signOut() { repository.state.session = null; repository.save(); },
+  updateProfile(changes) { Object.assign(repository.state.profile, changes); repository.save(); },
+  updatePrivacy(key, value) { repository.state.profile.privacy[key] = value; repository.save(); },
+  setTheme(theme) { repository.state.theme = theme; repository.state.profile.theme = theme; repository.save(); },
+  skipCandidate(id) {
+    if (!repository.state.session?.verified) throw new Error('請先完成學生信箱驗證。');
+    if (!repository.state.dismissed.includes(id)) repository.state.dismissed.push(id);
+    repository.save();
+  },
+  sendInvite(id) {
+    if (!repository.state.session?.verified) throw new Error('請先完成學生信箱驗證。');
+    const person = repository.state.candidates.find((p) => p.id === id);
+    if (!person) throw new Error('找不到這位同學。');
+    if (repository.state.outgoingInvites.some((x) => x.personId === id && x.status === 'pending')) throw new Error('你已送出邀請，請等待對方回覆。');
+    repository.state.outgoingInvites.unshift({ id: makeId('i'), personId: id, nickname: person.nickname, avatar: person.avatar, major: `${person.major}・${person.year}`, shared: person.shared, sentAt: Date.now(), status: 'pending' });
+    if (!repository.state.dismissed.includes(id)) repository.state.dismissed.push(id);
+    repository.save();
+  },
+  cancelInvite(id) { const x = repository.state.outgoingInvites.find((r) => r.id === id); if (x?.status === 'pending') x.status = 'cancelled'; repository.save(); },
+  respondToRequest(id, accept) {
+    const req = repository.state.requests.find((item) => item.id === id);
+    if (!req || req.status !== 'pending') return;
+    req.status = accept ? 'accepted' : 'declined';
+    if (accept && !repository.state.friends.some((friend) => friend.nickname === req.nickname)) {
+      repository.state.friends.unshift({ id: makeId('f'), nickname: req.nickname, avatar: req.avatar, last: '你們已成為好友，打聲招呼吧！', time: '剛剛', unread: 0, messages: [] });
+    }
+    repository.save();
+  },
+  sendMessage(friendId, text) {
+    const friend = repository.state.friends.find((item) => item.id === friendId);
+    if (!friend) throw new Error('目前無法傳送訊息。');
+    const message = { id: makeId('m'), from: 'me', text, time: clock(), sentAt: Date.now() };
+    friend.messages.push(message);
+    friend.last = text;
+    friend.time = message.time;
+    repository.save();
+    return message;
+  },
+  sendGroupMessage(activityId, text) {
+    const activity = repository.state.activities.find((item) => item.id === activityId);
+    if (!activity?.joined || activity.status !== 'open') throw new Error('只有活動成員可在活動期間傳訊。');
+    activity.messages ||= [];
+    activity.messages.push({ id: makeId('gm'), from: 'me', nickname: repository.state.profile.nickname, avatar: repository.state.profile.avatar, text, time: clock() });
+    repository.save();
+  },
+  recallMessage(friendId, messageId) {
+    const friend = repository.state.friends.find((item) => item.id === friendId);
+    const message = friend?.messages.find((item) => item.id === messageId);
+    if (!message || message.from !== 'me') throw new Error('只能收回自己送出的訊息。');
+    if (Date.now() - message.sentAt > 5 * 60 * 1000) throw new Error('訊息送出超過 5 分鐘，無法收回。');
+    message.text = '你收回了一則訊息';
+    message.recalled = true;
+    if (friend.messages.at(-1)?.id === messageId) friend.last = '你收回了一則訊息';
+    repository.save();
+  },
+  markRead(friendId) {
+    const friend = repository.state.friends.find((item) => item.id === friendId);
+    if (friend) { friend.unread = 0; repository.save(); }
+  },
+  joinActivity(id) {
+    const activity = repository.state.activities.find((item) => item.id === id);
+    if (!activity || activity.status !== 'open') throw new Error('活動目前無法加入。');
+    activity.joinRequests ||= [];
+    if (activity.joined) { activity.joined = false; activity.members = Math.max(0, activity.members - 1); }
+    else if (activity.joinMode === '審核加入') {
+      if (activity.joinRequests.some((r) => r.userId === 'me' && r.status === 'pending')) throw new Error('加入申請已送出，請等待發起人審核。');
+      activity.joinRequests.push({ id: makeId('jr'), userId: 'me', nickname: repository.state.profile.nickname, avatar: repository.state.profile.avatar, status: 'pending' });
+    } else {
+      if (activity.members >= activity.limit) throw new Error('活動名額已滿。');
+      activity.joined = true; activity.members += 1;
+    }
+    repository.save();
+  },
+  respondActivityRequest(activityId, requestId, accept) {
+    const activity = repository.state.activities.find((item) => item.id === activityId);
+    const request = activity?.joinRequests?.find((item) => item.id === requestId);
+    if (!activity || !request || request.status !== 'pending') return;
+    if (accept && activity.members >= activity.limit) throw new Error('活動名額已滿，無法核准。');
+    request.status = accept ? 'accepted' : 'declined';
+    if (accept) { activity.members += 1; if (request.userId === 'me') activity.joined = true; }
+    repository.save();
+  },
+  cancelActivity(id) { const activity = repository.state.activities.find((item) => item.id === id); if (activity?.host !== repository.state.profile.nickname) throw new Error('只有發起人可取消活動。'); if (activity.status !== 'open') return; activity.status = 'cancelled'; repository.save(); },
+  createActivity(data) {
+    repository.state.activities.unshift({ id: makeId('a'), ...data, members: 1, joined: true, joinRequests: [], messages: [], status: 'open', host: repository.state.profile.nickname });
+    repository.save();
+  },
+  report(target) { repository.state.lastReport = { target, createdAt: new Date().toISOString(), status: 'mock-received' }; repository.save(); },
+  block(id) { repository.state.blocked = [...(repository.state.blocked || []), id]; repository.save(); },
+  pauseDiscovery(value) { repository.state.profile.paused = value; repository.save(); },
+  deleteAccount() { repository.reset(); }
+};

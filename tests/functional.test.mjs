@@ -1,0 +1,119 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+class MemoryStorage {
+  data = new Map();
+  getItem(key) { return this.data.get(key) ?? null; }
+  setItem(key, value) { this.data.set(key, String(value)); }
+  removeItem(key) { this.data.delete(key); }
+}
+
+globalThis.localStorage = new MemoryStorage();
+globalThis.window = { dispatchEvent() {} };
+globalThis.CustomEvent = class CustomEvent { constructor(type) { this.type = type; } };
+const { service } = await import('../src/services/app-service.js');
+
+test('every rendered action has a delegated UI handler', () => {
+  const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  const renderedActions = new Set([...appSource.matchAll(/data-action="([^"]+)"/g)].map(([, action]) => action).filter((action) => !action.includes('${')));
+  const handledActions = new Set([...appSource.matchAll(/case '([^']+)'/g)].map(([, action]) => action));
+  assert.deepEqual([...renderedActions].filter((action) => !handledActions.has(action)), []);
+});
+
+function verifiedSession() {
+  service.deleteAccount();
+  service.signInGoogle('demo.personal@gmail.com');
+  service.requestStudentVerification('demo@ncu.example');
+  service.verifyStudentEmail();
+}
+
+test('authentication requires valid student email before verified session', () => {
+  service.deleteAccount();
+  service.signInGoogle();
+  assert.throws(() => service.requestStudentVerification('not-an-email'), /有效的學生信箱/);
+  service.requestStudentVerification('student@ncu.example');
+  service.verifyStudentEmail();
+  assert.equal(service.state().session.verified, true);
+  assert.equal(service.state().session.googleEmail, 'student.demo@gmail.com');
+  assert.equal(service.state().session.verifiedStudentEmail, 'student@ncu.example');
+});
+
+test('skip and invite are distinct; sent invite can be cancelled and duplicates are blocked', () => {
+  verifiedSession();
+  service.skipCandidate('p1');
+  assert.equal(service.state().outgoingInvites.length, 0);
+  service.sendInvite('p1');
+  assert.equal(service.state().outgoingInvites[0].status, 'pending');
+  assert.throws(() => service.sendInvite('p1'), /已送出邀請/);
+  service.cancelInvite(service.state().outgoingInvites[0].id);
+  assert.equal(service.state().outgoingInvites[0].status, 'cancelled');
+});
+
+test('incoming accept creates a friend; decline does not', () => {
+  verifiedSession();
+  const before = service.state().friends.length;
+  service.respondToRequest('r1', true);
+  service.respondToRequest('r2', false);
+  assert.equal(service.state().requests.find((r) => r.id === 'r1').status, 'accepted');
+  assert.equal(service.state().friends.length, before + 1);
+  assert.ok(service.state().friends.some((f) => f.nickname === '兔小方'));
+  assert.equal(service.state().requests.find((r) => r.id === 'r2').status, 'declined');
+});
+
+test('messages send and recall only within five minutes', () => {
+  verifiedSession();
+  const msg = service.sendMessage('f1', '測試訊息');
+  assert.equal(service.state().friends.find((f) => f.id === 'f1').messages.at(-1).text, '測試訊息');
+  service.recallMessage('f1', msg.id);
+  assert.equal(service.state().friends.find((f) => f.id === 'f1').messages.at(-1).recalled, true);
+  const oldNow = Date.now;
+  try {
+    Date.now = () => oldNow() + 6 * 60 * 1000;
+    const expired = service.sendMessage('f1', '過期訊息');
+    Date.now = () => oldNow() + 12 * 60 * 1000;
+    assert.throws(() => service.recallMessage('f1', expired.id), /超過 5 分鐘/);
+  } finally { Date.now = oldNow; }
+});
+
+test('profile privacy and theme persist in the mock repository', () => {
+  verifiedSession();
+  service.updateProfile({ nickname: '測試小熊', avatar: '🐻', avatarBg: '#eee0ef' });
+  service.updatePrivacy('dorm', 'hidden');
+  service.setTheme('violet');
+  assert.equal(service.state().profile.nickname, '測試小熊');
+  assert.equal(service.state().profile.privacy.dorm, 'hidden');
+  assert.equal(service.state().theme, 'violet');
+  assert.ok(localStorage.getItem('campus-friends-prototype-v1'));
+});
+
+test('free join, approval join, capacity, and group membership are enforced', () => {
+  verifiedSession();
+  service.joinActivity('a2');
+  assert.equal(service.state().activities.find((a) => a.id === 'a2').joined, true);
+  service.joinActivity('a2');
+  assert.equal(service.state().activities.find((a) => a.id === 'a2').joined, false);
+  service.joinActivity('a1'); // Leave the demo host activity.
+  service.joinActivity('a1'); // Submit an approval request.
+  const req = service.state().activities.find((a) => a.id === 'a1').joinRequests.find((r) => r.userId === 'me');
+  assert.equal(req.status, 'pending');
+  service.respondActivityRequest('a1', req.id, true);
+  assert.equal(service.state().activities.find((a) => a.id === 'a1').joined, true);
+  service.state().activities.find((a) => a.id === 'a2').members = 16;
+  assert.throws(() => service.joinActivity('a2'), /名額已滿/);
+  service.sendGroupMessage('a3', '群組測試');
+  assert.equal(service.state().activities.find((a) => a.id === 'a3').messages.at(-1).text, '群組測試');
+  service.joinActivity('a3');
+  assert.throws(() => service.sendGroupMessage('a3', '不可送出'), /只有活動成員/);
+});
+
+test('report, block, and deletion are local mock actions', () => {
+  verifiedSession();
+  service.report('f1');
+  service.block('f1');
+  assert.equal(service.state().lastReport.status, 'mock-received');
+  assert.deepEqual(service.state().blocked, ['f1']);
+  service.deleteAccount();
+  assert.equal(service.state().session, null);
+  assert.equal(localStorage.getItem('campus-friends-prototype-v1'), null);
+});
