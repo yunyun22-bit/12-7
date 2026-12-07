@@ -510,3 +510,24 @@ html[data-theme="dark"] .inbox-item:hover,html[data-theme="dark"] .inbox-item.ch
   .privacy-head,.privacy-row{grid-template-columns:minmax(65px,1fr) minmax(115px,145px) 20px}
   .modal-backdrop{padding:12px}
 }
+
+/* Keep the established typeface while restoring a few calm focal cards. */
+:root{font-family:"DM Sans","Noto Sans TC",system-ui,sans-serif}
+.eyebrow,.auth-card h1,.page-head h1,.brand-mark,.brand-icon,.name-line h2,.name-line h3,
+.welcome-card h3,.aside-card h3,.search-filter-panel .filter-panel-head h2,
+.search-section-heading h3,.results-head h2,.result-info h3,.request-main h3,
+.activity-body h2,.section-title h2,.section-title h3,.profile-summary h2,
+.safety-settings h3,.modal>header h2{font-family:inherit}
+.featured-card,.search-filter-panel,.personal-side .profile-summary{
+  border:1px solid var(--line);
+  background:var(--surface);
+  box-shadow:none;
+}
+.featured-card{padding:18px}
+.search-filter-panel{padding:clamp(18px,3vw,30px);}
+.personal-side .profile-summary{padding:20px}
+@media(max-width:600px){
+  .featured-card{padding:12px}
+  .search-filter-panel{padding:16px}
+  .personal-side .profile-summary{padding:16px}
+}
