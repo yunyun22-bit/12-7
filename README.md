@@ -26,8 +26,11 @@ node --test
 
 個人資料可依學院選擇中央大學學士班科系，並在分組清單中搜尋、複選社團；搜尋頁亦可直接選取科系與社團。`src/data/campus-options.js` 是官方名錄快照（2026-12-07）：30 個學士班選項與 119 個社團項目。名單變動時請依官方頁面更新此檔。
 
+課程可在個人資料與搜尋頁開啟挑選器，以學院篩選，或用課名／課號搜尋並複選。挑選器流程參考 [NCU Course Finder](https://ncucf.zetaraku.dev/)；目前 `src/data/course-catalog.js` 僅含 18 筆本機示範課程，課號為示範值，不是當期正式課程清單或選課功能。
+
 - [中央大學官方教學單位／系所導覽](https://www.ncu.edu.tw/p/17-1000.php?Lang=zh-tw)
 - [中央大學課外活動組社團總覽](https://club.adm.ncu.edu.tw/clubs)
+- [NCU Course Finder（課程挑選介面參考）](https://github.com/zetaraku/NCU-Course-Finder-v6)
 
 ## GitHub Pages
 
@@ -44,6 +47,7 @@ node --test
 - `src/data/data-access.js`：本機資料存取介面。
 - `src/data/mock-data.js`：原型虛構資料。
 - `src/data/campus-options.js`：可選學士科系與官方社團名錄快照。
+- `src/data/course-catalog.js`：本機示範課程清單。
 - `tests/functional.test.mjs`：功能規則驗收測試。
 - `assets/ui-mockup.png`：系統模擬 UI 圖。
 

@@ -14,6 +14,7 @@ globalThis.window = { dispatchEvent() {} };
 globalThis.CustomEvent = class CustomEvent { constructor(type) { this.type = type; } };
 const { service } = await import('../src/services/app-service.js');
 const { majorGroups, clubGroups, catalogUpdatedAt } = await import('../src/data/campus-options.js');
+const { courseCatalog } = await import('../src/data/course-catalog.js');
 
 test('every rendered action has a delegated UI handler', () => {
   const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
@@ -112,6 +113,26 @@ test('profile campus preferences save selectable major and multiple official clu
   assert.match(appSource, /name="clubs" value="\$\{esc\(club\)\}"/);
   assert.match(appSource, /data\.getAll\('clubs'\)/);
   assert.doesNotMatch(appSource, /<input name="major"/);
+});
+
+test('course picker supports searchable local choices by college and title or code', () => {
+  const titles = courseCatalog.map((course) => course.title);
+  assert.equal(courseCatalog.length, 18);
+  assert.equal(new Set(titles).size, titles.length);
+  assert.ok(titles.includes('資料結構'));
+  assert.ok(titles.includes('程式設計'));
+
+  const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  assert.match(appSource, /data-course-filter="college"/);
+  assert.match(appSource, /data-course-filter="query"/);
+  assert.match(appSource, /\$\{course\.title\} \$\{course\.code\}/);
+  assert.match(appSource, /data\.getAll\('courses'\)/);
+  assert.match(appSource, /data\.getAll\('course'\)/);
+  assert.doesNotMatch(appSource, /data-course-filter="(?:instructor|day|credits)"/);
+
+  verifiedSession();
+  service.updateProfile({ courses: ['資料結構', '程式設計'] });
+  assert.deepEqual(service.state().profile.courses, ['資料結構', '程式設計']);
 });
 
 test('free join, approval join, capacity, and group membership are enforced', () => {
