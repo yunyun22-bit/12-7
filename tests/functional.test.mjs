@@ -111,20 +111,27 @@ test('profile campus preferences save selectable major and multiple official clu
 
   const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
   assert.match(appSource, /renderMajorPicker\(p\.major\)/);
-  assert.match(appSource, /searchPlaceholder: '輸入科系或學院搜尋\.\.\.'/);
-  assert.match(appSource, /data-picker-clear/);
-  assert.match(appSource, /role="listbox"/);
-  assert.match(appSource, /event\.key === 'ArrowDown'/);
-  assert.match(appSource, /event\.key === 'Escape'/);
-  assert.match(appSource, /filterSearchablePicker/);
+  assert.match(appSource, /data-action="open-choice-picker" data-choice="\$\{kind\}"/);
+  assert.match(appSource, /先選學院，再選系所/);
+  assert.match(appSource, /function renderChoicePicker\(\)/);
+  assert.match(appSource, /data-action="choose-choice-category"/);
+  assert.match(appSource, /data-choice-search/);
   assert.doesNotMatch(appSource, /<select name="major"/);
   assert.match(appSource, /renderSearchClubPicker\(searchFilters\.club\)/);
-  assert.match(appSource, /searchPlaceholder: '輸入社團名稱或類別搜尋\.\.\.'/);
-  assert.match(appSource, /aria-multiselectable="true"/);
-  assert.match(appSource, /filterClubPicker/);
-  assert.match(appSource, /name="clubs" value="\$\{esc\(club\)\}"/);
+  assert.match(appSource, /renderChoiceField\(\{ id: 'clubs-profile', kind: 'clubs-profile', name: 'clubs', label: '社團', selected, multiple: true/);
   assert.match(appSource, /data\.getAll\('clubs'\)/);
+  assert.match(appSource, /function renderInterestPicker/);
+  assert.match(appSource, /'其他（自行新增）'/);
+  assert.match(appSource, /data\.getAll\('interests'\)/);
   assert.doesNotMatch(appSource, /<input name="major"/);
+});
+
+test('incoming and outgoing invite tabs render from declared navigation state', () => {
+  const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  assert.match(appSource, /let requestTab = 'received'/);
+  assert.match(appSource, /case 'open-requests': requestMode = true; requestTab = 'received'; render\(\)/);
+  assert.match(appSource, /data-action="request-tab" data-value="sent"/);
+  assert.match(appSource, /const list = requestTab === 'received' \? reqs : sent/);
 });
 
 test('course picker supports searchable local choices by college and title or code', () => {
