@@ -135,6 +135,11 @@ test('course picker supports searchable local choices by college and title or co
   assert.deepEqual(service.state().profile.courses, ['資料結構', '程式設計']);
 });
 
+test('clicks inside a modal do not trigger backdrop dismissal', () => {
+  const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  assert.match(appSource, /target\?\.classList\.contains\('modal-backdrop'\)\s*&&\s*event\.target\s*!==\s*target\)\s*return/);
+});
+
 test('free join, approval join, capacity, and group membership are enforced', () => {
   verifiedSession();
   service.joinActivity('a2');

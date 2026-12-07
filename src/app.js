@@ -322,6 +322,7 @@ document.addEventListener('click', (event) => {
   const nav = event.target.closest('[data-nav]');
   if (nav) { event.preventDefault(); requestMode = false; service.state().activeView = nav.dataset.nav; selectedFriendId = null; messageTab = 'friends'; service.state().activeView === 'messages' && (selectedFriendId = service.state().friends[0]?.id || null); render(); return; }
   const target = event.target.closest('[data-action]');
+  if (target?.classList.contains('modal-backdrop') && event.target !== target) return;
   if (target) handleAction(target.dataset.action, target);
 });
 
