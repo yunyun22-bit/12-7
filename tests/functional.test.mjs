@@ -15,6 +15,7 @@ globalThis.CustomEvent = class CustomEvent { constructor(type) { this.type = typ
 const { service } = await import('../src/services/app-service.js');
 const { majorGroups, clubGroups, catalogUpdatedAt } = await import('../src/data/campus-options.js');
 const { courseCatalog } = await import('../src/data/course-catalog.js');
+const { avatarOptions, accessoryOptions } = await import('../src/data/mock-data.js');
 
 test('every rendered action has a delegated UI handler', () => {
   const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
@@ -144,6 +145,19 @@ test('course picker supports searchable local choices by college and title or co
   verifiedSession();
   service.updateProfile({ courses: ['資料結構', '程式設計'] });
   assert.deepEqual(service.state().profile.courses, ['資料結構', '程式設計']);
+});
+
+test('avatar editor offers ten animal emoji and ten emoji accessories overlaid on the character', () => {
+  assert.deepEqual(avatarOptions, ['🦊', '🐱', '🐻', '🐰', '🐼', '🐨', '🦁', '🐯', '🐸', '🐵']);
+  assert.equal(avatarOptions.length, 10);
+  assert.deepEqual(accessoryOptions, ['🧢', '🎩', '👒', '👑', '👓', '🥽', '🎧', '🎀', '🧣', '🌸']);
+  assert.equal(accessoryOptions.length, 10);
+
+  const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  assert.ok(appSource.includes('const avatarCharacter'));
+  assert.ok(appSource.includes('class="avatar-accessory"'));
+  assert.ok(appSource.includes('avatarCharacter(p.avatar, p.accessory)'));
+  assert.ok(appSource.includes("['無', ...accessoryOptions]"));
 });
 
 test('clicks inside a modal do not trigger backdrop dismissal', () => {

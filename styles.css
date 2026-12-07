@@ -88,3 +88,13 @@ html[data-theme="dark"] .club-picker-panel{background:var(--surface);box-shadow:
 .searchable-field button:focus-visible,.club-picker-field button:focus-visible,.searchable-option:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-panel{box-shadow:0 16px 38px rgba(0,0,0,.42)}
 @media(max-width:600px){.searchable-panel,.club-picker-panel{max-height:min(50vh,340px);padding:9px}.searchable-option-list,.club-option-list{max-height:calc(min(50vh,340px) - 82px)}.searchable-trigger,.club-picker-trigger{min-height:42px}.searchable-clear{min-height:42px}}
+.avatar,.featured-avatar,.avatar-preview,.summary-avatar,.modal-avatar{position:relative;overflow:visible}
+.avatar-character{display:block;line-height:1}
+.avatar-accessory{position:absolute;z-index:3;top:20%;left:50%;transform:translate(-50%,-70%);font-size:.58em;line-height:1;filter:drop-shadow(0 2px 2px rgba(30,45,33,.24));white-space:nowrap;pointer-events:none}
+.featured-avatar .avatar-accessory{top:23%;font-size:.34em}
+.avatar-preview .avatar-accessory{top:38%;font-size:2.35rem}
+.summary-avatar .avatar-accessory,.modal-avatar .avatar-accessory{top:22%;font-size:.52em}
+.avatar-preview>b,.summary-avatar i{top:38%;right:auto;left:50%;transform:translate(-50%,-70%)}
+.avatar-option,.accessory-option{display:inline-grid;place-items:center;min-width:39px;height:39px;font-family:system-ui,-apple-system,sans-serif}
+.avatar-option{font-size:1.45rem}
+.accessory-option{font-size:1.25rem}

@@ -51,6 +51,6 @@ export const themes = {
   dark: { label: '深色', main: '#8bbba3', soft: '#293d35', bg: '#18231f' }
 };
 
-export const avatarOptions = ['🦊', '🐱', '🐻', '🐰', '🐥', '🐸', '🙂', '😎', '⭐', '👾'];
-export const accessoryOptions = ['無', '🧢', '👓', '🎧', '🧣', '🎀', '🪽', '✨', '🎒'];
+export const avatarOptions = ['🦊', '🐱', '🐻', '🐰', '🐼', '🐨', '🦁', '🐯', '🐸', '🐵'];
+export const accessoryOptions = ['🧢', '🎩', '👒', '👑', '👓', '🥽', '🎧', '🎀', '🧣', '🌸'];
 export const avatarBackgrounds = ['#dce8cc', '#e8ddc9', '#d9e7ee', '#eee0ef', '#f5ded8', '#d8e2d8', '#f3e6b8', '#26332e'];
