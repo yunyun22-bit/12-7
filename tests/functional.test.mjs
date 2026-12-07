@@ -165,6 +165,13 @@ test('avatar editor offers ten animal emoji and ten emoji accessories overlaid o
   assert.ok(appSource.includes('class="avatar-accessory"'));
   assert.ok(appSource.includes('avatarCharacter(p.avatar, p.accessory)'));
   assert.ok(appSource.includes("['無', ...accessoryOptions]"));
+  const editor = appSource.slice(appSource.indexOf('function avatarEditor()'), appSource.indexOf('function renderCampusProfile('));
+  assert.match(editor, /data-action="avatar-option"/);
+  assert.match(editor, /data-action="accessory-option"/);
+  assert.match(editor, /data-action="avatar-bg"/);
+  assert.doesNotMatch(editor, /open-choice-picker/);
+  assert.match(appSource, /function renderInlineThemeOptions\(\)/);
+  assert.match(appSource, /preview\.outerHTML = `<div class="theme-grid"/);
 });
 
 test('clicks inside a modal do not trigger backdrop dismissal', () => {
@@ -185,12 +192,39 @@ test('free join, approval join, capacity, and group membership are enforced', ()
   assert.equal(req.status, 'pending');
   service.respondActivityRequest('a1', req.id, true);
   assert.equal(service.state().activities.find((a) => a.id === 'a1').joined, true);
+  assert.equal(req.applicantProfile.nickname, service.state().profile.nickname);
+  assert.equal(req.applicantProfile.major, service.state().profile.major);
+  assert.ok(Array.isArray(req.applicantProfile.interests));
   service.state().activities.find((a) => a.id === 'a2').members = 16;
   assert.throws(() => service.joinActivity('a2'), /名額已滿/);
   service.sendGroupMessage('a3', '群組測試');
   assert.equal(service.state().activities.find((a) => a.id === 'a3').messages.at(-1).text, '群組測試');
   service.joinActivity('a3');
   assert.throws(() => service.sendGroupMessage('a3', '不可送出'), /只有活動成員/);
+});
+
+test('activity capacity has no fixed application ceiling; hosts choose the capacity and review applicant basics', () => {
+  verifiedSession();
+  const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  const serviceSource = readFileSync(new URL('../src/services/app-service.js', import.meta.url), 'utf8');
+  const categories = ['讀書學習','運動健身','語言交流','興趣交流','美食探索','戶外活動','校園生活','志工服務'];
+  assert.ok(categories.every((category) => appSource.includes(`'${category}'`)));
+  assert.doesNotMatch(appSource, /name="limit" type="number" min="2" max="50"/);
+  assert.match(appSource, /applicantProfile/);
+  assert.match(appSource, /applicant\.major/);
+  assert.match(appSource, /applicant\.year/);
+  assert.match(appSource, /applicant\.intro/);
+  assert.match(serviceSource, /Number\.isSafeInteger\(limit\)/);
+
+  service.createActivity({ title: '大型校園交流', category: '校園生活', date: '6/1 14:00', place: '校內廣場', limit: 5000, description: '測試自訂人數', joinMode: '自由加入' });
+  const activity = service.state().activities[0];
+  assert.equal(activity.limit, 5000);
+  activity.joined = false;
+  activity.members = 4999;
+  service.joinActivity(activity.id);
+  assert.equal(activity.members, 5000);
+  activity.joined = false;
+  assert.throws(() => service.joinActivity(activity.id), /名額已滿/);
 });
 
 test('report, block, and deletion are local mock actions', () => {

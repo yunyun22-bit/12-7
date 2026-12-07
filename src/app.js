@@ -26,6 +26,16 @@ const availabilityGroups = {
   '平日': ['週一上午','週一下午','週一晚上','週二上午','週二下午','週二晚上','週三上午','週三下午','週三晚上','週四上午','週四下午','週四晚上','週五上午','週五下午','週五晚上'],
   '週末': ['週六上午','週六下午','週六晚上','週日上午','週日下午','週日晚上']
 };
+const activityCategoryOptions = {
+  '讀書學習': { emoji: '📚', style: 'study' },
+  '運動健身': { emoji: '🏸', style: 'sport' },
+  '語言交流': { emoji: '🌏', style: 'language' },
+  '興趣交流': { emoji: '🎨', style: 'art' },
+  '美食探索': { emoji: '🍜', style: 'food' },
+  '戶外活動': { emoji: '🏕️', style: 'outdoor' },
+  '校園生活': { emoji: '🎓', style: 'campus' },
+  '志工服務': { emoji: '🤝', style: 'service' }
+};
 
 const esc = (v = '') => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const initials = (s) => esc(s).slice(0, 1);
@@ -373,9 +383,9 @@ function renderSearch() {
 
 function renderActivities() {
   const s = service.state();
-  const cats = ['全部', '讀書學習', '運動健身', '興趣交流'];
+  const cats = ['全部', ...Object.keys(activityCategoryOptions)];
   const acts = s.activities.filter((a) => activityFilter === '全部' || a.category === activityFilter);
-  return `<div class="page-head"><div><p class="eyebrow">CAMPUS ACTIVITIES</p><h1>一起做點有趣的事</h1><p class="muted">從共同活動開始，認識校園裡的新朋友。</p></div><button class="btn primary" data-action="create-activity">＋ 發起活動</button></div><div class="activity-toolbar"><div class="filter-pills">${cats.map((c) => `<button class="pill ${activityFilter === c ? 'selected' : ''}" data-action="activity-filter" data-value="${c}">${c}</button>`).join('')}</div><span class="muted small">📍 僅顯示校園公共場所</span></div><div class="activity-grid">${acts.map((a) => `<article class="activity-card"><div class="activity-illustration ${a.category === '運動健身' ? 'sport' : a.category === '興趣交流' ? 'language' : 'study'}"><span>${a.emoji}</span><span class="category-label">${esc(a.category)}</span><button class="bookmark" data-action="save-activity" data-id="${a.id}" aria-label="收藏活動">♡</button></div><div class="activity-body"><div class="activity-kicker">${esc(a.joinMode)}</div><h2>${esc(a.title)}</h2><p>${esc(a.description)}</p><div class="activity-meta"><span>▦ ${esc(a.date)}</span><span>⌖ ${esc(a.place)}</span><span>♧ 尚有 ${Math.max(a.limit - a.members, 0)} 個名額（共 ${a.limit} 名）</span></div><div class="activity-footer"><span class="host-avatar">${avatar(a.host === '熊大哥' ? '🐻' : a.host === '兔小方' ? '🐰' : '🦊', 'tiny-avatar')} 發起人 ${esc(a.host)}</span><div><button class="btn outline small" data-action="activity-detail" data-id="${a.id}">查看詳情</button> ${a.joined ? `<button class="btn soft small" data-action="group-chat" data-id="${a.id}">群聊</button>` : ''} <button class="btn ${a.joined ? 'soft' : 'primary'} small" data-action="join-activity" data-id="${a.id}">${a.joined ? '已加入' : a.joinMode === '自由加入' ? '申請加入' : '申請加入'}</button></div></div></div></article>`).join('') || '<div class="empty-state">目前沒有符合分類的活動。</div>'}</div>`;
+  return `<div class="page-head"><div><p class="eyebrow">CAMPUS ACTIVITIES</p><h1>一起做點有趣的事</h1><p class="muted">從共同活動開始，認識校園裡的新朋友。</p></div><button class="btn primary" data-action="create-activity">＋ 發起活動</button></div><div class="activity-toolbar"><div class="filter-pills">${cats.map((c) => `<button class="pill ${activityFilter === c ? 'selected' : ''}" data-action="activity-filter" data-value="${c}">${c}</button>`).join('')}</div><span class="muted small">📍 僅顯示校園公共場所</span></div><div class="activity-grid">${acts.map((a) => `<article class="activity-card"><div class="activity-illustration ${activityCategoryOptions[a.category]?.style || 'study'}"><span>${esc(a.emoji || activityCategoryOptions[a.category]?.emoji || '🎓')}</span><span class="category-label">${esc(a.category)}</span><button class="bookmark" data-action="save-activity" data-id="${a.id}" aria-label="收藏活動">♡</button></div><div class="activity-body"><div class="activity-kicker">${esc(a.joinMode)}</div><h2>${esc(a.title)}</h2><p>${esc(a.description)}</p><div class="activity-meta"><span>▦ ${esc(a.date)}</span><span>⌖ ${esc(a.place)}</span><span>♧ 目前 ${a.members} / 自訂上限 ${a.limit} 人</span></div><div class="activity-footer"><span class="host-avatar">${avatar(a.host === '熊大哥' ? '🐻' : a.host === '兔小方' ? '🐰' : '🦊', 'tiny-avatar')} 發起人 ${esc(a.host)}</span><div><button class="btn outline small" data-action="activity-detail" data-id="${a.id}">查看詳情</button> ${a.joined ? `<button class="btn soft small" data-action="group-chat" data-id="${a.id}">群聊</button>` : ''} <button class="btn ${a.joined ? 'soft' : 'primary'} small" data-action="join-activity" data-id="${a.id}">${a.joined ? '已加入' : '申請加入'}</button></div></div></div></article>`).join('') || '<div class="empty-state">目前沒有符合分類的活動。</div>'}</div>`;
 }
 
 function renderMessages() {
@@ -408,10 +418,10 @@ function legacyRenderPersonal() {
   return `<div class="page-head"><div><p class="eyebrow">YOUR PROFILE</p><h1>個人資料</h1><p class="muted">管理匿名名片、虛擬頭貼與隱私設定。</p></div><button class="btn outline" data-action="show-mockup">▧ 查看模擬圖</button></div><div class="personal-layout"><section class="personal-main"><form id="profile-form" class="settings-card"><div class="section-title"><div><h2>名片資訊</h2><p class="muted small">欄位可修改；公開範圍由你決定。</p></div><button class="btn primary small" type="submit">儲存資料</button></div><div class="form-grid"><label class="field"><span>匿名暱稱</span><input name="nickname" value="${esc(p.nickname)}" maxlength="20" required></label>${renderMajorPicker(p.major)}<label class="field"><span>年級</span><select name="year">${['大一','大二','大三','大四','碩士班','博士班'].map((x) => `<option ${p.year === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label class="field full-field"><span>自我介紹</span><textarea name="intro" rows="3" maxlength="180">${esc(p.intro)}</textarea></label><label class="field full-field"><span>興趣標籤（以逗號分隔）</span><input name="interests" value="${esc(p.interests.join('、'))}"></label><label class="field full-field"><span>可交流語言</span><input name="languages" value="${esc(p.languages.join('、'))}"></label></div><div class="privacy-table"><div class="privacy-head"><strong>欄位</strong><span>公開對象</span></div>${[['major','科系'],['year','年級'],['intro','自我介紹'],['interests','興趣'],['languages','語言']].map(([key, label]) => `<div class="privacy-row"><strong>${label}</strong><select data-privacy="${key}" aria-label="${label}公開範圍"><option value="hidden" ${p.privacy[key] === 'hidden' ? 'selected' : ''}>隱藏</option><option value="verified" ${p.privacy[key] === 'verified' ? 'selected' : ''}>已驗證學生</option><option value="friends" ${p.privacy[key] === 'friends' ? 'selected' : ''}>好友</option></select><span class="privacy-current">${p.privacy[key] === 'hidden' ? '🔒' : p.privacy[key] === 'friends' ? '♡' : '✓'}</span></div>`).join('')}</div><div class="profile-actions"><button type="button" class="btn outline small" data-action="share-identity">好友後自願分享姓名／照片</button><span class="muted tiny">真實資料預設不公開；虛擬頭貼不會被照片取代。</span></div></form>${renderCampusProfile(p)}<section class="settings-card"><div class="section-title"><div><h2>我的虛擬頭貼</h2><p class="muted small">以動物或表情角色建立匿名頭貼，不使用真人照片。</p></div><span class="live-pill">個人化</span></div>${avatarEditor()}</section><section class="settings-card theme-settings"><div class="section-title"><div><h2>自訂介面配色</h2><p class="muted small">只改變你看到的頁面主題，不影響頭貼背景。</p></div></div><div class="theme-grid">${Object.entries(themes).map(([key, t]) => `<button class="theme-card ${service.state().theme === key ? 'chosen' : ''}" data-action="set-theme" data-value="${key}"><span class="theme-preview" style="--preview:${t.bg};--preview-brand:${t.main}"><i></i><i></i><i></i></span><strong>${t.label}</strong>${service.state().theme === key ? '<b>✓</b>' : ''}</button>`).join('')}</div></section></section><aside class="personal-side"><div class="profile-summary"><div class="summary-avatar" style="--avatar-bg:${esc(p.avatarBg)}">${p.avatar}<i>${p.accessory === '無' ? '' : p.accessory}</i></div><h2>${esc(p.nickname)}</h2><p>${esc(p.major)}・${esc(p.year)}</p>${badge('✓ 學生信箱已驗證', 'green')}<div class="summary-note">🎭 匿名名片預覽<br><small>別人看見的是虛擬角色與你選擇公開的欄位。</small></div></div><div class="settings-card safety-settings"><h3>隱私與帳號</h3><button class="setting-link" data-action="toggle-pause"><span>⏸</span><span>${p.paused ? '恢復推薦與搜尋曝光' : '暫停推薦與搜尋曝光'}</span><b>›</b></button><button class="setting-link" data-action="report-self"><span>⚑</span><span>安全與檢舉說明</span><b>›</b></button><button class="setting-link" data-action="signout"><span>↪</span><span>登出模擬帳號</span><b>›</b></button><button class="setting-link danger" data-action="delete-account"><span>⌫</span><span>刪除模擬帳號資料</span><b>›</b></button></div><div class="prototype-note">本原型僅使用本機虛構資料。尚未連接 Firebase 或任何外部服務。</div></aside></div>`;
 }
 
-// Modal-based controls replace inline option strips throughout the account settings.
+// Avatar choices stay visible as compact grids so each change updates the preview directly.
 function avatarEditor() {
   const p = service.state().profile;
-  return `<div class="avatar-editor"><div class="avatar-preview" style="--avatar-bg:${esc(p.avatarBg)}">${avatarCharacter(p.avatar, p.accessory)}<small>虛擬角色頭貼預覽</small></div><div class="editor-controls"><div class="editor-row"><div class="editor-label"><strong>角色</strong><small>10 種動物 Emoji</small></div><button class="choice-trigger editor-choice-trigger" type="button" data-action="open-choice-picker" data-choice="avatar" aria-haspopup="dialog"><span>${p.avatar}　選擇角色</span><span class="dropdown-chevron"></span></button></div><div class="editor-row"><div class="editor-label"><strong>配件</strong><small>配件會疊加在角色身上</small></div><button class="choice-trigger editor-choice-trigger" type="button" data-action="open-choice-picker" data-choice="accessory" aria-haspopup="dialog"><span>${p.accessory === '無' ? '無配件' : `${p.accessory}　選擇配件`}</span><span class="dropdown-chevron"></span></button></div><div class="editor-row"><div class="editor-label"><strong>角色背景色</strong><small>只影響頭貼背景</small></div><button class="choice-trigger editor-choice-trigger" type="button" data-action="open-choice-picker" data-choice="avatar-bg" aria-haspopup="dialog"><span class="inline-color-swatch" style="--choice-color:${esc(p.avatarBg)}"></span>　選擇背景色</button></div><button class="btn primary small" data-action="save-avatar">✓ 儲存虛擬頭貼</button></div></div>`;
+  return `<div class="avatar-editor"><div class="avatar-preview" style="--avatar-bg:${esc(p.avatarBg)}">${avatarCharacter(p.avatar, p.accessory)}<small>虛擬角色頭貼預覽</small></div><div class="editor-controls"><div class="editor-row editor-grid-row"><div class="editor-label"><strong>角色</strong><small>10 種動物 Emoji</small></div><div class="emoji-choice-grid">${avatarOptions.map((value) => `<button type="button" class="avatar-option ${p.avatar === value ? 'chosen' : ''}" data-action="avatar-option" data-value="${value}" aria-pressed="${p.avatar === value}" aria-label="選擇角色 ${value}">${value}</button>`).join('')}</div></div><div class="editor-row editor-grid-row"><div class="editor-label"><strong>配件</strong><small>選配件會疊加在角色上</small></div><div class="emoji-choice-grid accessory-choice-grid">${['無', ...accessoryOptions].map((value) => `<button type="button" class="accessory-option ${p.accessory === value ? 'chosen' : ''}" data-action="accessory-option" data-value="${value}" aria-pressed="${p.accessory === value}" aria-label="選擇配件 ${value}">${value === '無' ? '無' : value}</button>`).join('')}</div></div><div class="editor-row editor-grid-row"><div class="editor-label"><strong>角色背景色</strong><small>只影響頭貼背景</small></div><div class="background-choice-grid">${avatarBackgrounds.map((value) => `<button type="button" class="background-choice ${p.avatarBg === value ? 'chosen' : ''}" style="--choice-color:${value}" data-action="avatar-bg" data-value="${value}" aria-pressed="${p.avatarBg === value}" aria-label="選擇頭貼背景色 ${value}"><span></span>${p.avatarBg === value ? '<b>✓</b>' : ''}</button>`).join('')}</div></div><button class="btn primary small" data-action="save-avatar">✓ 儲存虛擬頭貼</button></div></div>`;
 }
 
 function renderCampusProfile(p) {
@@ -435,7 +445,16 @@ function page() {
   return shell(content, active);
 }
 
-function render() { applyTheme(); app.innerHTML = page(); }
+function renderInlineThemeOptions() {
+  const section = app.querySelector('.theme-settings');
+  const trigger = section?.querySelector('[data-choice="theme"]');
+  const preview = section?.querySelector('.theme-current-preview');
+  if (!section || !preview) return;
+  trigger?.remove();
+  preview.outerHTML = `<div class="theme-grid">${Object.entries(themes).map(([key, item]) => `<button type="button" class="theme-card ${service.state().theme === key ? 'chosen' : ''}" data-action="set-theme" data-value="${key}" aria-pressed="${service.state().theme === key}"><span class="theme-preview" style="--preview:${item.bg};--preview-brand:${item.main}"><i></i><i></i><i></i></span><strong>${item.label}</strong>${service.state().theme === key ? '<b>✓</b>' : ''}</button>`).join('')}</div>`;
+}
+
+function render() { applyTheme(); app.innerHTML = page(); renderInlineThemeOptions(); }
 
 function modal(title, body, actions = '') {
   const root = document.querySelector('#modal-root');
@@ -446,7 +465,6 @@ function modal(title, body, actions = '') {
 function closeModal() { document.querySelector('#modal-root')?.replaceChildren(); }
 
 function choicePickerConfig(kind, fieldId) {
-  const profile = service.state().profile;
   const configs = {
     major: { title: '選擇科系', groups: majorGroups, multiple: false, emptyLabel: fieldId === 'major-search' ? '不限科系' : '', searchPlaceholder: '輸入科系或學院搜尋...' },
     'club-search': { title: '選擇社團', groups: clubGroups, multiple: false, emptyLabel: '不限社團', searchPlaceholder: '輸入社團名稱或類別搜尋...' },
@@ -456,33 +474,20 @@ function choicePickerConfig(kind, fieldId) {
     'languages-profile': { title: '選擇可交流語言', groups: languageGroups, multiple: true, allowOther: true, searchPlaceholder: '搜尋語言...' },
     'languages-search': { title: '選擇語言', groups: languageGroups, multiple: true, allowOther: true, searchPlaceholder: '搜尋語言...' },
     'availability-profile': { title: '選擇方便時段', groups: availabilityGroups, multiple: true, searchPlaceholder: '搜尋星期或時段...' },
-    'availability-search': { title: '選擇共同空堂', groups: availabilityGroups, multiple: true, searchPlaceholder: '搜尋星期或時段...' },
-    avatar: { title: '選擇虛擬角色', groups: { '動物 Emoji': avatarOptions }, visual: 'avatar' },
-    accessory: { title: '選擇角色配件', groups: { '角色配件': ['無', ...accessoryOptions] }, visual: 'accessory' },
-    'avatar-bg': { title: '選擇頭貼背景色', groups: { '背景色': avatarBackgrounds }, visual: 'color' },
-    theme: { title: '自訂介面配色', groups: { '介面主題': Object.keys(themes) }, visual: 'theme' }
+    'availability-search': { title: '選擇共同空堂', groups: availabilityGroups, multiple: true, searchPlaceholder: '搜尋星期或時段...' }
   };
   const config = configs[kind];
   if (!config) return null;
   const field = fieldId ? document.querySelector(`[data-choice-field="${fieldId}"]`) : null;
-  const selected = field ? [...field.querySelectorAll('[data-choice-values] input')].map((input) => input.value).filter(Boolean) :
-    kind === 'avatar' ? [profile.avatar] : kind === 'accessory' ? [profile.accessory || '無'] : kind === 'avatar-bg' ? [profile.avatarBg] : kind === 'theme' ? [service.state().theme || 'forest'] : [];
+  const selected = field ? [...field.querySelectorAll('[data-choice-values] input')].map((input) => input.value).filter(Boolean) : [];
   return { ...config, kind, fieldId, selected, category: null, query: '' };
 }
 
-function choiceLabel(kind, value) {
-  if (kind === 'theme') return themes[value]?.label || value;
-  if (kind === 'avatar-bg') return value;
-  return value;
-}
+function choiceLabel(_kind, value) { return value; }
 
 function renderChoiceOption(state, value) {
   const chosen = state.selected.includes(value);
-  const visual = state.visual === 'avatar' ? `<span class="choice-emoji">${esc(value)}</span>` :
-    state.visual === 'accessory' ? `<span class="choice-avatar-preview">${avatarCharacter(service.state().profile.avatar, value)}</span>` :
-    state.visual === 'color' ? `<span class="choice-color-chip" style="--choice-color:${esc(value)}"></span>` :
-    state.visual === 'theme' ? `<span class="theme-preview choice-theme-preview" style="--preview:${esc(themes[value].bg)};--preview-brand:${esc(themes[value].main)}"><i></i><i></i><i></i></span>` : '';
-  return `<button type="button" class="choice-option ${state.visual ? 'choice-visual-option' : ''} ${chosen ? 'is-selected' : ''}" data-action="choose-choice-option" data-value="${esc(value)}" aria-pressed="${chosen}">${visual}<span>${esc(choiceLabel(state.kind, value))}</span><span class="choice-check" aria-hidden="true">${chosen ? '✓' : ''}</span></button>`;
+  return `<button type="button" class="choice-option ${chosen ? 'is-selected' : ''}" data-action="choose-choice-option" data-value="${esc(value)}" aria-pressed="${chosen}"><span>${esc(choiceLabel(state.kind, value))}</span><span class="choice-check" aria-hidden="true">${chosen ? '✓' : ''}</span></button>`;
 }
 
 function renderChoicePicker() {
@@ -508,7 +513,7 @@ function renderChoicePicker() {
       return renderChoiceOption(state, value).replace('data-value=', `data-choice-search-value="${esc(haystack)}" data-value=`);
     }).join('');
     const otherForm = state.allowOther && state.category === '其他（自行新增）' ? `<div class="choice-other-entry"><label for="choice-other-input">新增自訂項目</label><div><input id="choice-other-input" data-choice-other maxlength="40" placeholder="輸入其他${state.kind.startsWith('interests') ? '興趣' : '語言'}..." autocomplete="off"><button type="button" class="btn soft small" data-action="add-choice-other">＋ 新增</button></div></div>` : '';
-    body = `<div class="choice-detail-heading"><button type="button" class="text-button" data-action="choice-back">← 返回分類</button><strong>${esc(state.category)}</strong></div>${search}${otherForm}<div class="choice-option-list ${state.visual ? 'choice-option-grid' : ''}" role="listbox" aria-label="${esc(state.category)}選項" ${state.multiple ? 'aria-multiselectable="true"' : ''}>${options || '<p class="choice-empty-category">此分類目前沒有選項。</p>'}<p class="choice-no-results" data-choice-no-results hidden>${noResults}</p></div>${selectedMarkup}`;
+    body = `<div class="choice-detail-heading"><button type="button" class="text-button" data-action="choice-back">← 返回分類</button><strong>${esc(state.category)}</strong></div>${search}${otherForm}<div class="choice-option-list" role="listbox" aria-label="${esc(state.category)}選項" ${state.multiple ? 'aria-multiselectable="true"' : ''}>${options || '<p class="choice-empty-category">此分類目前沒有選項。</p>'}<p class="choice-no-results" data-choice-no-results hidden>${noResults}</p></div>${selectedMarkup}`;
   }
   if (state.multiple) footer = `<button class="btn outline" data-action="close-modal">取消</button><button class="btn primary" data-action="confirm-choice-picker">完成選擇${state.selected.length ? `（${state.selected.length}）` : ''}</button>`;
   modal(state.title, body, footer);
@@ -538,17 +543,6 @@ function updateChoiceField(fieldId, values) {
 function applyChoicePicker(values = choicePickerState?.selected || []) {
   const state = choicePickerState;
   if (!state) return;
-  if (state.visual) {
-    const value = values[0] || '';
-    if (state.kind === 'avatar') service.updateProfile({ avatar: value });
-    else if (state.kind === 'accessory') service.updateProfile({ accessory: value });
-    else if (state.kind === 'avatar-bg') service.updateProfile({ avatarBg: value });
-    else if (state.kind === 'theme') service.setTheme(value);
-    choicePickerState = null;
-    closeModal();
-    render();
-    return;
-  }
   updateChoiceField(state.fieldId, state.multiple ? values : values.slice(0, 1));
   choicePickerState = null;
   closeModal();
@@ -581,18 +575,27 @@ function showProfile(id) {
 }
 
 function showActivity(id) {
-  const a = service.state().activities.find((x) => x.id === id);
+  const state = service.state();
+  const a = state.activities.find((x) => x.id === id);
   if (!a) return;
-  const isHost = a.host === service.state().profile.nickname;
+  const isHost = a.host === state.profile.nickname;
   const requests = isHost ? (a.joinRequests || []).filter((r) => r.status === 'pending') : [];
   const status = a.status === 'cancelled' ? '<p class="cancelled-note">活動已取消</p>' : '';
-  const manage = requests.length ? `<h3>待審核申請</h3>${requests.map((r) => `<div class="manage-friend">${avatar(r.avatar)}<strong>${esc(r.nickname)}</strong><button class="btn primary small" data-action="approve-join" data-activity="${id}" data-id="${r.id}">同意</button><button class="btn outline small" data-action="decline-join" data-activity="${id}" data-id="${r.id}">略過</button></div>`).join('')}` : '';
+  const manage = requests.length ? `<section class="applicant-review"><h3>待審核申請</h3><p class="muted small">以下資料僅提供活動發起人審核申請。</p>${requests.map((r) => {
+    const candidate = r.userId === 'me' ? state.profile : state.candidates.find((person) => person.id === r.userId);
+    const applicant = { ...(candidate || {}), ...(r.applicantProfile || {}) };
+    const nickname = applicant.nickname || r.nickname || '校園同學';
+    const profileAvatar = applicant.avatar || r.avatar || '🐰';
+    const interests = applicant.interests || [];
+    const languages = applicant.languages || [];
+    return `<article class="applicant-review-card"><div class="applicant-review-head">${avatar(profileAvatar)}<div><strong>${esc(nickname)}</strong><p>${esc(applicant.major || '尚未填寫科系')}・${esc(applicant.year || '年級未填')}</p></div></div>${applicant.intro ? `<p class="applicant-intro">${esc(applicant.intro)}</p>` : ''}${interests.length || languages.length ? `<div class="chips">${interests.map((item) => badge(`興趣・${item}`, 'sage')).join('')}${languages.map((item) => badge(`語言・${item}`, 'light')).join('')}</div>` : ''}<div class="applicant-review-actions"><button class="btn primary small" data-action="approve-join" data-activity="${id}" data-id="${r.id}">同意申請</button><button class="btn outline small" data-action="decline-join" data-activity="${id}" data-id="${r.id}">略過</button></div></article>`;
+  }).join('')}</section>` : '';
   const actions = a.status !== 'open' ? '<button class="btn primary" data-action="close-modal">完成</button>' : isHost ? `<button class="btn outline" data-action="close-modal">關閉</button><button class="btn danger-btn" data-action="cancel-activity" data-id="${id}">取消活動</button>` : `<button class="btn outline" data-action="close-modal">關閉</button><button class="btn ${a.joined ? 'soft' : 'primary'}" data-action="join-activity" data-id="${id}">${a.joined ? '退出活動' : a.joinRequests?.some((r) => r.userId === 'me' && r.status === 'pending') ? '已送出申請' : '申請加入'}</button>`;
-  modal('活動詳情', `${status}<div class="activity-modal-art">${a.emoji}</div><h2>${esc(a.title)}</h2><p>${esc(a.description)}</p><div class="modal-facts"><p>▦ ${esc(a.date)}</p><p>⌖ ${esc(a.place)}</p><p>♧ ${a.members} / ${a.limit} 位參加・${esc(a.joinMode)}</p><p>由 ${esc(a.host)} 發起</p></div>${manage}<div class="privacy-callout">活動以校園公共場所為主；請勿分享私人住址或即時位置。</div>`, actions);
+  modal('活動詳情', `${status}<div class="activity-modal-art">${esc(a.emoji || activityCategoryOptions[a.category]?.emoji || '🎓')}</div><h2>${esc(a.title)}</h2><p>${esc(a.description)}</p><div class="modal-facts"><p>▦ ${esc(a.date)}</p><p>⌖ ${esc(a.place)}</p><p>♧ 目前 ${a.members} 人／發起人自訂上限 ${a.limit} 人・${esc(a.joinMode)}</p><p>由 ${esc(a.host)} 發起</p></div>${manage}<div class="privacy-callout">活動以校園公共場所為主；請勿分享私人住址或即時位置。</div>`, actions);
 }
 
 function createActivityModal() {
-  modal('發起校園活動', `<form id="activity-form" class="stack-form"><label>活動名稱<input name="title" required maxlength="40" placeholder="例：期中讀書團"></label><label>活動類別<select name="category"><option>讀書學習</option><option>運動健身</option><option>興趣交流</option></select></label><label>活動時間<input name="date" required placeholder="例：5/24（六）14:00－16:00"></label><label>校園公共地點<input name="place" required placeholder="請勿填寫私人住址"></label><label>活動說明<textarea name="description" rows="3" maxlength="180" placeholder="一起做什麼？"></textarea></label><label>人數上限<input name="limit" type="number" min="2" max="50" value="8" required></label><label>加入方式<select name="joinMode"><option>自由加入</option><option>審核加入</option></select></label></form><p class="field-note">原型資料僅儲存在本機，不會發布給真實使用者。</p>`, '<button class="btn outline" data-action="close-modal">取消</button><button class="btn primary" data-action="submit-activity">建立活動</button>');
+  modal('發起校園活動', `<form id="activity-form" class="stack-form"><label>活動名稱<input name="title" required maxlength="40" placeholder="例：期中讀書團"></label><label>活動類別<select name="category">${Object.keys(activityCategoryOptions).map((category) => `<option>${esc(category)}</option>`).join('')}</select></label><label>活動時間<input name="date" required placeholder="例：5/24（六）14:00－16:00"></label><label>校園公共地點<input name="place" required placeholder="請勿填寫私人住址"></label><label>活動說明<textarea name="description" rows="3" maxlength="180" placeholder="一起做什麼？"></textarea></label><label>參加人數上限（自行設定）<input name="limit" type="number" min="2" step="1" value="8" required><small class="field-hint">系統不設固定最高人數，請依活動安排填寫上限。</small></label><label>加入方式<select name="joinMode"><option>自由加入</option><option>審核加入</option></select></label></form><p class="field-note">原型資料僅儲存在本機，不會發布給真實使用者。</p>`, '<button class="btn outline" data-action="close-modal">取消</button><button class="btn primary" data-action="submit-activity">建立活動</button>');
 }
 
 function confirmModal(title, message, action, value = '') {
@@ -771,7 +774,7 @@ document.addEventListener('submit', (event) => {
   if (form.id === 'activity-form') {
     const d = new FormData(form);
     const cat = String(d.get('category'));
-    service.createActivity({ title: String(d.get('title')).trim(), category: cat, emoji: cat === '運動健身' ? '🏸' : cat === '興趣交流' ? '🌏' : '📚', date: String(d.get('date')).trim(), place: String(d.get('place')).trim(), limit: Number(d.get('limit')), description: String(d.get('description')).trim() || '一起在校園參與活動，認識新朋友。', joinMode: String(d.get('joinMode')) });
+    service.createActivity({ title: String(d.get('title')).trim(), category: cat, emoji: activityCategoryOptions[cat]?.emoji || '🎓', date: String(d.get('date')).trim(), place: String(d.get('place')).trim(), limit: Number(d.get('limit')), description: String(d.get('description')).trim() || '一起在校園參與活動，認識新朋友。', joinMode: String(d.get('joinMode')) });
     closeModal(); activityFilter = '全部'; service.state().activeView = 'activities'; render(); toast('活動已建立（本機模擬）');
   }
 });

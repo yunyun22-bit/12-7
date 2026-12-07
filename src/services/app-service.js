@@ -87,7 +87,11 @@ export const service = {
     if (activity.joined) { activity.joined = false; activity.members = Math.max(0, activity.members - 1); }
     else if (activity.joinMode === '審核加入') {
       if (activity.joinRequests.some((r) => r.userId === 'me' && r.status === 'pending')) throw new Error('加入申請已送出，請等待發起人審核。');
-      activity.joinRequests.push({ id: makeId('jr'), userId: 'me', nickname: repository.state.profile.nickname, avatar: repository.state.profile.avatar, status: 'pending' });
+      const profile = repository.state.profile;
+      activity.joinRequests.push({
+        id: makeId('jr'), userId: 'me', nickname: profile.nickname, avatar: profile.avatar, status: 'pending', createdAt: new Date().toISOString(),
+        applicantProfile: { nickname: profile.nickname, avatar: profile.avatar, major: profile.major, year: profile.year, intro: profile.intro, interests: [...(profile.interests || [])] }
+      });
     } else {
       if (activity.members >= activity.limit) throw new Error('活動名額已滿。');
       activity.joined = true; activity.members += 1;
@@ -105,7 +109,9 @@ export const service = {
   },
   cancelActivity(id) { const activity = repository.state.activities.find((item) => item.id === id); if (activity?.host !== repository.state.profile.nickname) throw new Error('只有發起人可取消活動。'); if (activity.status !== 'open') return; activity.status = 'cancelled'; repository.save(); },
   createActivity(data) {
-    repository.state.activities.unshift({ id: makeId('a'), ...data, members: 1, joined: true, joinRequests: [], messages: [], status: 'open', host: repository.state.profile.nickname });
+    const limit = Number(data.limit);
+    if (!Number.isSafeInteger(limit) || limit < 2) throw new Error('請填寫至少 2 人的活動人數上限。');
+    repository.state.activities.unshift({ id: makeId('a'), ...data, limit, members: 1, joined: true, joinRequests: [], messages: [], status: 'open', host: repository.state.profile.nickname });
     repository.save();
   },
   report(target) { repository.state.lastReport = { target, createdAt: new Date().toISOString(), status: 'mock-received' }; repository.save(); },

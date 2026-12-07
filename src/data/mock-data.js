@@ -32,7 +32,7 @@ export const initialState = {
   activities: [
     { id: 'a1', title: '資料結構期中共讀團', category: '讀書學習', emoji: '📚', date: '5/13（二）19:00－21:30', place: '圖書館 2 樓討論室（校內）', members: 6, limit: 12, host: '小森狐', description: '一起複習重點、練習題目，互相討論！歡迎帶著問題來。', joined: true, joinRequests: [{ id: 'jr-demo', userId: 'p2', nickname: '熊大哥', avatar: '🐻', status: 'pending' }], messages: [], status: 'open', joinMode: '審核加入' },
     { id: 'a2', title: '週五羽球・新手友善', category: '運動健身', emoji: '🏸', date: '5/16（五）18:30－20:30', place: '體育館室內球場（校內）', members: 8, limit: 16, host: '熊大哥', description: '歡迎各程度的同學，一起運動交朋友！', joined: false, status: 'open', joinMode: '自由加入' },
-    { id: 'a3', title: '跨文化語言交換', category: '興趣交流', emoji: '🌏', date: '5/20（二）19:00－20:30', place: '學生活動中心 301 教室（校內）', members: 5, limit: 10, host: '兔小方', description: '用輕鬆聊天練習語言，認識新朋友。', joined: true, status: 'open', joinMode: '自由加入', joinRequests: [], messages: [
+    { id: 'a3', title: '跨文化語言交換', category: '語言交流', emoji: '🌏', date: '5/20（二）19:00－20:30', place: '學生活動中心 301 教室（校內）', members: 5, limit: 10, host: '兔小方', description: '用輕鬆聊天練習語言，認識新朋友。', joined: true, status: 'open', joinMode: '自由加入', joinRequests: [], messages: [
       { id: 'g1', from: 'member', nickname: '兔小方', avatar: '🐰', text: '大家好！很期待這次語言交換～', time: '09:40' },
       { id: 'g2', from: 'me', nickname: '小森狐', avatar: '🦊', text: '我也很期待，最近在練習英文會話！', time: '09:46' }
     ] }
