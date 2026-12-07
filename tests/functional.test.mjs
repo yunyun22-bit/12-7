@@ -109,7 +109,18 @@ test('profile campus preferences save selectable major and multiple official clu
   assert.deepEqual(service.state().profile.clubs, clubs);
 
   const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
-  assert.match(appSource, /<select name="major">\$\{majorOptions/);
+  assert.match(appSource, /renderMajorPicker\(p\.major\)/);
+  assert.match(appSource, /searchPlaceholder: '輸入科系或學院搜尋\.\.\.'/);
+  assert.match(appSource, /data-picker-clear/);
+  assert.match(appSource, /role="listbox"/);
+  assert.match(appSource, /event\.key === 'ArrowDown'/);
+  assert.match(appSource, /event\.key === 'Escape'/);
+  assert.match(appSource, /filterSearchablePicker/);
+  assert.doesNotMatch(appSource, /<select name="major"/);
+  assert.match(appSource, /renderSearchClubPicker\(searchFilters\.club\)/);
+  assert.match(appSource, /searchPlaceholder: '輸入社團名稱或類別搜尋\.\.\.'/);
+  assert.match(appSource, /aria-multiselectable="true"/);
+  assert.match(appSource, /filterClubPicker/);
   assert.match(appSource, /name="clubs" value="\$\{esc\(club\)\}"/);
   assert.match(appSource, /data\.getAll\('clubs'\)/);
   assert.doesNotMatch(appSource, /<input name="major"/);
