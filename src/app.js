@@ -13,6 +13,8 @@ let searchFilters = { major: '', course: [], dorm: '', club: '', interest: [], l
 let activityFilter = '全部';
 let messageTab = 'friends';
 let selectedGroupId = null;
+let expandedSearchProfiles = new Set();
+let expandedExploreProfiles = new Set();
 
 const interestGroups = {
   '學習探索': [...new Set([...Object.values(majorGroups).flat(), ...courseCatalog.map((course) => course.title), '語言交流', '讀書會'])],
@@ -352,7 +354,8 @@ function renderExplore() {
   const commonCourses = (candidate.courses || []).filter((course) => (s.profile.courses || []).includes(course));
   const matchLabel = commonCourses.length ? '課程相近' : candidate.shared?.length ? '興趣相近' : '校園新連結';
   const pending = s.requests.filter((r) => r.status === 'pending');
-  return `<div class="page-head"><div><h1>今天想認識新朋友嗎？</h1><p class="muted">從共同課程與興趣開始，自在展開新連結。</p></div><button class="btn soft" data-action="open-requests">✉　想認識我 ${pending.length ? `<span class="count-dot">${pending.length}</span>` : ''}</button></div>${s.profile.paused ? `<div class="notice-banner">⏸ 你已暫停出現在推薦與搜尋中。<button class="text-button" data-action="resume-discovery">恢復曝光</button></div>` : ''}<div class="explore-grid"><article class="profile-card featured-card"><div class="featured-art" style="--avatar-bg:${esc(candidate.avatarBg || '#dce8cc')}"><span class="verified-tag">✓ 學生信箱已驗證</span><span class="featured-avatar">${avatarCharacter(candidate.avatar, candidate.accessory)}</span><span class="art-spark spark-one">✦</span><span class="art-spark spark-two">✧</span><span class="art-hill hill-one"></span><span class="art-hill hill-two"></span></div><div class="featured-body"><div class="name-line"><div><h2>${esc(candidate.nickname)}</h2><p>${esc(candidate.major)}・${esc(candidate.year)}</p></div>${badge(matchLabel, 'green')}</div><div class="detail-block"><span>${icon('▤')} 共同課程</span><div class="chips">${commonCourses.length ? commonCourses.map((t) => badge(t, 'sage')).join('') : '<span class="muted small">目前沒有共同課程</span>'}</div></div><div class="detail-block"><span>${icon('♡')} 共同興趣</span><div class="chips">${candidate.shared?.length ? candidate.shared.map((t) => badge(t, 'sand')).join('') : '<span class="muted small">繼續探索校園新連結</span>'}</div></div><p class="candidate-intro">${esc(candidate.intro)}</p><div class="card-actions"><button class="btn outline" data-action="skip" data-id="${candidate.id}">略過</button><button class="btn primary" data-action="like" data-id="${candidate.id}">♡　想認識</button></div></div></article><aside class="explore-aside"><div class="aside-card welcome-card"><div class="welcome-icon">🌱</div><h3>共同點，讓開場更自然</h3><p>推薦只顯示對方允許公開的資料。你可以先從共同課程或興趣聊起。</p><button class="text-button" data-nav="search">調整探索條件　→</button></div><div class="aside-card"><div class="section-title"><h3>想認識我</h3><span class="count-soft">${pending.length} 則待回覆</span></div><p class="muted small">查看匿名邀請，自行決定是否同意。</p><div class="mini-request-list">${pending.slice(0, 2).map((r) => `<div class="mini-request">${avatar(r.avatar)}<span><strong>${esc(r.nickname)}</strong><small>共同興趣：${esc(r.shared.join('、'))}</small></span></div>`).join('') || '<p class="muted small">目前沒有待處理邀請</p>'}</div><button class="btn soft full" data-action="open-requests">查看邀請　→</button></div><div class="privacy-tip">🔐 <span>你的真實姓名與照片預設不公開。成為好友後，可自行選擇是否分享。</span></div></aside></div>`;
+  const detailsExpanded = expandedExploreProfiles.has(candidate.id);
+  return `<div class="page-head"><div><h1>今天想認識新朋友嗎？</h1><p class="muted">從共同課程與興趣開始，自在展開新連結。</p></div><button class="btn soft" data-action="open-requests">✉　想認識我 ${pending.length ? `<span class="count-dot">${pending.length}</span>` : ''}</button></div>${s.profile.paused ? `<div class="notice-banner">⏸ 你已暫停出現在推薦與搜尋中。<button class="text-button" data-action="resume-discovery">恢復曝光</button></div>` : ''}<div class="explore-grid"><article class="profile-card featured-card"><div class="featured-art" style="--avatar-bg:${esc(candidate.avatarBg || '#dce8cc')}"><span class="verified-tag">✓ 學生信箱已驗證</span><span class="featured-avatar">${avatarCharacter(candidate.avatar, candidate.accessory)}</span><span class="art-spark spark-one">✦</span><span class="art-spark spark-two">✧</span><span class="art-hill hill-one"></span><span class="art-hill hill-two"></span></div><div class="featured-body"><div class="name-line"><div><h2>${esc(candidate.nickname)}</h2><p>${esc(candidate.major)}・${esc(candidate.year)}</p></div>${badge(matchLabel, 'green')}</div><p class="candidate-summary">${esc(shortBio(candidate.intro))}</p><button class="detail-toggle" type="button" data-action="toggle-explore-details" data-id="${candidate.id}" aria-expanded="${detailsExpanded}" aria-controls="explore-details-${candidate.id}">${detailsExpanded ? "− 收合細項" : "＋ 展開細項"}</button><section class="peer-details explore-peer-details" id="explore-details-${candidate.id}" data-explore-peer-details ${detailsExpanded ? "" : "hidden"}>${renderPeerDetails(candidate, commonCourses)}</section><div class="card-actions"><button class="btn outline" data-action="skip" data-id="${candidate.id}">略過</button><button class="btn primary" data-action="like" data-id="${candidate.id}">♡　想認識</button></div></div></article><aside class="explore-aside"><div class="aside-card welcome-card"><div class="welcome-icon">🌱</div><h3>共同點，讓開場更自然</h3><p>推薦只顯示對方允許公開的資料。你可以先從共同課程或興趣聊起。</p><button class="text-button" data-nav="search">調整探索條件　→</button></div><div class="aside-card"><div class="section-title"><h3>想認識我</h3><span class="count-soft">${pending.length} 則待回覆</span></div><p class="muted small">查看匿名邀請，自行決定是否同意。</p><div class="mini-request-list">${pending.slice(0, 2).map((r) => `<div class="mini-request">${avatar(r.avatar)}<span><strong>${esc(r.nickname)}</strong><small>共同興趣：${esc(r.shared.join('、'))}</small></span></div>`).join('') || '<p class="muted small">目前沒有待處理邀請</p>'}</div><button class="btn soft full" data-action="open-requests">查看邀請　→</button></div><div class="privacy-tip">🔐 <span>你的真實姓名與照片預設不公開。成為好友後，可自行選擇是否分享。</span></div></aside></div>`;
 }
 
 function renderRequests() {
@@ -369,6 +372,88 @@ function renderRequests() {
   return `<div class="page-head"><div><button class="text-button back-link" data-action="back-explore">← 返回探索</button><h1>想認識我</h1><p class="muted">收到邀請後，由你決定是否同意；同意後才能開始一對一聊天。</p></div></div><div class="request-toolbar"><div class="segmented"><button class="${requestTab === 'received' ? 'selected' : ''}" data-action="request-tab" data-value="received">收到的邀請 <b>${pending.length}</b></button><button class="${requestTab === 'sent' ? 'selected' : ''}" data-action="request-tab" data-value="sent">我送出的邀請</button></div><span class="muted small">邀請者以虛擬頭貼與匿名名片呈現</span></div><div class="request-grid">${body || `<div class="empty-state">${requestTab === 'received' ? '目前沒有想認識你的邀請。' : '你還沒有送出邀請。'}</div>`}</div><div class="privacy-callout">💡 同意後會成為好友並開啟私訊；略過不會建立好友關係，也不會開啟聊天。</div>`;
 }
 
+function shortBio(text, max = 58) {
+  const value = String(text || "").trim();
+  const firstSentence = value.split(/[。！？\n]/)[0] || value;
+  return firstSentence.length > max ? firstSentence.slice(0, max - 1) + "…" : firstSentence;
+}
+
+function renderPeerDetailRow(label, values, emptyText = "尚未分享") {
+  const items = [...new Set((Array.isArray(values) ? values : [values]).filter(Boolean))];
+  const valueMarkup = items.length ? items.map((value) => badge(value, "sage")).join("") : `<span class="muted small">${esc(emptyText)}</span>`;
+  return `<div class="peer-detail-row"><strong>${esc(label)}</strong><div>${valueMarkup}</div></div>`;
+}
+
+function renderPeerDetails(person, commonCourses = []) {
+  const interests = person.shared?.length ? person.shared : (person.interests || []);
+  const rows = [
+    renderPeerDetailRow("共同課程", commonCourses, "目前沒有共同課程"),
+    renderPeerDetailRow("社團", person.clubs),
+    renderPeerDetailRow("共同空堂", person.availability),
+    renderPeerDetailRow("興趣", interests),
+    renderPeerDetailRow("語言", person.languages),
+    person.dorm ? renderPeerDetailRow("宿舍", [person.dorm]) : ""
+  ].join("");
+  return `<div class="peer-detail-list">${rows}</div><div class="peer-full-bio"><strong>自我介紹</strong><p>${esc(person.intro || "尚未填寫")}</p></div>`;
+}
+
+function renderSearchResultCard(person) {
+  const profile = service.state().profile;
+  const commonCourses = (person.courses || []).filter((course) => (profile.courses || []).includes(course));
+  const expanded = expandedSearchProfiles.has(person.id);
+  return `<article class="result-card" data-peer-card data-peer-id="${esc(person.id)}">${avatar(person.avatar, "result-avatar")}<div class="result-info"><h3>${esc(person.nickname)} ${badge("✓ 認證", "light")}</h3><p>${esc(person.major)}・${esc(person.year)}</p><p class="result-summary">${esc(shortBio(person.intro))}</p><button class="detail-toggle" type="button" data-action="toggle-search-details" data-id="${esc(person.id)}" aria-expanded="${expanded}" aria-controls="search-profile-details-${esc(person.id)}">${expanded ? "− 收合細項" : "＋ 展開細項"}</button><div class="peer-details" id="search-profile-details-${esc(person.id)}" data-peer-details ${expanded ? "" : "hidden"}>${renderPeerDetails(person, commonCourses)}</div></div><div class="result-card-actions"><button class="btn outline small" data-action="view-profile" data-id="${esc(person.id)}">查看名片</button><button class="round-like" data-action="like" data-id="${esc(person.id)}" aria-label="想認識 ${esc(person.nickname)}">♡</button></div></article>`;
+}
+
+function syncSearchDetailsToggle() {
+  const cards = [...document.querySelectorAll("#search-results [data-peer-card]")];
+  const button = document.querySelector('[data-action="toggle-all-search-details"]');
+  if (!button) return;
+  const allExpanded = cards.length > 0 && cards.every((card) => {
+    const panel = card.querySelector("[data-peer-details]");
+    return panel && !panel.hidden;
+  });
+  button.hidden = cards.length === 0;
+  button.textContent = allExpanded ? "全部收合" : "全部展開";
+  button.setAttribute("aria-expanded", String(allExpanded));
+}
+
+function updateSearchProfileDetails(card, expanded) {
+  const id = card?.dataset.peerId;
+  const button = card?.querySelector('[data-action="toggle-search-details"]');
+  const panel = card?.querySelector("[data-peer-details]");
+  if (!id || !button || !panel) return;
+  if (expanded) expandedSearchProfiles.add(id); else expandedSearchProfiles.delete(id);
+  panel.hidden = !expanded;
+  button.setAttribute("aria-expanded", String(expanded));
+  button.textContent = expanded ? "− 收合細項" : "＋ 展開細項";
+}
+
+function toggleSearchProfileDetails(button) {
+  const card = button.closest("[data-peer-card]");
+  const panel = card?.querySelector("[data-peer-details]");
+  if (!card || !panel) return;
+  updateSearchProfileDetails(card, panel.hidden);
+  syncSearchDetailsToggle();
+}
+
+function toggleAllSearchProfileDetails() {
+  const cards = [...document.querySelectorAll("#search-results [data-peer-card]")];
+  const expand = cards.some((card) => card.querySelector("[data-peer-details]")?.hidden);
+  cards.forEach((card) => updateSearchProfileDetails(card, expand));
+  syncSearchDetailsToggle();
+}
+
+function toggleExploreProfileDetails(button) {
+  const card = button.closest(".featured-card");
+  const panel = card?.querySelector("[data-explore-peer-details]");
+  const id = button.dataset.id;
+  if (!panel || !id) return;
+  const expanded = panel.hidden;
+  if (expanded) expandedExploreProfiles.add(id); else expandedExploreProfiles.delete(id);
+  panel.hidden = !expanded;
+  button.setAttribute("aria-expanded", String(expanded));
+  button.textContent = expanded ? "− 收合細項" : "＋ 展開細項";
+}
 function candidateMatches(p) {
   const fields = { major: [p.major], course: p.courses || [], dorm: [p.dorm || ''], club: p.clubs || [], interest: p.interests || [], language: p.languages || [], availability: p.availability || [], studentType: [p.studentType || ''] };
   return Object.entries(searchFilters).every(([key, value]) => {
@@ -376,6 +461,7 @@ function candidateMatches(p) {
     return !terms.length || terms.some((term) => (fields[key] || []).some((entry) => String(entry).toLowerCase().includes(term.toLowerCase())));
   });
 }
+
 
 function renderSearch() {
   const s = service.state();
@@ -399,7 +485,9 @@ function renderSearch() {
   const activeSummary = active.map(([, value]) => badge(value, 'sage')).join('') || '<span class="muted small">先選一個共同點，看看會遇見誰。</span>';
   const resultTitle = results.length ? `遇見 ${results.length} 位校園同好` : '還沒有剛好合拍的同學';
   const resultHint = results.length ? '看看彼此的共同興趣，從一個話題開始。' : '試著放寬一兩個條件，說不定會遇見不同的同學。';
-  return `<div class="page-head"><div><h1>找共同生活圈</h1><p class="muted">從科系、興趣或一起上的課開始，找個聊得來的同學。</p></div><div class="search-hint">⌕　只會看到對方願意分享的資料</div></div><form id="search-form" class="filter-panel search-filter-panel"><div class="filter-panel-head"><div><h2>想認識什麼樣的同學？</h2><p class="muted small">先挑最在意的幾項，其他條件可以之後再加。</p></div><button class="text-button" type="button" data-action="clear-filters">重新挑選</button></div><section class="search-filter-section search-filter-primary"><div class="search-section-heading"><span class="search-section-icon" aria-hidden="true">✦</span><div><h3>先找有共同話題的人</h3><p>挑科系、興趣、課程或社團，找到自然的開場。</p></div></div><div class="search-filter-fields search-filter-fields-primary">${fieldMarkup.major}${fieldMarkup.interest}${fieldMarkup.course}${fieldMarkup.club}</div></section><section class="search-filter-section search-filter-secondary"><div class="search-section-heading"><span class="search-section-icon" aria-hidden="true">↗</span><div><h3>再看看生活節奏合不合</h3><p>選填幾個小條件，找到更方便約出來的同學。</p></div></div><div class="search-filter-fields search-filter-fields-secondary">${fieldMarkup.dorm}${fieldMarkup.language}${fieldMarkup.availability}${fieldMarkup.studentType}</div></section><div class="filter-submit"><div class="search-active-summary"><span class="search-summary-label">這次想找</span><div class="chips">${activeSummary}</div></div><button class="btn primary search-submit-button" type="submit">⌕　看看有哪些同學</button></div></form><div class="results-head"><div><h2>${resultTitle}</h2><p class="muted small">${resultHint}</p></div><select aria-label="搜尋排序" id="sort-results"><option>共同點優先</option><option>最近加入</option></select></div><div class="search-results">${results.map((p) => `<article class="result-card">${avatar(p.avatar, 'result-avatar')}<div class="result-info"><h3>${esc(p.nickname)} ${badge('✓ 認證', 'light')}</h3><p>${esc(p.major)}・${esc(p.year)}</p><div class="chips">${p.shared.map((x) => badge(x, 'sage')).join('')}</div></div><button class="btn outline small" data-action="view-profile" data-id="${p.id}">查看名片</button><button class="round-like" data-action="like" data-id="${p.id}" aria-label="想認識 ${esc(p.nickname)}">♡</button></article>`).join('') || '<div class="empty-state">這組條件還沒遇見合適的同學，試著放寬一兩項看看？</div>'}</div>`;
+  const resultCards = results.map(renderSearchResultCard).join("") || "<div class=\"empty-state\">這組條件還沒遇見合適的同學，試著放寬一兩項看看？</div>";
+
+  return `<div class="page-head"><div><h1>找共同生活圈</h1><p class="muted">從科系、興趣或一起上的課開始，找個聊得來的同學。</p></div><div class="search-hint">⌕　只會看到對方願意分享的資料</div></div><form id="search-form" class="filter-panel search-filter-panel"><div class="filter-panel-head"><div><h2>想認識什麼樣的同學？</h2><p class="muted small">先挑最在意的幾項，其他條件可以之後再加。</p></div><button class="text-button" type="button" data-action="clear-filters">重新挑選</button></div><section class="search-filter-section search-filter-primary"><div class="search-section-heading"><span class="search-section-icon" aria-hidden="true">✦</span><div><h3>先找有共同話題的人</h3><p>挑科系、興趣、課程或社團，找到自然的開場。</p></div></div><div class="search-filter-fields search-filter-fields-primary">${fieldMarkup.major}${fieldMarkup.interest}${fieldMarkup.course}${fieldMarkup.club}</div></section><section class="search-filter-section search-filter-secondary"><div class="search-section-heading"><span class="search-section-icon" aria-hidden="true">↗</span><div><h3>再看看生活節奏合不合</h3><p>選填幾個小條件，找到更方便約出來的同學。</p></div></div><div class="search-filter-fields search-filter-fields-secondary">${fieldMarkup.dorm}${fieldMarkup.language}${fieldMarkup.availability}${fieldMarkup.studentType}</div></section><div class="filter-submit"><div class="search-active-summary"><span class="search-summary-label">這次想找</span><div class="chips">${activeSummary}</div></div><button class="btn primary search-submit-button" type="submit">⌕　看看有哪些同學</button></div></form><div class="results-head"><div><h2>${resultTitle}</h2><p class="muted small">${resultHint}</p></div><button class="text-button" type="button" data-action="toggle-all-search-details" aria-controls="search-results" aria-expanded="false" hidden>全部展開</button><select aria-label="搜尋排序" id="sort-results"><option>共同點優先</option><option>最近加入</option></select></div><div class="search-results" id="search-results">${resultCards}</div>`;
 }
 
 function renderActivities() {
@@ -474,7 +562,7 @@ function renderInlineThemeOptions() {
   preview.outerHTML = `<div class="theme-grid">${Object.entries(themes).map(([key, item]) => `<button type="button" class="theme-card ${service.state().theme === key ? 'chosen' : ''}" data-action="set-theme" data-value="${key}" aria-pressed="${service.state().theme === key}"><span class="theme-preview" style="--preview:${item.bg};--preview-brand:${item.main}"><i></i><i></i><i></i></span><strong>${item.label}</strong>${service.state().theme === key ? '<b>✓</b>' : ''}</button>`).join('')}</div>`;
 }
 
-function render() { applyTheme(); app.innerHTML = page(); renderInlineThemeOptions(); }
+function render() { applyTheme(); app.innerHTML = page(); renderInlineThemeOptions(); syncSearchDetailsToggle(); }
 
 function modal(title, body, actions = '') {
   const root = document.querySelector('#modal-root');
@@ -681,6 +769,9 @@ function handleAction(action, target) {
         break;
       }
       case 'confirm-course-picker': confirmCoursePicker(target.dataset.scope); break;
+      case 'toggle-search-details': toggleSearchProfileDetails(target); break;
+      case 'toggle-all-search-details': toggleAllSearchProfileDetails(); break;
+      case 'toggle-explore-details': toggleExploreProfileDetails(target); break;
       case 'view-profile': showProfile(id); break;
       case 'activity-filter': activityFilter = target.dataset.value; render(); break;
       case 'create-activity': createActivityModal(); break;
