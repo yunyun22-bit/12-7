@@ -60,12 +60,13 @@ html[data-theme="dark"] .club-picker-panel{background:var(--surface);box-shadow:
 .searchable-trigger[aria-expanded="true"] .dropdown-chevron,.club-picker-trigger[aria-expanded="true"] .dropdown-chevron{transform:rotate(225deg) translate(-1px,-1px)}
 .searchable-clear{flex:0 0 36px;width:36px;min-height:43px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--muted);font-size:1.2rem;line-height:1;cursor:pointer}
 .searchable-clear:hover{border-color:var(--brand);color:var(--brand);background:var(--brand-soft)}
-.searchable-panel,.club-picker-panel{position:absolute;z-index:60;top:calc(100% + 7px);left:0;right:0;max-height:min(54vh,360px);padding:10px;border:1px solid var(--line);border-radius:13px;background:var(--surface);box-shadow:0 16px 38px rgba(27,44,34,.2);color:var(--ink)}
+.searchable-panel,.club-picker-panel{position:absolute;z-index:60;top:calc(100% + 7px);left:0;right:0;max-height:var(--picker-max-height,min(54vh,360px));padding:10px;border:1px solid var(--line);border-radius:13px;background:var(--surface);box-shadow:0 16px 38px rgba(27,44,34,.2);color:var(--ink)}
+.searchable-field.opens-upward .searchable-panel,.club-picker-field.opens-upward .club-picker-panel{top:auto;bottom:calc(100% + 7px)}
 .searchable-panel[hidden],.club-picker-panel[hidden]{display:none!important}
 .searchable-search{position:sticky;z-index:2;top:0;display:block;margin:0;padding:0 0 9px;background:var(--surface)}
 .searchable-search input{width:100%;min-height:42px;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit;font-size:.78rem;outline:none}
 .searchable-search input:focus{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 12%,transparent)}
-.searchable-option-list,.club-option-list{max-height:calc(min(54vh,360px) - 82px);overflow:auto;overscroll-behavior:contain;padding-right:3px}
+.searchable-option-list,.club-option-list{max-height:var(--picker-list-max-height,calc(min(54vh,360px) - 82px));overflow:auto;overscroll-behavior:contain;padding-right:3px}
 .searchable-option-group,.club-option-group{margin:0;padding:6px 0 4px;border:0;border-top:1px solid var(--line)}
 .searchable-group-heading,.club-option-heading{padding:7px 9px 5px;color:var(--brand);font-size:.68rem;font-weight:750;letter-spacing:.02em}
 .club-option-heading small{margin-left:5px;color:var(--muted);font-size:.62rem;font-weight:500}
