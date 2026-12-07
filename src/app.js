@@ -26,6 +26,18 @@ const availabilityGroups = {
   '平日': ['週一上午','週一下午','週一晚上','週二上午','週二下午','週二晚上','週三上午','週三下午','週三晚上','週四上午','週四下午','週四晚上','週五上午','週五下午','週五晚上'],
   '週末': ['週六上午','週六下午','週六晚上','週日上午','週日下午','週日晚上']
 };
+const mbtiGroups = {
+  '分析家 NT': ['INTJ', 'INTP', 'ENTJ', 'ENTP'],
+  '外交家 NF': ['INFJ', 'INFP', 'ENFJ', 'ENFP'],
+  '守護者 SJ': ['ISTJ', 'ISFJ', 'ESTJ', 'ESFJ'],
+  '探險家 SP': ['ISTP', 'ISFP', 'ESTP', 'ESFP']
+};
+const zodiacGroups = {
+  '火象星座': ['牡羊', '獅子', '射手'],
+  '土象星座': ['金牛', '處女', '摩羯'],
+  '風象星座': ['雙子', '天秤', '水瓶'],
+  '水象星座': ['巨蟹', '天蠍', '雙魚']
+};
 const activityCategoryOptions = {
   '讀書學習': { emoji: '📚', style: 'study' },
   '運動健身': { emoji: '🏸', style: 'sport' },
@@ -49,11 +61,12 @@ function renderChoiceField({ id, kind, name, label, selected = [], multiple = fa
 }
 
 function renderMajorPicker(selected = '', placeholder = '請選擇科系', scope = 'profile') {
-  return renderChoiceField({ id: `major-${scope}`, kind: 'major', name: 'major', label: '科系', selected, placeholder, hint: '先選學院，再選系所。' });
+  const hint = scope === 'search' ? '挑一個想認識的系所，從校園日常聊起。' : '先選學院，再選系所。';
+  return renderChoiceField({ id: `major-${scope}`, kind: 'major', name: 'major', label: '科系', selected, placeholder, hint });
 }
 
 function renderSearchClubPicker(selected = '') {
-  return renderChoiceField({ id: 'club-search', kind: 'club-search', name: 'club', label: '社團', selected, placeholder: '不限社團', hint: '先選社團類別，再選社團。' });
+  return renderChoiceField({ id: 'club-search', kind: 'club-search', name: 'club', label: '社團', selected, placeholder: '不限社團', hint: '看看有哪些社團同好。' });
 }
 
 function renderClubPicker(selected = []) {
@@ -62,17 +75,20 @@ function renderClubPicker(selected = []) {
 
 function renderInterestPicker(selected = [], scope = 'profile') {
   const id = `interests-${scope}`;
-  return renderChoiceField({ id, kind: id, name: 'interests', label: '興趣標籤', selected, multiple: true, fullWidth: true, placeholder: '選擇興趣', hint: '可複選預設興趣，或在「其他」新增自訂興趣。' });
+  const hint = scope === 'search' ? '挑幾個你喜歡的話題，找找也有同好的同學。' : '可複選預設興趣，或在「其他」新增自訂興趣。';
+  return renderChoiceField({ id, kind: id, name: 'interests', label: '興趣標籤', selected, multiple: true, fullWidth: true, placeholder: '選擇興趣', hint });
 }
 
 function renderLanguagePicker(selected = [], scope = 'profile') {
   const id = `languages-${scope}`;
-  return renderChoiceField({ id, kind: id, name: 'languages', label: scope === 'search' ? '語言' : '可交流語言', selected, multiple: true, fullWidth: scope === 'profile', placeholder: '選擇語言' });
+  const hint = scope === 'search' ? '找找也想用這些語言聊天的同學。' : '';
+  return renderChoiceField({ id, kind: id, name: 'languages', label: scope === 'search' ? '語言' : '可交流語言', selected, multiple: true, fullWidth: scope === 'profile', placeholder: '選擇語言', hint });
 }
 
 function renderAvailabilityPicker(selected = [], scope = 'profile') {
   const id = `availability-${scope}`;
-  return renderChoiceField({ id, kind: id, name: 'availability', label: scope === 'search' ? '共同空堂' : '共同空堂（選填）', selected, multiple: true, fullWidth: scope === 'profile', placeholder: '選擇方便時段' });
+  const hint = scope === 'search' ? '選個方便的時段，約讀書或運動都可以。' : '';
+  return renderChoiceField({ id, kind: id, name: 'availability', label: scope === 'search' ? '共同空堂' : '共同空堂（選填）', selected, multiple: true, fullWidth: scope === 'profile', placeholder: '選擇方便時段', hint });
 }
 
 function closePicker(picker, restoreFocus = false) {
@@ -248,7 +264,7 @@ function renderCourseField(scope, selected = [], fullWidth = false) {
   const fieldName = scope === 'profile' ? 'courses' : 'course';
   const label = scope === 'profile' ? '修課' : '共同課程';
   const chips = selected.map((course) => badge(course, 'sage')).join('');
-  const hint = scope === 'profile' ? '選擇你想公開的共同課程，可複選。' : '可複選；搜尋結果須符合至少一門共同課程。';
+  const hint = scope === 'profile' ? '選擇你想公開的修課，可複選。' : '挑一門以上修過的課，找找一起上過課的同學。';
   return `<div class="field course-field ${fullWidth ? 'full-field' : ''}" data-course-field="${scope}"><span class="field-label">${label}</span><div class="course-field-row"><div class="course-selected" data-selected-courses>${chips || '<span class="muted tiny">尚未選擇課程</span>'}</div><button class="btn outline small" type="button" data-action="open-course-picker" data-scope="${scope}">⌕　選擇課程</button></div><div data-course-values hidden>${selected.map((course) => `<input type="hidden" name="${fieldName}" value="${esc(course)}">`).join('')}</div><span class="field-hint">${hint}</span></div>`;
 }
 
@@ -366,19 +382,24 @@ function renderSearch() {
   const results = s.candidates.filter(candidateMatches);
   const active = Object.entries(searchFilters).flatMap(([key, value]) => (Array.isArray(value) ? value : value ? [value] : []).map((item) => [key, item]));
   const fields = [
-    ['major', '科系', '例：資訊工程'], ['course', '課程', '例：資料結構'], ['dorm', '宿舍', '僅搜尋有公開者'], ['club', '社團', '例：吉他社'], ['interest', '興趣', '例：羽球、動漫'], ['language', '語言', '例：英文交流'], ['availability', '共同空堂', '例：週三下午'], ['studentType', '身分', '本地／外籍']
+    ['major', '科系'], ['interest', '興趣'], ['course', '課程'], ['club', '社團'], ['dorm', '宿舍'], ['language', '語言'], ['availability', '共同空堂'], ['studentType', '身分']
   ];
-  const fieldMarkup = fields.map(([key, label, placeholder]) => {
-    if (key === 'major') return renderMajorPicker(searchFilters.major, '不限科系', 'search');
-    if (key === 'course') return renderCourseField('search', searchFilters.course);
-    if (key === 'club') return renderSearchClubPicker(searchFilters.club);
-    if (key === 'interest') return renderInterestPicker(searchFilters.interest, 'search');
-    if (key === 'language') return renderLanguagePicker(searchFilters.language, 'search');
-    if (key === 'availability') return renderAvailabilityPicker(searchFilters.availability, 'search');
-    if (key === 'studentType') return `<label class="field"><span>${label}</span><select name="studentType"><option value="">不限身分</option>${['本地生','外籍生'].map((value) => `<option value="${value}" ${searchFilters.studentType === value ? 'selected' : ''}>${value}</option>`).join('')}</select></label>`;
-    return `<label class="field"><span>${label}</span><input name="${key}" value="${esc(searchFilters[key])}" placeholder="${placeholder}"></label>`;
-  }).join('');
-  return `<div class="page-head"><div><p class="eyebrow">FIND YOUR CIRCLE</p><h1>找共同生活圈</h1><p class="muted">用條件找到共同點，不搜尋特定人物。</p></div><div class="search-hint">⌕　結果只顯示對方允許公開的欄位</div></div><form id="search-form" class="filter-panel"><div class="filter-panel-head"><div><h2>設定搜尋條件</h2><p class="muted small">科系、社團與課程可直接選擇；其他欄位可輸入關鍵字。</p></div><button class="text-button" type="button" data-action="clear-filters">清除全部</button></div><div class="filter-grid">${fieldMarkup}</div><div class="filter-submit"><div class="chips">${active.map(([, v]) => badge(v, 'sage')).join('') || '<span class="muted small">尚未選擇條件</span>'}</div><button class="btn primary" type="submit">⌕　套用條件</button></div></form><div class="results-head"><div><h2>找到 ${results.length} 位同學</h2><p class="muted small">依共同校園背景與興趣排列</p></div><select aria-label="搜尋排序" id="sort-results"><option>共同點優先</option><option>最近加入</option></select></div><div class="search-results">${results.map((p) => `<article class="result-card">${avatar(p.avatar, 'result-avatar')}<div class="result-info"><h3>${esc(p.nickname)} ${badge('✓ 認證', 'light')}</h3><p>${esc(p.major)}・${esc(p.year)}</p><div class="chips">${p.shared.map((x) => badge(x, 'sage')).join('')}</div></div><button class="btn outline small" data-action="view-profile" data-id="${p.id}">查看名片</button><button class="round-like" data-action="like" data-id="${p.id}" aria-label="想認識 ${esc(p.nickname)}">♡</button></article>`).join('') || '<div class="empty-state">沒有符合條件的候選同學。試著調整或清除篩選條件。</div>'}</div>`;
+  const fieldMarkup = Object.fromEntries(fields.map(([key, label]) => {
+    let markup;
+    if (key === 'major') markup = renderMajorPicker(searchFilters.major, '不限科系', 'search');
+    else if (key === 'course') markup = renderCourseField('search', searchFilters.course);
+    else if (key === 'club') markup = renderSearchClubPicker(searchFilters.club);
+    else if (key === 'interest') markup = renderInterestPicker(searchFilters.interest, 'search');
+    else if (key === 'language') markup = renderLanguagePicker(searchFilters.language, 'search');
+    else if (key === 'availability') markup = renderAvailabilityPicker(searchFilters.availability, 'search');
+    else if (key === 'studentType') markup = `<label class="field"><span>${label}</span><select name="studentType"><option value="">都可以</option>${['本地生','外籍生'].map((value) => `<option value="${value}" ${searchFilters.studentType === value ? 'selected' : ''}>${value}</option>`).join('')}</select></label>`;
+    else markup = `<label class="field"><span>${label}</span><input name="${key}" value="${esc(searchFilters[key])}" placeholder="例如：松苑"><small class="field-hint">只找有分享宿舍的同學。</small></label>`;
+    return [key, `<div class="search-filter-item search-filter-item-${key}">${markup}</div>`];
+  }));
+  const activeSummary = active.map(([, value]) => badge(value, 'sage')).join('') || '<span class="muted small">先選一個共同點，看看會遇見誰。</span>';
+  const resultTitle = results.length ? `遇見 ${results.length} 位校園同好` : '還沒有剛好合拍的同學';
+  const resultHint = results.length ? '看看彼此的共同興趣，從一個話題開始。' : '試著放寬一兩個條件，說不定會遇見不同的同學。';
+  return `<div class="page-head"><div><p class="eyebrow">FIND YOUR CIRCLE</p><h1>找共同生活圈</h1><p class="muted">從科系、興趣或一起上的課開始，找個聊得來的同學。</p></div><div class="search-hint">⌕　只會看到對方願意分享的資料</div></div><form id="search-form" class="filter-panel search-filter-panel"><div class="filter-panel-head"><div><span class="search-step">從一個共同點開始</span><h2>想認識什麼樣的同學？</h2><p class="muted small">先挑最在意的幾項，其他條件可以之後再加。</p></div><button class="text-button" type="button" data-action="clear-filters">重新挑選</button></div><section class="search-filter-section search-filter-primary"><div class="search-section-heading"><span class="search-section-icon" aria-hidden="true">✦</span><div><h3>先找有共同話題的人</h3><p>挑科系、興趣、課程或社團，找到自然的開場。</p></div></div><div class="search-filter-fields search-filter-fields-primary">${fieldMarkup.major}${fieldMarkup.interest}${fieldMarkup.course}${fieldMarkup.club}</div></section><section class="search-filter-section search-filter-secondary"><div class="search-section-heading"><span class="search-section-icon" aria-hidden="true">↗</span><div><h3>再看看生活節奏合不合</h3><p>選填幾個小條件，找到更方便約出來的同學。</p></div></div><div class="search-filter-fields search-filter-fields-secondary">${fieldMarkup.dorm}${fieldMarkup.language}${fieldMarkup.availability}${fieldMarkup.studentType}</div></section><div class="filter-submit"><div class="search-active-summary"><span class="search-summary-label">這次想找</span><div class="chips">${activeSummary}</div></div><button class="btn primary search-submit-button" type="submit">⌕　看看有哪些同學</button></div></form><div class="results-head"><div><h2>${resultTitle}</h2><p class="muted small">${resultHint}</p></div><select aria-label="搜尋排序" id="sort-results"><option>共同點優先</option><option>最近加入</option></select></div><div class="search-results">${results.map((p) => `<article class="result-card">${avatar(p.avatar, 'result-avatar')}<div class="result-info"><h3>${esc(p.nickname)} ${badge('✓ 認證', 'light')}</h3><p>${esc(p.major)}・${esc(p.year)}</p><div class="chips">${p.shared.map((x) => badge(x, 'sage')).join('')}</div></div><button class="btn outline small" data-action="view-profile" data-id="${p.id}">查看名片</button><button class="round-like" data-action="like" data-id="${p.id}" aria-label="想認識 ${esc(p.nickname)}">♡</button></article>`).join('') || '<div class="empty-state">這組條件還沒遇見合適的同學，試著放寬一兩項看看？</div>'}</div>`;
 }
 
 function renderActivities() {
@@ -426,8 +447,7 @@ function avatarEditor() {
 
 function renderCampusProfile(p) {
   const priv = (key, label) => `<label class="field privacy-field"><span>${label}公開範圍<select data-privacy="${key}" aria-label="${label}公開範圍"><option value="hidden" ${p.privacy[key] === 'hidden' ? 'selected' : ''}>僅自己（隱藏）</option><option value="verified" ${p.privacy[key] === 'verified' ? 'selected' : ''}>已驗證學生</option><option value="friends" ${p.privacy[key] === 'friends' ? 'selected' : ''}>好友</option></select></span></label>`;
-  const mbti = ['INTJ','INTP','ENTJ','ENTP','INFJ','INFP','ENFJ','ENFP','ISTJ','ISFJ','ESTJ','ESFJ','ISTP','ISFP','ESTP','ESFP'];
-  return `<form id="campus-profile-form" class="settings-card"><div class="section-title"><div><h2>校園與個人偏好</h2><p class="muted small">敏感欄位選填，寢室號碼與完整課表請勿填寫。</p></div><button class="btn primary small" type="submit">儲存偏好</button></div><div class="form-grid"><label class="field"><span>年齡（選填）</span><input name="age" type="number" min="16" max="99" value="${esc(p.age)}" placeholder="不填亦可"></label><label class="field"><span>性別（選填）</span><select name="gender"><option value="">不填</option>${['女性','男性','非二元','自我描述'].map((x) => `<option ${p.gender === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label class="field"><span>國家／地區（選填）</span><input name="region" value="${esc(p.region)}" placeholder="例：台灣"></label><label class="field"><span>學生類型</span><select name="studentType">${['本地生','外籍生'].map((x) => `<option ${p.studentType === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>${renderCourseField('profile', p.courses, true)}<label class="field"><span>宿舍（選填）</span><input name="dorm" value="${esc(p.dorm)}" placeholder="不填寢室號碼"></label>${renderClubPicker(p.clubs)}${renderAvailabilityPicker(p.availability)}<label class="field"><span>MBTI（選填）</span><select name="mbti"><option value="">不填</option>${mbti.map((x) => `<option ${p.mbti === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label class="field"><span>星座（選填）</span><select name="zodiac"><option value="">不填</option>${['牡羊','金牛','雙子','巨蟹','獅子','處女','天秤','天蠍','射手','摩羯','水瓶','雙魚'].map((x) => `<option ${p.zodiac === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label class="field full-field"><span>交友目的</span><select name="purpose">${['交朋友','語言交流','找讀書夥伴','參加活動'].map((x) => `<option ${p.purpose === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div><div class="privacy-grid">${[['studentType','學生類型'],['courses','修課'],['dorm','宿舍'],['clubs','社團'],['availability','共同空堂'],['purpose','交友目的']].map(([key, label]) => priv(key, label)).join('')}</div></form>`;
+  return `<form id="campus-profile-form" class="settings-card"><div class="section-title"><div><h2>校園與個人偏好</h2><p class="muted small">敏感欄位選填，寢室號碼與完整課表請勿填寫。</p></div><button class="btn primary small" type="submit">儲存偏好</button></div><div class="form-grid"><label class="field"><span>年齡（選填）</span><input name="age" type="number" min="16" max="99" value="${esc(p.age)}" placeholder="不填亦可"></label><label class="field"><span>性別（選填）</span><select name="gender"><option value="">不填</option>${['女性','男性','非二元','自我描述'].map((x) => `<option ${p.gender === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label class="field"><span>國家／地區（選填）</span><input name="region" value="${esc(p.region)}" placeholder="例：台灣"></label><label class="field"><span>學生類型</span><select name="studentType">${['本地生','外籍生'].map((x) => `<option ${p.studentType === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>${renderCourseField('profile', p.courses, true)}<label class="field"><span>宿舍（選填）</span><input name="dorm" value="${esc(p.dorm)}" placeholder="不填寢室號碼"></label>${renderClubPicker(p.clubs)}${renderAvailabilityPicker(p.availability)}${renderChoiceField({ id: 'mbti-profile', kind: 'mbti-profile', name: 'mbti', label: 'MBTI（選填）', selected: p.mbti, placeholder: '不填', hint: '先看類型大分類，再挑一個最接近你的。' })}${renderChoiceField({ id: 'zodiac-profile', kind: 'zodiac-profile', name: 'zodiac', label: '星座（選填）', selected: p.zodiac, placeholder: '不填', hint: '依四元素分類，選填即可。' })}<label class="field full-field"><span>交友目的</span><select name="purpose">${['交朋友','語言交流','找讀書夥伴','參加活動'].map((x) => `<option ${p.purpose === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div><div class="privacy-grid">${[['studentType','學生類型'],['courses','修課'],['dorm','宿舍'],['clubs','社團'],['availability','共同空堂'],['purpose','交友目的']].map(([key, label]) => priv(key, label)).join('')}</div></form>`;
 }
 
 function renderPersonal() {
@@ -474,7 +494,9 @@ function choicePickerConfig(kind, fieldId) {
     'languages-profile': { title: '選擇可交流語言', groups: languageGroups, multiple: true, allowOther: true, searchPlaceholder: '搜尋語言...' },
     'languages-search': { title: '選擇語言', groups: languageGroups, multiple: true, allowOther: true, searchPlaceholder: '搜尋語言...' },
     'availability-profile': { title: '選擇方便時段', groups: availabilityGroups, multiple: true, searchPlaceholder: '搜尋星期或時段...' },
-    'availability-search': { title: '選擇共同空堂', groups: availabilityGroups, multiple: true, searchPlaceholder: '搜尋星期或時段...' }
+    'availability-search': { title: '選擇共同空堂', groups: availabilityGroups, multiple: true, searchPlaceholder: '搜尋星期或時段...' },
+    'mbti-profile': { title: '選擇 MBTI', groups: mbtiGroups, multiple: false, emptyLabel: '不填 MBTI', searchPlaceholder: '搜尋 MBTI 或類型...' },
+    'zodiac-profile': { title: '選擇星座', groups: zodiacGroups, multiple: false, emptyLabel: '不填星座', searchPlaceholder: '搜尋星座或元素...' }
   };
   const config = configs[kind];
   if (!config) return null;

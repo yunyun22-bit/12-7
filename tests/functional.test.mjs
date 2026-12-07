@@ -227,6 +227,22 @@ test('activity capacity has no fixed application ceiling; hosts choose the capac
   assert.throws(() => service.joinActivity(activity.id), /名額已滿/);
 });
 
+test('MBTI and zodiac use categorized single-select modal fields', () => {
+  const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  const campusForm = appSource.slice(appSource.indexOf('function renderCampusProfile'), appSource.indexOf('function renderPersonal'));
+  assert.match(campusForm, /kind: 'mbti-profile', name: 'mbti'/);
+  assert.match(campusForm, /kind: 'zodiac-profile', name: 'zodiac'/);
+  assert.doesNotMatch(campusForm, /<select name="(?:mbti|zodiac)"/);
+  assert.match(appSource, /'分析家 NT': \['INTJ', 'INTP', 'ENTJ', 'ENTP'\]/);
+  assert.match(appSource, /'外交家 NF': \['INFJ', 'INFP', 'ENFJ', 'ENFP'\]/);
+  assert.match(appSource, /'火象星座': \['牡羊', '獅子', '射手'\]/);
+  assert.match(appSource, /'水象星座': \['巨蟹', '天蠍', '雙魚'\]/);
+  assert.match(appSource, /'mbti-profile': \{ title: '選擇 MBTI', groups: mbtiGroups, multiple: false/);
+  assert.match(appSource, /'zodiac-profile': \{ title: '選擇星座', groups: zodiacGroups, multiple: false/);
+  assert.match(appSource, /mbti: String\(data\.get\('mbti'\) \|\| ''\)/);
+  assert.match(appSource, /zodiac: String\(data\.get\('zodiac'\) \|\| ''\)/);
+});
+
 test('report, block, and deletion are local mock actions', () => {
   verifiedSession();
   service.report('f1');
