@@ -13,6 +13,7 @@ globalThis.localStorage = new MemoryStorage();
 globalThis.window = { dispatchEvent() {} };
 globalThis.CustomEvent = class CustomEvent { constructor(type) { this.type = type; } };
 const { service } = await import('../src/services/app-service.js');
+const { majorGroups, clubGroups, catalogUpdatedAt } = await import('../src/data/campus-options.js');
 
 test('every rendered action has a delegated UI handler', () => {
   const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
@@ -85,6 +86,32 @@ test('profile privacy and theme persist in the mock repository', () => {
   assert.equal(service.state().profile.privacy.dorm, 'hidden');
   assert.equal(service.state().theme, 'violet');
   assert.ok(localStorage.getItem('campus-friends-prototype-v1'));
+});
+
+test('campus pickers include the complete unique university catalog snapshot', () => {
+  const majors = Object.values(majorGroups).flat();
+  const clubs = Object.values(clubGroups).flat();
+  assert.equal(catalogUpdatedAt, '2026-12-07');
+  assert.equal(majors.length, 30);
+  assert.equal(new Set(majors).size, majors.length);
+  assert.equal(clubs.length, 119);
+  assert.equal(new Set(clubs).size, clubs.length);
+  assert.ok(majors.includes('法律與政府學系'));
+  assert.ok(majors.includes('華語文跨域應用學士學位學程'));
+});
+
+test('profile campus preferences save selectable major and multiple official clubs', () => {
+  verifiedSession();
+  const clubs = ['奇幻桌遊社 Fantasy Board Game', '登山社 NCU Mountaineering Club'];
+  service.updateProfile({ major: '企業管理學系', clubs });
+  assert.equal(service.state().profile.major, '企業管理學系');
+  assert.deepEqual(service.state().profile.clubs, clubs);
+
+  const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  assert.match(appSource, /<select name="major">\$\{majorOptions/);
+  assert.match(appSource, /name="clubs" value="\$\{esc\(club\)\}"/);
+  assert.match(appSource, /data\.getAll\('clubs'\)/);
+  assert.doesNotMatch(appSource, /<input name="major"/);
 });
 
 test('free join, approval join, capacity, and group membership are enforced', () => {
