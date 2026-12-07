@@ -210,7 +210,7 @@ function render() { applyTheme(); app.innerHTML = page(); }
 function modal(title, body, actions = '') {
   const root = document.querySelector('#modal-root');
   if (!root) return;
-  root.innerHTML = `<div class="modal-backdrop" data-action="close-modal"><section class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h2>${title}</h2><button class="icon-button" data-action="close-modal" aria-label="關閉">×</button></header><div class="modal-body">${body}</div>${actions ? `<footer>${actions}</footer>` : ''}</section></div>`;
+  root.innerHTML = `<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h2>${title}</h2><button class="icon-button" data-action="close-modal" aria-label="關閉">×</button></header><div class="modal-body">${body}</div>${actions ? `<footer>${actions}</footer>` : ''}</section></div>`;
 }
 
 function closeModal() { document.querySelector('#modal-root')?.replaceChildren(); }
@@ -319,10 +319,10 @@ function repositoryFriendRemove(id) {
 }
 
 document.addEventListener('click', (event) => {
+  if (event.target.matches('.modal-backdrop')) { closeModal(); return; }
   const nav = event.target.closest('[data-nav]');
   if (nav) { event.preventDefault(); requestMode = false; service.state().activeView = nav.dataset.nav; selectedFriendId = null; messageTab = 'friends'; service.state().activeView === 'messages' && (selectedFriendId = service.state().friends[0]?.id || null); render(); return; }
   const target = event.target.closest('[data-action]');
-  if (target?.classList.contains('modal-backdrop') && event.target !== target) return;
   if (target) handleAction(target.dataset.action, target);
 });
 

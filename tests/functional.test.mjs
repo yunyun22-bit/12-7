@@ -137,7 +137,8 @@ test('course picker supports searchable local choices by college and title or co
 
 test('clicks inside a modal do not trigger backdrop dismissal', () => {
   const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
-  assert.match(appSource, /target\?\.classList\.contains\('modal-backdrop'\)\s*&&\s*event\.target\s*!==\s*target\)\s*return/);
+  assert.match(appSource, /<div class="modal-backdrop"><section class="modal"/);
+  assert.match(appSource, /if \(event\.target\.matches\('\.modal-backdrop'\)\) \{ closeModal\(\); return; \}/);
 });
 
 test('free join, approval join, capacity, and group membership are enforced', () => {
