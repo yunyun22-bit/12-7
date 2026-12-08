@@ -9,10 +9,10 @@ export const initialState = {
     privacy: { major: 'verified', year: 'verified', intro: 'friends', interests: 'verified', languages: 'verified', age: 'hidden', gender: 'hidden', region: 'hidden', studentType: 'verified', courses: 'verified', dorm: 'hidden', clubs: 'verified', availability: 'hidden', mbti: 'hidden', zodiac: 'hidden', purpose: 'verified' }
   },
   candidates: [
-    { id: 'p1', nickname: '兔小方', avatar: '🐰', major: '英美語文學系', year: '大二', interests: ['語言學習', '咖啡', '動漫'], courses: ['英文會話'], clubs: ['國際親善大使 NCU Student Ambassador'], languages: ['中文', '英文'], studentType: '外籍生', dorm: '松苑', availability: ['週三晚上'], shared: ['英文交流', '咖啡'], intro: '喜歡學語言，也想認識不同科系的朋友。' },
-    { id: 'p2', nickname: '熊大哥', avatar: '🐻', major: '機械工程學系', year: '大三', interests: ['健身', '羽球', '登山'], courses: ['工程數學'], clubs: ['登山社 NCU Mountaineering Club'], languages: ['中文'], studentType: '本地生', dorm: '男九舍', availability: ['週五晚上'], shared: ['羽球', '運動'], intro: '球場新手，歡迎一起練習！' },
-    { id: 'p3', nickname: '貓小咪', avatar: '🐱', major: '企業管理學系', year: '大二', interests: ['桌遊', '電影', '咖啡'], courses: ['資料結構'], clubs: ['奇幻桌遊社 Fantasy Board Game'], languages: ['中文', '英文'], studentType: '本地生', dorm: '女三舍', availability: ['週三下午'], shared: ['桌遊', '咖啡'], intro: '週末常在桌遊店出沒。' },
-    { id: 'p4', nickname: '小黃點', avatar: '🐥', major: '生命科學系', year: '大一', interests: ['動漫', '攝影', '語言'], courses: ['普通生物學'], clubs: ['動畫社 NCUACG'], languages: ['中文', '日文'], studentType: '外籍生', dorm: '校外住宿', availability: ['週二下午'], shared: ['動漫'], intro: '喜歡探索校園裡的小角落。' }
+    { id: 'p1', nickname: '兔小方', avatar: '🐰', major: '英美語文學系', year: '大二', interests: ['語言學習', '咖啡', '動漫'], courses: ['英文會話'], clubs: ['國際親善大使 NCU Student Ambassador'], languages: ['中文', '英文'], studentType: '外籍生', dorm: '國際學舍', availability: ['週三晚上'], shared: ['英文交流', '咖啡'], intro: '喜歡學語言，也想認識不同科系的朋友。' },
+    { id: 'p2', nickname: '熊大哥', avatar: '🐻', major: '機械工程學系', year: '大三', interests: ['健身', '羽球', '登山'], courses: ['工程數學'], clubs: ['登山社 NCU Mountaineering Club'], languages: ['中文'], studentType: '本地生', dorm: '男9A舍', availability: ['週五晚上'], shared: ['羽球', '運動'], intro: '球場新手，歡迎一起練習！' },
+    { id: 'p3', nickname: '貓小咪', avatar: '🐱', major: '企業管理學系', year: '大二', interests: ['桌遊', '電影', '咖啡'], courses: ['資料結構'], clubs: ['奇幻桌遊社 Fantasy Board Game'], languages: ['中文', '英文'], studentType: '本地生', dorm: '女3舍', availability: ['週三下午'], shared: ['桌遊', '咖啡'], intro: '週末常在桌遊店出沒。' },
+    { id: 'p4', nickname: '小黃點', avatar: '🐥', major: '生命科學系', year: '大一', interests: ['動漫', '攝影', '語言'], courses: ['普通生物學'], clubs: ['動畫社 NCUACG'], languages: ['中文', '日文'], studentType: '外籍生', dorm: '外宿', availability: ['週二下午'], shared: ['動漫'], intro: '喜歡探索校園裡的小角落。' }
   ],
   requests: [
     { id: 'r1', nickname: '兔小方', avatar: '🐰', major: '英美語文學系・大二', shared: ['英文交流', '咖啡'], status: 'pending', age: '3 分鐘前' },

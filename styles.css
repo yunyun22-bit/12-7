@@ -260,3 +260,15 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 
 .topbar-profile-link{display:inline-grid;place-items:center;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;line-height:0}
 .topbar-profile-link:focus-visible{outline:3px solid color-mix(in srgb,var(--brand),white 45%);outline-offset:3px}
+
+/* Profile summaries and unclipped peer details */
+.profile-sections-toolbar{display:flex;justify-content:flex-end;margin-bottom:12px}
+.profile-section{padding:0;overflow:visible}
+.profile-section>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;cursor:pointer}
+.profile-section>summary::-webkit-details-marker{display:none}
+.profile-section-copy{display:grid;gap:5px;min-width:0}
+.profile-section-copy strong{font-size:.95rem}
+.profile-section-copy small{color:var(--muted);font-size:.76rem;overflow-wrap:anywhere}
+.profile-section[open]>summary{border-bottom:1px solid var(--line)}
+.profile-section-body{padding:18px}
+.featured-card,.result-card,.peer-details{overflow:visible}
