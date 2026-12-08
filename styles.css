@@ -329,3 +329,45 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
   .activity-create-fab{right:16px;bottom:calc(84px + env(safe-area-inset-bottom));padding:12px 17px}
   .main-area:has(.activity-create-fab) .page-content{padding-bottom:92px}
 }
+
+
+/* Reliable full timetable selection, mobile inbox-first chat, and profile edit sheets */
+.schedule-picker{min-height:0;max-height:min(68vh,620px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;padding:1px 2px 8px}
+.schedule-grid{width:100%;min-width:0}
+.schedule-head,.schedule-row{grid-template-columns:76px repeat(5,minmax(0,1fr))}
+.schedule-time{position:sticky;left:0;z-index:1}
+.schedule-head>span{position:sticky;left:0;z-index:2;background:var(--brand-soft)}
+.schedule-cell{min-width:0;min-height:34px;touch-action:manipulation}
+.schedule-time small{font-size:.49rem}
+.ig-profile-section{padding:16px 18px}
+.ig-profile-section>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:11px;border-bottom:1px solid var(--line)}
+.ig-profile-section>header h2{margin:0;font-size:.98rem}
+.ig-edit-button{font-size:.76rem}
+.ig-profile-rows{display:grid}
+.ig-profile-row{display:grid;grid-template-columns:minmax(110px,.28fr) minmax(0,1fr);gap:14px;padding:9px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent);font-size:.76rem}
+.ig-profile-row:last-child{border-bottom:0;padding-bottom:0}
+.ig-profile-row>span{color:var(--muted)}
+.ig-profile-row>strong{font-weight:550;white-space:pre-wrap;overflow-wrap:anywhere}
+.profile-edit-modal{max-width:680px}
+.profile-edit-modal .modal-body{max-height:min(65vh,650px);overflow:auto}
+.profile-edit-modal .profile-section-body{padding:0}
+.profile-edit-modal .form-grid{padding:2px}
+.mobile-chat-back{display:none}
+@media(max-width:780px){
+  .schedule-picker{max-height:min(64dvh,580px)}
+  .schedule-head,.schedule-row{grid-template-columns:62px repeat(5,minmax(0,1fr))}
+  .schedule-head>*{min-height:31px;font-size:.63rem}
+  .schedule-time strong{font-size:.6rem}.schedule-time small{font-size:.43rem}
+  .schedule-cell{min-height:32px;font-size:.65rem}
+  .messages-layout.mobile-inbox-only{display:block}
+  .messages-layout.mobile-inbox-only>.inbox-panel{width:100%;height:100%;border-right:0;border-radius:0}
+  .messages-layout.mobile-inbox-only>.chat-panel{display:none}
+  .messages-layout.mobile-conversation-open{display:block;height:100%;min-height:0}
+  .messages-layout.mobile-conversation-open>.inbox-panel{display:none}
+  .messages-layout.mobile-conversation-open>.chat-panel{display:flex;height:100%;min-height:0}
+  .mobile-chat-back{display:inline-grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--ink);font-size:1.8rem;line-height:1}
+  .ig-profile-section{padding:14px}
+  .ig-profile-row{grid-template-columns:95px minmax(0,1fr);gap:10px;padding:8px 0;font-size:.72rem}
+  .profile-edit-modal{width:min(100%,560px);max-height:90dvh}
+  .profile-edit-modal .modal-body{max-height:calc(75dvh - 130px)}
+}
