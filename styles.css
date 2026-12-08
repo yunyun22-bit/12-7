@@ -333,7 +333,7 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 
 /* Reliable full timetable selection, mobile inbox-first chat, and profile edit sheets */
 .schedule-picker{min-height:0;max-height:min(68vh,620px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;padding:1px 2px 8px}
-.schedule-grid{width:100%;min-width:0}
+.schedule-grid{width:100%;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y}
 .schedule-head,.schedule-row{grid-template-columns:76px repeat(5,minmax(0,1fr))}
 .schedule-time{position:sticky;left:0;z-index:1}
 .schedule-head>span{position:sticky;left:0;z-index:2;background:var(--brand-soft)}
