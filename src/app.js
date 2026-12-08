@@ -64,12 +64,12 @@ function renderChoiceField({ id, kind, name, label, selected = [], multiple = fa
 }
 
 function renderMajorPicker(selected = '', placeholder = '請選擇科系', scope = 'profile') {
-  const hint = scope === 'search' ? '挑一個想認識的系所，從校園日常聊起。' : '先選學院，再選系所。';
+  const hint = scope === 'search' ? '' : '先選學院，再選系所。';
   return renderChoiceField({ id: `major-${scope}`, kind: 'major', name: 'major', label: '科系', selected, placeholder, hint });
 }
 
 function renderSearchClubPicker(selected = '') {
-  return renderChoiceField({ id: 'club-search', kind: 'club-search', name: 'club', label: '社團', selected, placeholder: '不限社團', hint: '看看有哪些社團同好。' });
+  return renderChoiceField({ id: 'club-search', kind: 'club-search', name: 'club', label: '社團', selected, placeholder: '不限社團' });
 }
 
 function renderClubPicker(selected = []) {
@@ -78,19 +78,19 @@ function renderClubPicker(selected = []) {
 
 function renderInterestPicker(selected = [], scope = 'profile') {
   const id = `interests-${scope}`;
-  const hint = scope === 'search' ? '挑幾個你喜歡的話題，找找也有同好的同學。' : '可複選預設興趣，或在「其他」新增自訂興趣。';
+  const hint = scope === 'search' ? '' : '可複選預設興趣，或在「其他」新增自訂興趣。';
   return renderChoiceField({ id, kind: id, name: 'interests', label: '興趣標籤', selected, multiple: true, fullWidth: true, placeholder: '選擇興趣', hint });
 }
 
 function renderLanguagePicker(selected = [], scope = 'profile') {
   const id = `languages-${scope}`;
-  const hint = scope === 'search' ? '找找也想用這些語言聊天的同學。' : '';
+  const hint = '';
   return renderChoiceField({ id, kind: id, name: 'languages', label: scope === 'search' ? '語言' : '可交流語言', selected, multiple: true, fullWidth: scope === 'profile', placeholder: '選擇語言', hint });
 }
 
 function renderAvailabilityPicker(selected = [], scope = 'profile') {
   const id = `availability-${scope}`;
-  const hint = scope === 'search' ? '選個方便的時段，約讀書或運動都可以。' : '';
+  const hint = '';
   return renderChoiceField({ id, kind: id, name: 'availability', label: scope === 'search' ? '共同空堂' : '共同空堂（選填）', selected, multiple: true, fullWidth: scope === 'profile', placeholder: '選擇方便時段', hint });
 }
 
@@ -267,7 +267,7 @@ function renderCourseField(scope, selected = [], fullWidth = false) {
   const fieldName = scope === 'profile' ? 'courses' : 'course';
   const label = scope === 'profile' ? '修課' : '共同課程';
   const chips = selected.map((course) => badge(course, 'sage')).join('');
-  const hint = scope === 'profile' ? '選擇你想公開的修課，可複選。' : '挑一門以上修過的課，找找一起上過課的同學。';
+  const hint = scope === 'profile' ? '選擇你想公開的修課，可複選。' : '';
   return `<div class="field course-field ${fullWidth ? 'full-field' : ''}" data-course-field="${scope}"><span class="field-label">${label}</span><div class="course-field-row"><div class="course-selected" data-selected-courses>${chips || '<span class="muted tiny">尚未選擇課程</span>'}</div><button class="btn outline small" type="button" data-action="open-course-picker" data-scope="${scope}">⌕　選擇課程</button></div><div data-course-values hidden>${selected.map((course) => `<input type="hidden" name="${fieldName}" value="${esc(course)}">`).join('')}</div><span class="field-hint">${hint}</span></div>`;
 }
 
@@ -467,8 +467,8 @@ function renderSearch() {
     else if (key === 'language') markup = renderLanguagePicker(searchFilters.language, 'search');
     else if (key === 'availability') markup = renderAvailabilityPicker(searchFilters.availability, 'search');
     else if (key === 'studentType') markup = `<label class="field"><span>${label}</span><select name="studentType"><option value="">都可以</option>${['本地生','外籍生'].map((value) => `<option value="${value}" ${searchFilters.studentType === value ? 'selected' : ''}>${value}</option>`).join('')}</select></label>`;
-    else if (key === 'dorm') markup = `<label class="field"><span>${label}</span><select name="dorm"><option value="">不限</option>${dormOptions.map(([value, text]) => `<option value="${value}" ${searchFilters.dorm === value ? 'selected' : ''}>${text}</option>`).join('')}</select><small class="field-hint">只找有分享宿舍的同學。</small></label>`;
-    else markup = `<label class="field"><span>${label}</span><input name="${key}" value="${esc(searchFilters[key])}" placeholder="例如：松苑"><small class="field-hint">只找有分享宿舍的同學。</small></label>`;
+    else if (key === 'dorm') markup = `<label class="field"><span>${label}</span><select name="dorm"><option value="">不限</option>${dormOptions.map(([value, text]) => `<option value="${value}" ${searchFilters.dorm === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label>`;
+    else markup = `<label class="field"><span>${label}</span><input name="${key}" value="${esc(searchFilters[key])}" placeholder="例如：松苑"></label>`;
     return [key, `<div class="search-filter-item search-filter-item-${key}">${markup}</div>`];
   }));
   const resultTitle = results.length ? `遇見 ${results.length} 位校園同好` : '還沒有剛好合拍的同學';
