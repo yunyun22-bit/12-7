@@ -371,3 +371,22 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
   .profile-edit-modal{width:min(100%,560px);max-height:90dvh}
   .profile-edit-modal .modal-body{max-height:calc(75dvh - 130px)}
 }
+
+/* Exploration profile and two-step search presentation */
+.featured-art{background:transparent!important;border-radius:0;display:block;}
+.featured-avatar{position:absolute;top:7px;right:8px;width:68px;height:68px;border-width:3px;font-size:3.1rem;filter:none;}
+.featured-art .art-hill,.featured-art .art-spark{display:none}
+.search-results-view{min-height:100%;}
+.search-results-view>.results-head{padding:4px 0 12px;border-bottom:1px solid var(--line);}
+.search-results-view>.results-head h2{margin:0;font-size:1.05rem;}
+.search-results-view>.search-results{padding-top:12px;}
+.main-area:has(.search-results-view){height:100vh;display:grid;grid-template-rows:74px minmax(0,1fr) 0;overflow:hidden}
+.main-area:has(.search-results-view) .page-content{width:100%;max-width:none;margin:0;padding:18px clamp(18px,3vw,42px);min-height:0;overflow:auto}
+.main-area:has(.search-results-view) .app-footer{display:none}
+.search-filter-panel>.filter-panel-head{align-items:center;}
+.search-filter-panel>.filter-panel-head h2{margin:0;}
+@media(max-width:780px){
+  .featured-avatar{width:55px;height:55px;font-size:2.55rem;}
+  .main-area:has(.search-results-view){height:calc(100dvh - 72px);min-height:0;grid-template-rows:60px minmax(0,1fr) 0}
+  .main-area:has(.search-results-view) .page-content{padding:8px 12px 14px}
+}
