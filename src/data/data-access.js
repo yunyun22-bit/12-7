@@ -2,6 +2,14 @@ import { initialState } from './mock-data.js';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
 
+function normalizeAvailability(values = []) {
+  const periods = { '上午': ['第1節','第2節','第3節','第4節'], '下午': ['第5節','第6節','第7節','第8節'], '晚上': ['第A節','第B節','第C節','第D節'] };
+  return [...new Set((Array.isArray(values) ? values : []).flatMap((value) => {
+    const match = String(value).match(/^(週[一二三四五六日])(上午|下午|晚上)$/);
+    return match ? ['週六','週日'].includes(match[1]) ? [match[1]] : periods[match[2]].map((period) => `${match[1]}${period}`) : [value];
+  }))];
+}
+
 export class MockRepository {
   constructor() {
     this.state = this.load();
@@ -12,7 +20,10 @@ export class MockRepository {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (!stored) return structuredClone(initialState);
       const loaded = JSON.parse(stored);
-      return { ...structuredClone(initialState), ...loaded, profile: { ...structuredClone(initialState.profile), ...(loaded.profile || {}) }, outgoingInvites: loaded.outgoingInvites || [] };
+      const state = { ...structuredClone(initialState), ...loaded, profile: { ...structuredClone(initialState.profile), ...(loaded.profile || {}) }, outgoingInvites: loaded.outgoingInvites || [] };
+      state.profile.availability = normalizeAvailability(state.profile.availability);
+      state.candidates = (state.candidates || []).map((person) => ({ ...person, availability: normalizeAvailability(person.availability) }));
+      return state;
     } catch {
       return structuredClone(initialState);
     }

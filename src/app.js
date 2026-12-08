@@ -25,10 +25,9 @@ const interestGroups = {
   '校園社團靈感': ['學術研究', '動畫與 ACGN', '美術設計', '戲劇表演', '天文', '機器人', '登山', '攝影', '咖啡研究', '桌遊']
 };
 const languageGroups = { '常用語言': ['中文', '英文', '日文', '韓文', '法文', '德文', '西班牙文', '泰文', '越南文', '印尼文', '其他'] };
-const availabilityGroups = {
-  '平日': ['週一上午','週一下午','週一晚上','週二上午','週二下午','週二晚上','週三上午','週三下午','週三晚上','週四上午','週四下午','週四晚上','週五上午','週五下午','週五晚上'],
-  '週末': ['週六上午','週六下午','週六晚上','週日上午','週日下午','週日晚上']
-};
+const weekdayNames = ['週一', '週二', '週三', '週四', '週五'];
+const classPeriods = [['第1節','08:00–08:50'],['第2節','09:00–09:50'],['第3節','10:00–10:50'],['第4節','11:00–11:50'],['午休','12:00–12:50'],['第5節','13:00–13:50'],['第6節','14:00–14:50'],['第7節','15:00–15:50'],['第8節','16:00–16:50'],['第9節','17:00–17:50'],['第A節','18:00–18:50'],['第B節','19:00–19:50'],['第C節','20:00–20:50'],['第D節','21:00–21:50']];
+const availabilityGroups = { '週六、週日': ['週六', '週日'] };
 const mbtiGroups = {
   '分析家 NT': ['INTJ', 'INTP', 'ENTJ', 'ENTP'],
   '外交家 NF': ['INFJ', 'INFP', 'ENFJ', 'ENFP'],
@@ -583,10 +582,10 @@ function choicePickerConfig(kind, fieldId) {
     'interests-search': { title: '選擇興趣', groups: { ...interestGroups, '其他（自行新增）': [] }, multiple: true, allowOther: true, searchPlaceholder: '搜尋興趣...' },
     'languages-profile': { title: '選擇可交流語言', groups: languageGroups, multiple: true, allowOther: true, searchPlaceholder: '搜尋語言...' },
     'languages-search': { title: '選擇語言', groups: languageGroups, multiple: true, allowOther: true, searchPlaceholder: '搜尋語言...' },
-    'availability-profile': { title: '選擇方便時段', groups: availabilityGroups, multiple: true, searchPlaceholder: '搜尋星期或時段...' },
-    'availability-search': { title: '選擇共同空堂', groups: availabilityGroups, multiple: true, searchPlaceholder: '搜尋星期或時段...' },
-    'mbti-profile': { title: '選擇 MBTI', groups: mbtiGroups, multiple: false, emptyLabel: '不填 MBTI', searchPlaceholder: '搜尋 MBTI 或類型...' },
-    'zodiac-profile': { title: '選擇星座', groups: zodiacGroups, multiple: false, emptyLabel: '不填星座', searchPlaceholder: '搜尋星座或元素...' }
+    'availability-profile': { title: '選擇方便時段', groups: availabilityGroups, multiple: true, schedule: true },
+    'availability-search': { title: '選擇共同空堂', groups: availabilityGroups, multiple: true, schedule: true },
+    'mbti-profile': { title: '選擇 MBTI', groups: mbtiGroups, multiple: false, visualGroups: true, emptyLabel: '不填 MBTI', searchPlaceholder: '搜尋 MBTI 或類型...' },
+    'zodiac-profile': { title: '選擇星座', groups: zodiacGroups, multiple: false, visualGroups: true, emptyLabel: '不填星座', searchPlaceholder: '搜尋星座或元素...' }
   };
   const config = configs[kind];
   if (!config) return null;
@@ -597,9 +596,33 @@ function choicePickerConfig(kind, fieldId) {
 
 function choiceLabel(_kind, value) { return value; }
 
+const mbtiArtwork = { INTJ:['🏛️','建築師'], INTP:['🧩','邏輯學家'], ENTJ:['👑','指揮官'], ENTP:['⚡','辯論家'], INFJ:['🔮','提倡者'], INFP:['🪶','調停者'], ENFJ:['🌟','主人公'], ENFP:['🌈','競選者'], ISTJ:['📚','物流師'], ISFJ:['🛡️','守護者'], ESTJ:['📋','總經理'], ESFJ:['🤝','執政官'], ISTP:['🛠️','鑑賞家'], ISFP:['🎨','探險家'], ESTP:['🧭','企業家'], ESFP:['🎭','表演者'] };
+const zodiacArtwork = { '牡羊':['♈','🐏'], '金牛':['♉','🐂'], '雙子':['♊','👯'], '巨蟹':['♋','🦀'], '獅子':['♌','🦁'], '處女':['♍','🌾'], '天秤':['♎','⚖️'], '天蠍':['♏','🦂'], '射手':['♐','🏹'], '摩羯':['♑','🐐'], '水瓶':['♒','🏺'], '雙魚':['♓','🐟'] };
+
 function renderChoiceOption(state, value) {
   const chosen = state.selected.includes(value);
   return `<button type="button" class="choice-option ${chosen ? 'is-selected' : ''}" data-action="choose-choice-option" data-value="${esc(value)}" aria-pressed="${chosen}"><span>${esc(choiceLabel(state.kind, value))}</span><span class="choice-check" aria-hidden="true">${chosen ? '✓' : ''}</span></button>`;
+}
+
+function renderAvailabilitySchedule(state) {
+  const cell = (value, label = '') => `<button type="button" class="schedule-cell ${state.selected.includes(value) ? 'is-selected' : ''}" data-action="choose-choice-option" data-value="${esc(value)}" aria-pressed="${state.selected.includes(value)}" aria-label="${esc(value)}">${label || (state.selected.includes(value) ? '✓' : '')}</button>`;
+  const rows = classPeriods.map(([period, time]) => `<div class="schedule-row ${period === '午休' ? 'is-lunch' : ''}"><span class="schedule-time"><strong>${period}</strong><small>${time}</small></span>${weekdayNames.map((day) => period === '午休' ? '<span class="schedule-lunch" aria-label="午休"></span>' : cell(`${day}${period}`)).join('')}</div>`).join('');
+  const weekends = ['週六','週日'].map((day) => `<button type="button" class="schedule-weekend ${state.selected.includes(day) ? 'is-selected' : ''}" data-action="choose-choice-option" data-value="${day}" aria-pressed="${state.selected.includes(day)}"><span>${day}</span><b>${state.selected.includes(day) ? '✓ 已選' : '選擇整天'}</b></button>`).join('');
+  return `<section class="schedule-picker"><div class="schedule-guide"><strong>平日課表</strong><span>點選有空的節次，可複選</span><a href="https://pdc.adm.ncu.edu.tw/Course/course/COUR_U.pdf" target="_blank" rel="noreferrer">時段依中央大學課表節次</a></div><div class="schedule-grid"><div class="schedule-head"><span>節次</span>${weekdayNames.map((d) => `<strong>${d.slice(1)}</strong>`).join('')}</div>${rows}</div><div class="schedule-weekends"><div class="schedule-guide"><strong>假日</strong><span>選擇整天</span></div>${weekends}</div></section>`;
+}
+
+function renderVisualChoiceGroups(state) {
+  const art = state.kind === 'mbti-profile' ? mbtiArtwork : zodiacArtwork;
+  const groups = Object.entries(state.groups).map(([category, values]) => {
+    const items = values.map((value) => {
+      const [symbol, description] = art[value] || ['✦', ''];
+      const chosen = state.selected.includes(value);
+      const queryText = `${category} ${value} ${description}`.toLocaleLowerCase();
+      return `<button type="button" class="visual-choice ${chosen ? 'is-selected' : ''}" data-action="choose-choice-option" data-value="${esc(value)}" data-choice-search-value="${esc(queryText)}" aria-pressed="${chosen}"><span class="visual-choice-art"><span>${symbol}</span>${state.kind === 'zodiac-profile' ? `<i>${description}</i>` : ''}</span><strong>${esc(value)}</strong><small>${esc(description)}</small>${chosen ? '<b class="visual-choice-check">✓</b>' : ''}</button>`;
+    }).join('');
+    return `<section class="visual-choice-group"><h3>${esc(category)}</h3><div class="visual-choice-grid">${items}</div></section>`;
+  }).join('');
+  return `<div class="visual-choice-groups">${groups}<p class="choice-no-results" data-choice-no-results hidden>找不到相關選項</p></div>`;
 }
 
 function renderChoicePicker() {
@@ -610,7 +633,11 @@ function renderChoicePicker() {
   const search = `<label class="choice-search"><span aria-hidden="true">⌕</span><input type="search" data-choice-search placeholder="${esc(state.searchPlaceholder || '搜尋選項...')}" value="${esc(state.query)}" autocomplete="off" autofocus><button type="button" class="choice-search-clear" data-action="clear-choice-search" aria-label="清除搜尋" ${state.query ? '' : 'hidden'}>×</button></label>`;
   let body;
   let footer = '';
-  if (state.category === null) {
+  if (state.schedule) {
+    body = `${renderAvailabilitySchedule(state)}${selectedMarkup}`;
+  } else if (state.visualGroups) {
+    body = `${search}${state.emptyLabel ? `<button type="button" class="choice-all-option" data-action="choose-choice-empty">${esc(state.emptyLabel)}<span>✓</span></button>` : ''}${renderVisualChoiceGroups(state)}${selectedMarkup}`;
+  } else if (state.category === null) {
     const cats = Object.entries(state.groups).map(([category, values]) => {
       const haystack = `${category} ${values.join(' ')}`.toLocaleLowerCase();
       return `<button type="button" class="choice-category" data-action="choose-choice-category" data-category="${esc(category)}" data-choice-search-value="${esc(haystack)}"><span><strong>${esc(category)}</strong><small>${values.length ? `${values.length} 個選項` : '新增自訂項目'}</small></span><b>›</b></button>`;
