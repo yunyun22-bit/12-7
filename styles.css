@@ -274,3 +274,6 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 .profile-section[open]>summary{border-bottom:1px solid var(--line)}
 .profile-section-body{padding:18px}
 .featured-card,.result-card,.peer-details{overflow:visible}
+/* Full-height messaging canvas; keep the inbox and chat internals unchanged. */
+.main-area:has(.messages-layout){height:100vh;display:grid;grid-template-rows:74px minmax(0,1fr) 0;overflow:hidden}.main-area:has(.messages-layout) .page-content{width:100%;margin:0;padding:0;min-height:0;overflow:hidden}.main-area:has(.messages-layout) .app-footer{display:none}.messages-layout{height:100%;min-height:0;border:0;border-radius:0;box-shadow:none}
+@media(max-width:780px){.app-shell:has(.messages-layout){height:100dvh;min-height:0;box-sizing:border-box;overflow:hidden}.main-area:has(.messages-layout){height:calc(100dvh - 72px);min-height:0;grid-template-rows:60px minmax(0,1fr) 0}.messages-layout{height:100%;min-height:0}}
