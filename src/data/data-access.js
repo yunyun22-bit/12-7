@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=progressive-profile-tags-20261209';
+import { initialState } from './mock-data.js?v=full-explore-tags-20261209';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
 
@@ -22,8 +22,13 @@ export class MockRepository {
       const loaded = JSON.parse(stored);
       const candidateMap = new Map([...structuredClone(initialState.candidates), ...(Array.isArray(loaded.candidates) ? loaded.candidates : [])].map((person) => [person.id, person]));
       const state = { ...structuredClone(initialState), ...loaded, profile: { ...structuredClone(initialState.profile), ...(loaded.profile || {}), privacy: { ...structuredClone(initialState.profile.privacy), ...(loaded.profile?.privacy || {}) } }, candidates: [...candidateMap.values()], outgoingInvites: loaded.outgoingInvites || [] };
+      delete state.profile.intro;
+      delete state.profile.privacy.intro;
       state.profile.availability = normalizeAvailability(state.profile.availability);
       state.candidates = (state.candidates || []).map((person) => {
+        const { intro, ...candidate } = person;
+        person = candidate;
+        if (person.privacy) delete person.privacy.intro;
         const sample = initialState.candidates.find((candidate) => candidate.id === person.id) || person;
         const interests = Array.isArray(sample.interests) && sample.interests.length ? sample.interests : ['咖啡廳','聊天','看電影'];
         const personalityTags = Array.isArray(sample.personalityTags) && sample.personalityTags.length ? sample.personalityTags : ['好相處','慢熟'];
@@ -31,6 +36,11 @@ export class MockRepository {
         const validTags = new Set([...interests, ...personalityTags, ...appearanceTags]);
         const featuredTags = [...new Set((person.featuredTags || []).filter((tag) => validTags.has(tag)))].slice(0, 3);
         return { ...person, interests, personalityTags, appearanceTags, featuredTags: featuredTags.length ? featuredTags : [...interests, ...personalityTags, ...appearanceTags].slice(0, 3), availability: normalizeAvailability(person.availability) };
+      });
+      state.requests = (state.requests || []).map((request) => {
+        if (!request.applicantProfile) return request;
+        const { intro, ...applicantProfile } = request.applicantProfile;
+        return { ...request, applicantProfile };
       });
       return state;
     } catch {

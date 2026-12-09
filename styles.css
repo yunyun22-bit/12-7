@@ -459,6 +459,11 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 }
 
 .explore-tag.interest-tag{background:#fbf0e6}
+.explore-tag-group{padding:12px 0;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.explore-tag-group:last-child{border-bottom:0}
+.explore-tag-group h3{margin:0;color:var(--muted);font-size:.76rem;font-weight:700}
+.explore-tag-group>div{display:flex;flex-wrap:wrap;gap:6px}
+.explore-tags{display:grid;margin-top:8px}
 .explore-tag.personality-tag{background:#edf2fa}
 .explore-tag.appearance-tag{background:#eaf3eb}
 .explore-tag.is-shared{outline:1px solid #d88e4d;font-weight:750}

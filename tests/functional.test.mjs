@@ -213,7 +213,7 @@ test('activity capacity has no fixed application ceiling; hosts choose the capac
   assert.match(appSource, /applicantProfile/);
   assert.match(appSource, /applicant\.major/);
   assert.match(appSource, /applicant\.year/);
-  assert.match(appSource, /applicant\.intro/);
+  assert.doesNotMatch(appSource, /applicant\.intro|自我介紹/);
   assert.match(serviceSource, /Number\.isSafeInteger\(limit\)/);
 
   service.createActivity({ title: '大型校園交流', category: '校園生活', date: '6/1 14:00', place: '校內廣場', limit: 5000, description: '測試自訂人數', joinMode: '自由加入' });

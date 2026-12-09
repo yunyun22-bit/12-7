@@ -1,4 +1,4 @@
-import { repository } from '../data/data-access.js?v=progressive-profile-tags-20261209';
+import { repository } from '../data/data-access.js?v=full-explore-tags-20261209';
 
 const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const clock = () => new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -95,7 +95,7 @@ export const service = {
       const profile = repository.state.profile;
       activity.joinRequests.push({
         id: makeId('jr'), userId: 'me', nickname: profile.nickname, avatar: profile.avatar, status: 'pending', createdAt: new Date().toISOString(),
-        applicantProfile: { nickname: profile.nickname, avatar: profile.avatar, major: profile.major, year: profile.year, intro: profile.intro, interests: [...(profile.interests || [])] }
+        applicantProfile: { nickname: profile.nickname, avatar: profile.avatar, major: profile.major, year: profile.year, interests: [...(profile.interests || [])] }
       });
     } else {
       if (activity.members >= activity.limit) throw new Error('活動名額已滿。');
