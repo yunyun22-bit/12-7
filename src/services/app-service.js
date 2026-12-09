@@ -30,6 +30,11 @@ export const service = {
     if (!repository.state.dismissed.includes(id)) repository.state.dismissed.push(id);
     repository.save();
   },
+  resetExploreQueue() {
+    const pendingInvites = new Set(repository.state.outgoingInvites.filter((invite) => invite.status === 'pending').map((invite) => invite.personId));
+    repository.state.dismissed = repository.state.dismissed.filter((id) => pendingInvites.has(id));
+    repository.save();
+  },
   sendInvite(id) {
     if (!repository.state.session?.verified) throw new Error('請先完成學生信箱驗證。');
     const person = repository.state.candidates.find((p) => p.id === id);

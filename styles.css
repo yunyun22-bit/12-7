@@ -373,6 +373,12 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 .explore-tag-row>div{display:flex;flex-wrap:wrap;gap:6px}
 .explore-tag{display:inline-flex;align-items:center;border-radius:999px;background:var(--brand-soft);color:var(--ink);padding:4px 9px;font-size:.72rem;line-height:1.35}
 .explore-tag.explore-zodiac{background:transparent;color:#242424;padding:2px 4px;font-size:1.15rem}
+.explore-empty-state{width:min(100%,640px);margin:clamp(48px,12vh,130px) auto;padding:42px 28px;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:18px}
+.explore-empty-icon{width:54px;height:54px;display:grid;place-items:center;margin:0 auto 14px;border-radius:50%;background:var(--brand-soft);color:var(--brand);font-size:1.8rem}
+.explore-empty-state h2{margin:0 0 8px;font-size:1.25rem}
+.explore-empty-state p{max-width:440px;margin:0 auto;color:var(--muted);font-size:.88rem;line-height:1.7}
+.explore-empty-actions{display:flex;justify-content:center;gap:10px;margin-top:22px}
+@media(max-width:480px){.explore-empty-state{margin:38px auto;padding:30px 18px}.explore-empty-actions{flex-direction:column}.explore-empty-actions .btn{width:100%}}
 .mobile-chat-back{display:none}
 @media(max-width:780px){
   .schedule-picker{max-height:min(64dvh,580px)}

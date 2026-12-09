@@ -383,13 +383,14 @@ function shell(content, active) {
 
 function renderExplore() {
   const s = service.state();
-  let candidate = s.candidates.find((person) => person.id === currentExploreCandidateId && !s.dismissed.includes(person.id));
+  const pendingInviteIds = new Set((s.outgoingInvites || []).filter((invite) => invite.status === 'pending').map((invite) => invite.personId));
+  const availableCandidates = s.candidates.filter((person) => !s.dismissed.includes(person.id) && !pendingInviteIds.has(person.id));
+  let candidate = availableCandidates.find((person) => person.id === currentExploreCandidateId);
   if (!candidate) {
-    const pool = s.candidates.filter((person) => !s.dismissed.includes(person.id));
-    candidate = pool[Math.floor(Math.random() * pool.length)];
+    candidate = availableCandidates[Math.floor(Math.random() * availableCandidates.length)];
     currentExploreCandidateId = candidate?.id || null;
   }
-  if (!candidate) return '<div class="empty-state">目前沒有可探索的同學。</div>';
+  if (!candidate) return `<section class="explore-empty-state"><div class="explore-empty-icon" aria-hidden="true">⌖</div><h2>目前沒有可探索的同學</h2><p>你已看完目前推薦。可以重新看看略過的同學，或改用搜尋尋找符合條件的人。</p><div class="explore-empty-actions"><button class="btn primary" data-action="reset-explore-queue">重新探索</button><button class="btn outline" data-nav="search">前往搜尋</button></div></section>`;
   const matchLabel = '隨機推薦';
   const pending = s.requests.filter((r) => r.status === 'pending');
   return `${s.profile.paused ? `<div class="notice-banner">⏸ 你已暫停出現在推薦與搜尋中。<button class="text-button" data-action="resume-discovery">恢復曝光</button></div>` : ''}<button class="text-button explore-adjust-link" data-nav="search">調整探索條件</button><div class="explore-grid"><article class="profile-card featured-card"><div class="featured-art" style="--avatar-bg:${esc(candidate.avatarBg || '#dce8cc')}"><span class="verified-tag">✓ 學生信箱已驗證</span><span class="featured-avatar">${avatarCharacter(candidate.avatar, candidate.accessory)}</span></div><div class="featured-body"><div class="name-line"><div><h2>${esc(candidate.nickname)}</h2><p>${esc(candidate.major)}・${esc(candidate.year)}</p></div>${badge(matchLabel, 'green')}</div>${renderExploreTags(candidate)}<div class="card-actions"><button class="btn outline" data-action="skip" data-id="${candidate.id}">略過</button><button class="btn primary" data-action="like" data-id="${candidate.id}">♡　想認識</button></div></div></article><aside class="explore-aside"><div class="privacy-tip"><span class="privacy-tip-icon" aria-hidden="true">🔐</span><div><strong>隱私提醒</strong><p>你的真實姓名與照片預設不公開。成為好友後，可自行選擇是否分享。</p></div></div></aside></div>`;
@@ -834,6 +835,7 @@ function handleAction(action, target) {
       }
       case 'cancel-invite': service.cancelInvite(id); toast('已撤回邀請'); render(); break;
       case 'back-explore': requestMode = false; render(); break;
+      case 'reset-explore-queue': service.resetExploreQueue(); currentExploreCandidateId = null; render(); break;
       case 'skip': service.skipCandidate(id); render(); break;
       case 'like': case 'modal-like': service.sendInvite(id); closeModal(); toast('已送出想認識邀請'); render(); break;
       case 'accept-request': service.respondToRequest(id, true); toast('已同意邀請，現在可以開始聊天'); render(); break;
