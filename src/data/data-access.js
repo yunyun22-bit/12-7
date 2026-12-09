@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=mobile-messages-layout-v2-20261209';
+import { initialState } from './mock-data.js?v=mobile-messages-layout-v3-20261209';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
 

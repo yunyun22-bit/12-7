@@ -500,4 +500,4 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
   .inbox-time{position:static;flex:0 0 auto;justify-items:end;margin-left:auto;font-size:.62rem}
   .friend-row-options{flex:0 0 28px;width:28px;margin-right:5px}
 }
-@media(max-width:480px){.inbox-head{gap:6px;padding:7px}.inbox-head .inbox-tabs button{font-size:.65rem;padding:8px 3px}.inbox-profile-link{flex-basis:32px;width:32px;height:32px}.inbox-profile-link .avatar{width:27px;height:27px;font-size:.98rem}}
+@media(max-width:480px){.inbox-head{gap:6px;padding:7px}.inbox-head .inbox-tabs button{font-size:.65rem;padding:8px 3px}.inbox-profile-link{flex-basis:32px;width:32px;height:32px}.inbox-profile-link .avatar{width:27px;height:27px;font-size:.98rem}}@media(max-width:780px){.inbox-panel{overflow-x:hidden}.inbox-item-wrap{overflow:hidden}.friend-row-options{font-size:.7rem;letter-spacing:0}}

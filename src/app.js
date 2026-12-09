@@ -1,5 +1,5 @@
-import { service } from './services/app-service.js?v=mobile-messages-layout-v2-20261209';
-import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=mobile-messages-layout-v2-20261209';
+import { service } from './services/app-service.js?v=mobile-messages-layout-v3-20261209';
+import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=mobile-messages-layout-v3-20261209';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js';
