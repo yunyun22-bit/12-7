@@ -32,7 +32,7 @@ node --test
 
 揪團提供讀書學習、運動健身、語言交流、興趣交流、美食探索、戶外活動、校園生活及志工服務 8 種類別。發起人自行設定活動人數上限，系統不設固定最高值；審核加入時，發起人可查看申請者的虛擬頭貼、匿名暱稱、科系、年級、自我介紹及興趣。
 
-課程可在個人資料與搜尋頁開啟挑選器，以學院篩選，或用課名／課號搜尋並複選。挑選器流程參考 [NCU Course Finder](https://ncucf.zetaraku.dev/)；目前 `src/data/course-catalog.js` 僅含 18 筆本機示範課程，課號為示範值，不是當期正式課程清單或選課功能。
+課程可在個人資料與搜尋頁開啟挑選器，依學院、通識課、體育課、系所及必修／選修分類，也可搜尋課名、班別、教師與時段並複選。課程清單讀取 [NCU Course Finder 公開課程資料](https://ncucf-data.s3.amazonaws.com/data/dynamic/all.json)，附離線示範清單備援；這是配對資料選擇器，不會執行正式選課。
 
 - [中央大學官方教學單位／系所導覽](https://www.ncu.edu.tw/p/17-1000.php?Lang=zh-tw)
 - [中央大學課外活動組社團總覽](https://club.adm.ncu.edu.tw/clubs)

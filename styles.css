@@ -330,6 +330,17 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
   .main-area:has(.activity-create-fab) .page-content{padding-bottom:92px}
 }
 
+/* LINE-style per-friend relationship actions. */
+.inbox-item-wrap{display:flex;align-items:center;min-width:0;border-bottom:1px solid #eff1ed}
+.inbox-item-wrap .inbox-item{flex:1;min-width:0;border-bottom:0}
+.friend-row-options{flex:0 0 34px;width:34px;height:36px;margin:0 7px 0 0;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:1rem;letter-spacing:.04em}
+.friend-row-options:hover,.friend-row-options:focus-visible{background:var(--brand-soft);color:var(--brand)}
+.course-picker-modal{width:min(100%,980px)}
+.course-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.course-result-meta{overflow-wrap:anywhere}
+@media(max-width:780px){.inbox-item-wrap{gap:0}.friend-row-options{flex-basis:28px;width:28px;height:32px;margin-right:3px;font-size:.88rem}}
+@media(max-width:480px){.inbox-item-wrap{align-items:stretch}.inbox-item-wrap .inbox-item{width:auto}.friend-row-options{align-self:center;flex-basis:25px;width:25px;margin-right:2px}}
+
 
 /* Reliable full timetable selection, mobile inbox-first chat, and profile edit sheets */
 .schedule-picker{min-height:0;max-height:min(68vh,620px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;padding:1px 2px 8px}
@@ -390,9 +401,6 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
   .main-area:has(.search-results-view){height:calc(100dvh - 72px);min-height:0;grid-template-rows:60px minmax(0,1fr) 0}
   .main-area:has(.search-results-view) .page-content{padding:8px 12px 14px}
 }
-.top-actions .friends-manage-button{width:auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;white-space:nowrap;font-size:.76rem}
-@media(max-width:780px){.top-actions .friends-manage-button{width:auto;min-width:0;padding:0 7px;gap:4px;font-size:.64rem}}
-
 /* Use the desktop canvas for exploration instead of constraining it to a narrow island. */
 @media(min-width:1200px){
   .main-area:has(.explore-grid) .page-content{width:100%;max-width:1540px;padding:40px clamp(48px,4vw,72px) 56px}
