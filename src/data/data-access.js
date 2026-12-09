@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=mobile-explore-lift-20261209';
+import { initialState } from './mock-data.js?v=mobile-explore-lift-v2-20261209';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
 

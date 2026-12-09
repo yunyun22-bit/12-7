@@ -343,7 +343,7 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
   .explore-adjust-link{margin-bottom:3px;padding:1px 0;font-size:.74rem}
   .explore-grid{display:block;max-width:520px;height:calc(100% - 26px);margin:0 auto;overflow:auto}
   .featured-card{grid-template-rows:20px auto;padding:8px}
-  .featured-art{height:20px!important}
+  .featured-art{height:20px!important;overflow:visible!important}
   .featured-avatar{top:2px;right:3px;width:48px;height:48px;font-size:2.25rem}
   .featured-body{padding:2px 2px 2px}
   .candidate-summary{font-size:.72rem}
