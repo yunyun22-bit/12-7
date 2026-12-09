@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js';
+import { initialState } from './mock-data.js?v=explore-more-20261209';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
 
@@ -20,7 +20,8 @@ export class MockRepository {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (!stored) return structuredClone(initialState);
       const loaded = JSON.parse(stored);
-      const state = { ...structuredClone(initialState), ...loaded, profile: { ...structuredClone(initialState.profile), ...(loaded.profile || {}), privacy: { ...structuredClone(initialState.profile.privacy), ...(loaded.profile?.privacy || {}) } }, outgoingInvites: loaded.outgoingInvites || [] };
+      const candidateMap = new Map([...structuredClone(initialState.candidates), ...(Array.isArray(loaded.candidates) ? loaded.candidates : [])].map((person) => [person.id, person]));
+      const state = { ...structuredClone(initialState), ...loaded, profile: { ...structuredClone(initialState.profile), ...(loaded.profile || {}), privacy: { ...structuredClone(initialState.profile.privacy), ...(loaded.profile?.privacy || {}) } }, candidates: [...candidateMap.values()], outgoingInvites: loaded.outgoingInvites || [] };
       state.profile.availability = normalizeAvailability(state.profile.availability);
       state.candidates = (state.candidates || []).map((person) => ({ ...person, availability: normalizeAvailability(person.availability) }));
       return state;
