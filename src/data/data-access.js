@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=complete-mock-tags-20261209';
+import { initialState } from './mock-data.js?v=profile-background-order-20261209';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
 
