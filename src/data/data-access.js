@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=required-tag-subcategories-20261209';
+import { initialState } from './mock-data.js?v=complete-mock-tags-20261209';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
 
@@ -40,7 +40,7 @@ export class MockRepository {
         const appearanceTags = Array.isArray(sample.appearanceTags) && sample.appearanceTags.length ? sample.appearanceTags : ['休閒風','戴眼鏡'];
         const validTags = new Set([...interests, ...personalityTags, ...appearanceTags]);
         const featuredTags = [...new Set((person.featuredTags || []).filter((tag) => validTags.has(tag)))].slice(0, 3);
-        return { ...person, interests, personalityTags, appearanceTags, featuredTags: featuredTags.length ? featuredTags : [...interests, ...personalityTags, ...appearanceTags].slice(0, 3), availability: normalizeAvailability(person.availability) };
+        return { ...person, interests, personalityTags, appearanceTags, tagSubcategories: sample.tagSubcategories || person.tagSubcategories, featuredTags: featuredTags.length ? featuredTags : [...interests, ...personalityTags, ...appearanceTags].slice(0, 3), availability: normalizeAvailability(person.availability) };
       });
       state.requests = (state.requests || []).map((request) => {
         if (!request.applicantProfile) return request;

@@ -1,3 +1,5 @@
+import { interestGroups, personalityGroups, appearanceGroups } from './profile-tag-groups.js';
+
 export const initialState = {
   session: null,
   activeView: 'explore',
@@ -74,7 +76,23 @@ const sampleTagProfiles = [
 ];
 initialState.candidates.forEach((person, index) => {
   const tags = sampleTagProfiles[index % sampleTagProfiles.length];
-  Object.assign(person, tags, { featuredTags: [...tags.interests, ...tags.personalityTags, ...tags.appearanceTags].slice(0, 3) });
+  const completeGroups = (definitions, initialTags) => {
+    const selections = Object.fromEntries(Object.entries(definitions).map(([category, options], categoryIndex) => {
+      const matched = initialTags.filter((value) => options.includes(value));
+      return [category, matched.length ? matched : [options[(index * 5 + categoryIndex * 3) % options.length]]];
+    }));
+    return { selections, values: [...new Set([...initialTags, ...Object.values(selections).flat()])] };
+  };
+  const interests = completeGroups(interestGroups, tags.interests);
+  const personality = completeGroups(personalityGroups, tags.personalityTags);
+  const appearance = completeGroups(appearanceGroups, tags.appearanceTags);
+  Object.assign(person, {
+    interests: interests.values,
+    personalityTags: personality.values,
+    appearanceTags: appearance.values,
+    tagSubcategories: { interests: interests.selections, personalityTags: personality.selections, appearanceTags: appearance.selections },
+    featuredTags: [...tags.interests, ...tags.personalityTags, ...tags.appearanceTags].slice(0, 3)
+  });
 });
 
 export const themes = {
