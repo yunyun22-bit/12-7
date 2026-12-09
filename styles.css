@@ -476,3 +476,5 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 .explore-tag.appearance-tag{background:#eaf3eb}
 .explore-tag.is-shared{outline:1px solid #d88e4d;font-weight:750}
 .explore-tag.is-shared>span{font-size:.65rem}
+
+.explore-backgrounds{display:flex;flex-wrap:wrap;gap:5px 12px;margin-top:8px}.explore-backgrounds>span{display:inline-flex;align-items:baseline;gap:5px;min-width:0}.explore-backgrounds small{color:var(--muted);font-size:.67rem}.explore-backgrounds strong{font-size:.73rem;font-weight:600;color:var(--ink)}.result-info>.explore-backgrounds{margin:4px 0 10px}

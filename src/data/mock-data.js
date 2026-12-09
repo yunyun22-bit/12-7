@@ -76,6 +76,13 @@ const sampleTagProfiles = [
 ];
 initialState.candidates.forEach((person, index) => {
   const tags = sampleTagProfiles[index % sampleTagProfiles.length];
+  const genders = ['女性','男性','非二元','女性','男性','自我描述','女性','男性'];
+  const religions = ['無宗教','佛教','基督宗教','道教','無宗教','其他'];
+  const cities = ['桃園市','新北市','台北市','台中市','新竹市','台南市','高雄市','宜蘭縣'];
+  person.gender = person.gender || genders[index % genders.length];
+  person.religion = person.religion || religions[index % religions.length];
+  person.city = person.city === '桃園' ? '桃園市' : person.city || cities[index % cities.length];
+  person.privacy = { ...person.privacy, gender: person.privacy?.gender || 'verified', mbti: person.privacy?.mbti || 'verified', zodiac: person.privacy?.zodiac || 'verified', religion: person.privacy?.religion || 'verified', city: person.privacy?.city || 'verified' };
   const completeGroups = (definitions, initialTags) => {
     const selections = Object.fromEntries(Object.entries(definitions).map(([category, options], categoryIndex) => {
       const matched = initialTags.filter((value) => options.includes(value));

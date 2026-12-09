@@ -1,5 +1,5 @@
-import { service } from './services/app-service.js?v=profile-background-order-20261209';
-import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=profile-background-order-20261209';
+import { service } from './services/app-service.js?v=mock-background-details-20261209';
+import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=mock-background-details-20261209';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js';
@@ -395,7 +395,13 @@ function renderExplore() {
   if (!candidate) return `<section class="explore-empty-state"><div class="explore-empty-icon" aria-hidden="true">⌖</div><h2>目前沒有可探索的同學</h2><p>你已看完目前推薦。可以重新看看略過的同學，或改用搜尋尋找符合條件的人。</p><div class="explore-empty-actions"><button class="btn primary" data-action="reset-explore-queue">重新探索</button><button class="btn outline" data-nav="search">前往搜尋</button></div></section>`;
   const matchLabel = '隨機推薦';
   const pending = s.requests.filter((r) => r.status === 'pending');
-  return `${s.profile.paused ? `<div class="notice-banner">⏸ 你已暫停出現在推薦與搜尋中。<button class="text-button" data-action="resume-discovery">恢復曝光</button></div>` : ''}<div class="explore-grid"><article class="profile-card featured-card"><div class="featured-art" style="--avatar-bg:${esc(candidate.avatarBg || '#dce8cc')}"><span class="verified-tag">✓ 學生信箱已驗證</span><span class="featured-avatar">${avatarCharacter(candidate.avatar, candidate.accessory)}</span></div><div class="featured-body"><div class="name-line"><div><h2>${esc(candidate.nickname)}</h2><p>${esc(candidate.major)}・${esc(candidate.year)}</p></div>${badge(matchLabel, 'green')}</div>${renderExploreTags(candidate, s.profile)}<div class="card-actions"><button class="btn outline" data-action="skip" data-id="${candidate.id}">略過</button><button class="btn primary" data-action="like" data-id="${candidate.id}">♡　想認識</button></div></div></article><aside class="explore-aside"><div class="privacy-tip"><span class="privacy-tip-icon" aria-hidden="true">🔐</span><div><strong>隱私提醒</strong><p>你的真實姓名與照片預設不公開。成為好友後，可自行選擇是否分享。</p></div></div></aside></div>`;
+  return `${s.profile.paused ? `<div class="notice-banner">⏸ 你已暫停出現在推薦與搜尋中。<button class="text-button" data-action="resume-discovery">恢復曝光</button></div>` : ''}<div class="explore-grid"><article class="profile-card featured-card"><div class="featured-art" style="--avatar-bg:${esc(candidate.avatarBg || '#dce8cc')}"><span class="verified-tag">✓ 學生信箱已驗證</span><span class="featured-avatar">${avatarCharacter(candidate.avatar, candidate.accessory)}</span></div><div class="featured-body"><div class="name-line"><div><h2>${esc(candidate.nickname)}</h2><p>${esc(candidate.major)}・${esc(candidate.year)}</p>${renderExploreBackground(candidate)}</div>${badge(matchLabel, 'green')}</div>${renderExploreTags(candidate, s.profile)}<div class="card-actions"><button class="btn outline" data-action="skip" data-id="${candidate.id}">略過</button><button class="btn primary" data-action="like" data-id="${candidate.id}">♡　想認識</button></div></div></article><aside class="explore-aside"><div class="privacy-tip"><span class="privacy-tip-icon" aria-hidden="true">🔐</span><div><strong>隱私提醒</strong><p>你的真實姓名與照片預設不公開。成為好友後，可自行選擇是否分享。</p></div></div></aside></div>`;
+}
+
+function renderExploreBackground(person) {
+  const fields = [['gender','性別'],['zodiac','星座'],['mbti','MBTI'],['religion','宗教信仰'],['city','居住縣市']];
+  const values = fields.filter(([key]) => person.privacy?.[key] !== 'hidden' && person[key]).map(([key, label]) => `<span><small>${label}</small><strong>${esc(person[key])}</strong></span>`);
+  return values.length ? `<div class="explore-backgrounds" aria-label="公開的基本背景">${values.join('')}</div>` : '';
 }
 
 const exploreTagGroups = [
@@ -464,7 +470,7 @@ function renderSearchResultCard(person) {
   const profile = service.state().profile;
   const savedCourses = new Set((profile.courses || []).map(normalizeCourseTitle));
   const commonCourses = (person.courses || []).filter((course) => savedCourses.has(normalizeCourseTitle(course)));
-  return `<article class="result-card" data-peer-card data-peer-id="${esc(person.id)}">${avatar(person.avatar, "result-avatar")}<div class="result-info"><h3>${esc(person.nickname)} ${badge("✓ 認證", "light")}</h3><p>${esc(person.major)}・${esc(person.year)}</p><div class="peer-details" id="search-profile-details-${esc(person.id)}" data-peer-details>${renderPeerDetails(person, commonCourses)}</div></div><div class="result-card-actions"><button class="btn primary small" data-action="like" data-id="${person.id}">♡ 想認識</button></div></article>`;
+  return `<article class="result-card" data-peer-card data-peer-id="${esc(person.id)}">${avatar(person.avatar, "result-avatar")}<div class="result-info"><h3>${esc(person.nickname)} ${badge("✓ 認證", "light")}</h3><p>${esc(person.major)}・${esc(person.year)}</p>${renderExploreBackground(person)}<div class="peer-details" id="search-profile-details-${esc(person.id)}" data-peer-details>${renderPeerDetails(person, commonCourses)}</div></div><div class="result-card-actions"><button class="btn primary small" data-action="like" data-id="${person.id}">♡ 想認識</button></div></article>`;
 }
 
 function candidateMatches(p) {
