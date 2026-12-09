@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=full-explore-tags-20261209';
+import { initialState } from './mock-data.js?v=full-explore-tags-20261209b';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
 
@@ -24,6 +24,11 @@ export class MockRepository {
       const state = { ...structuredClone(initialState), ...loaded, profile: { ...structuredClone(initialState.profile), ...(loaded.profile || {}), privacy: { ...structuredClone(initialState.profile.privacy), ...(loaded.profile?.privacy || {}) } }, candidates: [...candidateMap.values()], outgoingInvites: loaded.outgoingInvites || [] };
       delete state.profile.intro;
       delete state.profile.privacy.intro;
+      for (const key of ['interests', 'personalityTags', 'appearanceTags']) {
+        if (!Array.isArray(state.profile[key]) || !state.profile[key].some((tag) => String(tag).trim())) {
+          state.profile[key] = [...(initialState.profile[key] || [])];
+        }
+      }
       state.profile.availability = normalizeAvailability(state.profile.availability);
       state.candidates = (state.candidates || []).map((person) => {
         const { intro, ...candidate } = person;

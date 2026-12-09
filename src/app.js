@@ -1,5 +1,5 @@
-import { service } from './services/app-service.js?v=full-explore-tags-20261209';
-import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=full-explore-tags-20261209';
+import { service } from './services/app-service.js?v=full-explore-tags-20261209b';
+import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=full-explore-tags-20261209b';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 
