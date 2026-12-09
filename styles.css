@@ -390,3 +390,5 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
   .main-area:has(.search-results-view){height:calc(100dvh - 72px);min-height:0;grid-template-rows:60px minmax(0,1fr) 0}
   .main-area:has(.search-results-view) .page-content{padding:8px 12px 14px}
 }
+.top-actions .friends-manage-button{width:auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;white-space:nowrap;font-size:.76rem}
+@media(max-width:780px){.top-actions .friends-manage-button{width:auto;min-width:0;padding:0 7px;gap:4px;font-size:.64rem}}

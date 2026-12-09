@@ -16,7 +16,6 @@ let activityFilter = '全部';
 let messageTab = 'friends';
 let mobileChatOpen = false;
 let selectedGroupId = null;
-let collapsedSearchProfiles = new Set();
 
 const interestGroups = {
   '學習探索': [...new Set([...Object.values(majorGroups).flat(), ...courseCatalog.map((course) => course.title), '語言交流', '讀書會'])],
@@ -346,7 +345,7 @@ function shell(content, active) {
   const state = service.state();
   const unread = state.friends.reduce((n, f) => n + (f.unread || 0), 0);
   const pending = state.requests.filter((r) => r.status === 'pending').length;
-  return `<div class="app-shell"><aside class="sidebar"><a class="brand" href="#" data-nav="explore"><span class="brand-icon">✦</span><span>校園交友</span></a><nav class="side-nav">${navItem('explore', '探索', '⌖', active, pending)}${navItem('search', '搜尋', '⌕', active)}${navItem('activities', '揪團', '♧', active)}${navItem('messages', '訊息', '▱', active, unread)}${navItem('personal', '個人', '◉', active)}</nav><div class="sidebar-bottom"><button class="user-chip" data-nav="personal">${avatar(state.profile.avatar, '', state.profile.accessory)}<span><strong>${esc(state.profile.nickname)}</strong><small>${esc(state.profile.major)}</small></span><span class="more">···</span></button><p>互動原型・虛構資料</p></div></aside><main class="main-area"><header class="topbar"><button class="mobile-brand" data-nav="explore"><span class="brand-icon">NCU</span>校園交友</button><div class="crumb">${active === 'requests' ? '探索 / 想認識我' : ({ explore: '探索', search: '條件搜尋', activities: '校園揪團', messages: '好友訊息', personal: '個人設定' }[active] || '探索')}</div><div class="top-actions"><button class="btn soft small topbar-invites" data-action="open-requests" aria-label="想認識我">✉${pending ? `<i>${pending}</i>` : ''}</button><span class="verified-pill">✓ 學生信箱已驗證</span>${active === 'messages' ? '<button class="icon-button" data-action="manage-friends" aria-label="好友管理" title="好友管理">☷</button>' : ''}<button class="topbar-profile-link" type="button" data-nav="personal" aria-label="前往個人資料" title="個人資料">${avatar(state.profile.avatar, 'mini-avatar', state.profile.accessory)}</button></div></header><section class="page-content">${content}</section><footer class="app-footer"><span>互動原型</span><span>所有人物與內容均為虛構資料</span></footer></main><nav class="mobile-nav">${navItem('explore', '探索', '⌖', active, pending)}${navItem('search', '搜尋', '⌕', active)}${navItem('activities', '揪團', '♧', active)}${navItem('messages', '訊息', '▱', active, unread)}${navItem('personal', '個人', '◉', active)}</nav><div id="modal-root"></div></div>`;
+  return `<div class="app-shell"><aside class="sidebar"><a class="brand" href="#" data-nav="explore"><span class="brand-icon">✦</span><span>校園交友</span></a><nav class="side-nav">${navItem('explore', '探索', '⌖', active, pending)}${navItem('search', '搜尋', '⌕', active)}${navItem('activities', '揪團', '♧', active)}${navItem('messages', '訊息', '▱', active, unread)}${navItem('personal', '個人', '◉', active)}</nav><div class="sidebar-bottom"><button class="user-chip" data-nav="personal">${avatar(state.profile.avatar, '', state.profile.accessory)}<span><strong>${esc(state.profile.nickname)}</strong><small>${esc(state.profile.major)}</small></span><span class="more">···</span></button><p>互動原型・虛構資料</p></div></aside><main class="main-area"><header class="topbar"><button class="mobile-brand" data-nav="explore"><span class="brand-icon">NCU</span>校園交友</button><div class="crumb">${active === 'requests' ? '探索 / 想認識我' : ({ explore: '探索', search: '條件搜尋', activities: '校園揪團', messages: '好友訊息', personal: '個人設定' }[active] || '探索')}</div><div class="top-actions"><button class="btn soft small topbar-invites" data-action="open-requests" aria-label="想認識我">✉${pending ? `<i>${pending}</i>` : ''}</button><span class="verified-pill">✓ 學生信箱已驗證</span>${active === 'messages' ? '<button class="icon-button friends-manage-button" data-action="manage-friends" aria-label="好友管理" title="好友管理">☷ <span>好友管理</span></button>' : ''}<button class="topbar-profile-link" type="button" data-nav="personal" aria-label="前往個人資料" title="個人資料">${avatar(state.profile.avatar, 'mini-avatar', state.profile.accessory)}</button></div></header><section class="page-content">${content}</section><footer class="app-footer"><span>互動原型</span><span>所有人物與內容均為虛構資料</span></footer></main><nav class="mobile-nav">${navItem('explore', '探索', '⌖', active, pending)}${navItem('search', '搜尋', '⌕', active)}${navItem('activities', '揪團', '♧', active)}${navItem('messages', '訊息', '▱', active, unread)}${navItem('personal', '個人', '◉', active)}</nav><div id="modal-root"></div></div>`;
 }
 
 function renderExplore() {
@@ -400,47 +399,7 @@ function renderPeerDetails(person, commonCourses = []) {
 function renderSearchResultCard(person) {
   const profile = service.state().profile;
   const commonCourses = (person.courses || []).filter((course) => (profile.courses || []).includes(course));
-  const expanded = !collapsedSearchProfiles.has(person.id);
-  return `<article class="result-card" data-peer-card data-peer-id="${esc(person.id)}">${avatar(person.avatar, "result-avatar")}<div class="result-info"><h3>${esc(person.nickname)} ${badge("✓ 認證", "light")}</h3><p>${esc(person.major)}・${esc(person.year)}</p><p class="result-summary">${esc(shortBio(person.intro))}</p><button class="detail-toggle" type="button" data-action="toggle-search-details" data-id="${esc(person.id)}" aria-expanded="${expanded}" aria-controls="search-profile-details-${esc(person.id)}">${expanded ? "− 收合細項" : "＋ 展開細項"}</button><div class="peer-details" id="search-profile-details-${esc(person.id)}" data-peer-details ${expanded ? "" : "hidden"}>${renderPeerDetails(person, commonCourses)}</div></div><div class="result-card-actions"><button class="btn primary small" data-action="like" data-id="${person.id}">♡ 想認識</button></div></article>`;
-}
-
-function syncSearchDetailsToggle() {
-  const cards = [...document.querySelectorAll("#search-results [data-peer-card]")];
-  const button = document.querySelector('[data-action="toggle-all-search-details"]');
-  if (!button) return;
-  const allExpanded = cards.length > 0 && cards.every((card) => {
-    const panel = card.querySelector("[data-peer-details]");
-    return panel && !panel.hidden;
-  });
-  button.hidden = cards.length === 0;
-  button.textContent = allExpanded ? "全部收合" : "全部展開";
-  button.setAttribute("aria-expanded", String(allExpanded));
-}
-
-function updateSearchProfileDetails(card, expanded) {
-  const id = card?.dataset.peerId;
-  const button = card?.querySelector('[data-action="toggle-search-details"]');
-  const panel = card?.querySelector("[data-peer-details]");
-  if (!id || !button || !panel) return;
-  if (expanded) collapsedSearchProfiles.delete(id); else collapsedSearchProfiles.add(id);
-  panel.hidden = !expanded;
-  button.setAttribute("aria-expanded", String(expanded));
-  button.textContent = expanded ? "− 收合細項" : "＋ 展開細項";
-}
-
-function toggleSearchProfileDetails(button) {
-  const card = button.closest("[data-peer-card]");
-  const panel = card?.querySelector("[data-peer-details]");
-  if (!card || !panel) return;
-  updateSearchProfileDetails(card, panel.hidden);
-  syncSearchDetailsToggle();
-}
-
-function toggleAllSearchProfileDetails() {
-  const cards = [...document.querySelectorAll("#search-results [data-peer-card]")];
-  const expand = cards.some((card) => card.querySelector("[data-peer-details]")?.hidden);
-  cards.forEach((card) => updateSearchProfileDetails(card, expand));
-  syncSearchDetailsToggle();
+  return `<article class="result-card" data-peer-card data-peer-id="${esc(person.id)}">${avatar(person.avatar, "result-avatar")}<div class="result-info"><h3>${esc(person.nickname)} ${badge("✓ 認證", "light")}</h3><p>${esc(person.major)}・${esc(person.year)}</p><p class="result-summary">${esc(shortBio(person.intro))}</p><div class="peer-details" id="search-profile-details-${esc(person.id)}" data-peer-details>${renderPeerDetails(person, commonCourses)}</div></div><div class="result-card-actions"><button class="btn primary small" data-action="like" data-id="${person.id}">♡ 想認識</button></div></article>`;
 }
 
 function candidateMatches(p) {
@@ -594,7 +553,7 @@ function renderInlineThemeOptions() {
   preview.outerHTML = `<div class="theme-grid">${Object.entries(themes).map(([key, item]) => `<button type="button" class="theme-card ${service.state().theme === key ? 'chosen' : ''}" data-action="set-theme" data-value="${key}" aria-pressed="${service.state().theme === key}"><span class="theme-preview" style="--preview:${item.bg};--preview-brand:${item.main}"><i></i><i></i><i></i></span><strong>${item.label}</strong>${service.state().theme === key ? '<b>✓</b>' : ''}</button>`).join('')}</div>`;
 }
 
-function render() { applyTheme(); app.innerHTML = page(); renderInlineThemeOptions(); syncSearchDetailsToggle(); }
+function render() { applyTheme(); app.innerHTML = page(); renderInlineThemeOptions(); }
 
 function modal(title, body, actions = '') {
   const root = document.querySelector('#modal-root');
@@ -828,8 +787,6 @@ function handleAction(action, target) {
         break;
       }
       case 'confirm-course-picker': confirmCoursePicker(target.dataset.scope); break;
-      case 'toggle-search-details': toggleSearchProfileDetails(target); break;
-      case 'toggle-all-search-details': toggleAllSearchProfileDetails(); break;
       case 'edit-profile-section': editProfileSection(target.dataset.section); break;
       case 'view-profile': showProfile(id); break;
       case 'activity-filter': activityFilter = target.dataset.value; render(); break;
