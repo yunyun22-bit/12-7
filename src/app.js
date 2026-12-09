@@ -1,5 +1,5 @@
-import { service } from './services/app-service.js?v=full-explore-tags-20261209b';
-import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=full-explore-tags-20261209b';
+import { service } from './services/app-service.js?v=required-tag-subcategories-20261209';
+import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=required-tag-subcategories-20261209';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 
@@ -24,8 +24,9 @@ const courseCatalogPromise = loadCourseCatalog();
 const interestGroups = {
   '飲品偏好': ['手搖飲成癮','珍奶控','無糖茶派','鮮奶茶控','咀嚼控','咖啡續命','跑咖','不喝咖啡','偶爾小酌','威士忌','精釀啤酒','調酒'],
   '美食類型': ['吃貨','拉麵控','火鍋狂熱','燒肉','壽司','居酒屋','甜點控','早午餐','夜市美食','宵夜','路邊攤','素食','自己煮','烘焙'],
-  '飲食偏好': ['不吃香菜','香菜加爆','愛吃辣','不吃辣','火鍋不加芋頭','芋頭控','不吃蔥蒜'],
-  '劇集與動畫': ['追劇','韓劇','美劇','日劇','台劇','陸劇','動漫','新番','吉卜力','迪士尼'],
+  '飲食信仰': ['不吃香菜','香菜加爆','愛吃辣','不吃辣','火鍋不加芋頭','芋頭控','不吃蔥蒜'],
+  '劇集': ['追劇','韓劇','美劇','日劇','台劇','陸劇'],
+  '動畫': ['動漫','新番','吉卜力','迪士尼'],
   '題材偏好': ['看電影','Netflix','懸疑推理','恐怖片','驚悚片','科幻','愛情喜劇','紀錄片','綜藝節目','二刷老片'],
   '曲風類型': ['聽音樂','獨立樂團','聽團仔','Kpop','Jpop','華語流行','西洋流行','饒舌嘻哈','R&B','電音EDM','古典樂','爵士樂','Lo-fi'],
   '參與形式': ['音樂祭','演唱會','LiveHouse','唱歌','KTV麥霸','吉他','鋼琴','玩樂團'],
@@ -34,22 +35,20 @@ const interestGroups = {
   '室內與球類': ['健身','重訓','跑步','夜跑','瑜珈','皮拉提斯','羽球','排球','籃球','網球','桌球','游泳','抱石攀岩','跳舞','看球賽','棒球迷'],
   '戶外與旅行': ['爬山','百岳','露營','野餐','潛水','自由潛水','衝浪','SUP','騎車兜風','開車旅遊','自助旅行','日本旅遊','獨旅','海邊看海','逛夜市'],
   '藝術與生活': ['看展覽','美術館','舞台劇','攝影','底片相機','街拍','畫畫','手作','香氛蠟燭','逛市集','研究星座','塔羅'],
-  '毛孩與學習': ['貓奴','狗派','吸貓','有養寵物','爬蟲類','投資理財','學語言','日文學習','英文對話','寫程式','志工服務'],
-  '校園與學習': [...new Set([...Object.values(majorGroups).flat(), ...courseCatalog.map((course) => course.title), '語言交流', '讀書會'])],
-  '校園社團靈感': ['學術研究', '動畫與 ACGN', '美術設計', '戲劇表演', '天文', '機器人', '登山', '攝影', '咖啡研究', '桌遊']
+  '毛孩': ['貓奴','狗派','吸貓','有養寵物','爬蟲類'],
+  '學習': ['投資理財','學語言','日文學習','英文對話','寫程式','志工服務']
 };
 const personalityGroups = {
-  '社交能量與聊天風格': ['慢熟','外冷內熱','隨和','好相處','人來瘋','自來熟','幽默','幹話王','冷笑話','笑點低','傾聽者','話題終結者','訊息秒回','輪迴式聊天','語音訊息派','貼圖大師','I人','E人'],
+  '社交能量': ['慢熟','外冷內熱','隨和','好相處','人來瘋','自來熟','I人','E人','社交能量低'],
+  '聊天風格': ['幽默','幹話王','冷笑話','笑點低','傾聽者','話題終結者','訊息秒回','輪迴式聊天','語音訊息派','貼圖大師'],
   '性格特質與處事態度': ['真誠','善良','有同理心','理性','感性','務實','樂觀','正能量','有主見','獨立','靠譜','責任感','細節控','完美主義','好奇心強','隨性','佛系','和平主義'],
-  '日常反差與微自嘲': ['吃軟不吃硬','選擇障礙','路癡','愛睡覺','夜貓子','早起困難','偶爾懶惰','重度拖延症','有時候很宅','出門要心理建設','計劃通','說走就走','容易感動','愛哭包','反差萌','天然呆','健忘','社交能量低'],
-  '其他（自行新增）': []
+  '日常反差': ['吃軟不吃硬','選擇障礙','路癡','愛睡覺','夜貓子','早起困難','偶爾懶惰','重度拖延症','有時候很宅','出門要心理建設','計劃通','說走就走','容易感動','愛哭包','反差萌','天然呆','健忘']
 };
 const appearanceGroups = {
   '身形與體態': ['高挑','嬌小','中等身材','偏瘦','骨感','肉肉的','微胖','棉花糖','勻稱','有在健身','精壯','有腹肌','肩膀寬','長腿'],
   '臉部特徵與髮型': ['單眼皮','雙眼皮','內雙','大眼睛','笑眼','臥蠶','酒窩','梨渦','虎牙','雀斑','戴眼鏡','隱形眼鏡','黑框眼鏡','長髮','中長髮','短髮','極短髮','捲髮','直髮','有染髮','瀏海','蓄鬍'],
   '氣質印象與膚色': ['皮膚白','小麥色','健康膚色','陽光','斯文','清新','甜美','可愛','酷酷的','高冷臉','鄰家感','知性','成熟','童顏','有刺青','有耳洞'],
-  '穿搭風格': ['日系穿搭','韓系穿搭','簡約風','極簡黑白灰','工裝','美式復古','街頭潮流','文青風','運動風','休閒風','正裝襯衫','愛穿帽T','古著','多巴胺穿搭','大地色系'],
-  '其他（自行新增）': []
+  '穿搭風格': ['日系穿搭','韓系穿搭','簡約風','極簡黑白灰','工裝','美式復古','街頭潮流','文青風','運動風','休閒風','正裝襯衫','愛穿帽T','古著','多巴胺穿搭','大地色系']
 };
 const profileBackgroundOptions = {
   religion: ['無宗教','佛教','道教','基督宗教','伊斯蘭教','其他'],
@@ -90,10 +89,10 @@ const avatarCharacter = (symbol, accessory = '') => `<span class="avatar-charact
 const avatar = (symbol, extra = '', accessory = '') => `<span class="avatar ${extra}" aria-hidden="true">${avatarCharacter(symbol, accessory)}</span>`;
 const badge = (text, cls = '') => `<span class="badge ${cls}">${esc(text)}</span>`;
 const normalizeCourseTitle = (value) => String(value || '').split('｜')[0].trim();
-function renderChoiceField({ id, kind, name, label, selected = [], multiple = false, placeholder = '請選擇', fullWidth = false, hint = '' }) {
+function renderChoiceField({ id, kind, name, label, selected = [], multiple = false, placeholder = '請選擇', fullWidth = false, hint = '', requiredTagGroup = '' }) {
   const values = (Array.isArray(selected) ? selected : selected ? [selected] : []).filter(Boolean);
   const summary = multiple ? (values.length ? `已選 ${values.length} 項` : placeholder) : (values[0] || placeholder);
-  return `<div class="field choice-field ${fullWidth ? 'full-field' : ''}" data-choice-field="${id}" data-choice-multiple="${multiple}" data-choice-name="${name}" data-choice-placeholder="${esc(placeholder)}"><span class="field-label">${esc(label)}</span><div class="choice-field-control"><button type="button" class="choice-trigger" data-action="open-choice-picker" data-choice="${kind}" data-field-id="${id}" aria-haspopup="dialog"><span data-choice-summary>${esc(summary)}</span><span class="dropdown-chevron" aria-hidden="true"></span></button>${!multiple ? `<button type="button" class="choice-clear" data-action="clear-choice" aria-label="清除${esc(label)}" ${values.length ? '' : 'hidden'}>×</button>` : ''}</div><div class="choice-values" data-choice-values hidden>${values.map((value) => `<input type="hidden" name="${name}" value="${esc(value)}">`).join('')}${!multiple && !values.length ? `<input type="hidden" name="${name}" value="">` : ''}</div><div class="choice-chips" data-choice-chips>${values.map((value) => badge(value, 'sage')).join('')}</div>${hint ? `<span class="field-hint">${esc(hint)}</span>` : ''}</div>`;
+  return `<div class="field choice-field ${fullWidth ? 'full-field' : ''}" data-choice-field="${id}" data-choice-multiple="${multiple}" data-choice-name="${name}" data-choice-placeholder="${esc(placeholder)}" ${requiredTagGroup ? `data-required-tag-group="${esc(requiredTagGroup)}"` : ''}><span class="field-label">${esc(label)}</span><div class="choice-field-control"><button type="button" class="choice-trigger" data-action="open-choice-picker" data-choice="${kind}" data-field-id="${id}" aria-haspopup="dialog"><span data-choice-summary>${esc(summary)}</span><span class="dropdown-chevron" aria-hidden="true"></span></button>${!multiple ? `<button type="button" class="choice-clear" data-action="clear-choice" aria-label="清除${esc(label)}" ${values.length ? '' : 'hidden'}>×</button>` : ''}</div><div class="choice-values" data-choice-values hidden>${values.map((value) => `<input type="hidden" name="${name}" value="${esc(value)}">`).join('')}${!multiple && !values.length ? `<input type="hidden" name="${name}" value="">` : ''}</div><div class="choice-chips" data-choice-chips>${values.map((value) => badge(value, 'sage')).join('')}</div>${hint ? `<span class="field-hint">${esc(hint)}</span>` : ''}</div>`;
 }
 
 function renderMajorPicker(selected = '', placeholder = '請選擇科系', scope = 'profile') {
@@ -115,8 +114,25 @@ function renderClubPicker(selected = []) {
 
 function renderInterestPicker(selected = [], scope = 'profile') {
   const id = `interests-${scope}`;
-  const hint = scope === 'search' ? '' : '必填至少一項；可複選，也能在「其他」新增自訂興趣。';
+  if (scope === 'profile') return renderRequiredTagGroups({ prefix: 'interest', name: 'interests', groups: interestGroups, selected, savedGroups: service.state().profile.tagSubcategories?.interests, macro: 'interests' });
+  const hint = '';
   return renderChoiceField({ id, kind: id, name: 'interests', label: scope === 'search' ? '興趣' : '興趣標籤（必填，至少一項）', selected, multiple: true, fullWidth: true, placeholder: '選擇興趣', hint });
+}
+
+function renderRequiredTagGroups({ prefix, name, groups, selected = [], savedGroups = {}, macro = name }) {
+  const allKnown = new Set(Object.values(groups).flat());
+  const mapped = new Set(Object.values(savedGroups || {}).flat());
+  const fields = Object.entries(groups).map(([category, options], index) => {
+    const chosen = Array.isArray(savedGroups?.[category]) ? savedGroups[category] : selected.filter((value) => options.includes(value));
+    return renderChoiceField({ id: `${prefix}-${index}`, kind: `tag-${prefix}-${index}`, name, label: `${category}（必填，至少一項）`, selected: chosen, multiple: true, fullWidth: true, placeholder: `選擇${category}`, hint: '本細項至少選一項；也能新增自訂標籤。', requiredTagGroup: `${macro}::${category}` });
+  }).join('');
+  const loose = selected.filter((value) => !allKnown.has(value) && !mapped.has(value));
+  if (!loose.length) return fields;
+  return `${fields}${renderChoiceField({ id: `${prefix}-custom`, kind: `tag-${prefix}-custom`, name, label: '其他自訂標籤（選填）', selected: loose, multiple: true, fullWidth: true, placeholder: '新增自訂標籤' })}`;
+}
+
+function renderTagEditorGroup(title, icon, style, fields) {
+  return `<section class="tag-editor-group ${style}"><h3><span aria-hidden="true">${icon}</span>${title}</h3><div>${fields}</div></section>`;
 }
 
 function renderLanguagePicker(selected = [], scope = 'profile') {
@@ -411,9 +427,9 @@ function renderExplore() {
 }
 
 const exploreTagGroups = [
-  ['interests', '興趣與生活', 'interest-tag'],
-  ['personalityTags', '個性與相處', 'personality-tag'],
-  ['appearanceTags', '外表與穿搭', 'appearance-tag']
+  ['interests', '興趣與生活', 'interest-tag', '🥤'],
+  ['personalityTags', '個性與相處', 'personality-tag', '💬'],
+  ['appearanceTags', '外表與穿搭', 'appearance-tag', '✨']
 ];
 
 function getVisibleTagRecords(person) {
@@ -425,14 +441,14 @@ function renderExploreTags(person, owner) {
   const allTags = getVisibleTagRecords(person);
   const ownerTags = new Set(getVisibleTagRecords({ ...(owner || {}), privacy: {} }).map(({ key, value }) => `${key}:${value}`));
   const featuredTags = new Set(person.featuredTags || []);
-  return `<section class="explore-tags" aria-label="完整公開標籤">${exploreTagGroups.map(([key, label, style]) => {
+  return `<section class="explore-tags" aria-label="完整公開標籤">${exploreTagGroups.map(([key, label, style, icon]) => {
     const values = allTags.filter((tag) => tag.key === key).sort((a, b) => {
       const aShared = ownerTags.has(`${a.key}:${a.value}`), bShared = ownerTags.has(`${b.key}:${b.value}`);
       if (aShared !== bShared) return aShared ? -1 : 1;
       const aFeatured = featuredTags.has(a.value), bFeatured = featuredTags.has(b.value);
       return aFeatured === bFeatured ? 0 : aFeatured ? -1 : 1;
     });
-    return values.length ? `<section class="explore-tag-group"><h3>${label}</h3><div>${values.map(({ key: tagKey, style: tagStyle, value }) => { const shared = ownerTags.has(`${tagKey}:${value}`); return `<span class="explore-tag ${tagStyle} ${shared ? 'is-shared' : ''}" ${shared ? 'title="與你共同的標籤"' : ''}>${shared ? '<span aria-hidden="true">🔥</span> ' : ''}#${esc(value)}</span>`; }).join('')}</div></section>` : '';
+    return values.length ? `<section class="explore-tag-group"><h3><span class="tag-category-icon" aria-hidden="true">${icon}</span>${label}</h3><div>${values.map(({ key: tagKey, style: tagStyle, value }) => { const shared = ownerTags.has(`${tagKey}:${value}`); return `<span class="explore-tag ${tagStyle} ${shared ? 'is-shared' : ''}" ${shared ? 'title="與你共同的標籤"' : ''}>${shared ? '<span aria-hidden="true">🔥</span> ' : ''}#${esc(value)}</span>`; }).join('')}</div></section>` : '';
   }).join('')}</section>`;
 }
 
@@ -588,7 +604,7 @@ function renderPrivacyEditor(p) {
 }
 
 function renderProfileCardEditor(p) {
-  return `<form id="profile-form" class="profile-section-body"><p class="muted small profile-optional-note">語言、興趣、個性、外表穿搭及六項背景都必填。興趣、個性、外表與穿搭各至少選一項。標籤可從分類選擇，也能自行新增；每項資料是否公開，請到「資料公開範圍」設定。</p><div class="form-grid"><label class="field"><span>匿名暱稱</span><input name="nickname" value="${esc(p.nickname)}" maxlength="20" required></label>${renderMajorPicker(p.major)}<label class="field"><span>年級</span><select name="year">${['大一','大二','大三','大四','碩士班','博士班'].map((x) => `<option ${p.year === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>${renderInterestPicker(p.interests)}${renderLanguagePicker(p.languages)}${renderChoiceField({ id: 'personality-profile', kind: 'personality-profile', name: 'personalityTags', label: '個性標籤（必填，至少一項）', selected: p.personalityTags || [], multiple: true, placeholder: '選擇個性標籤', fullWidth: true })}${renderChoiceField({ id: 'appearance-profile', kind: 'appearance-profile', name: 'appearanceTags', label: '外表與穿搭（必填，至少一項）', selected: p.appearanceTags || [], multiple: true, placeholder: '選擇外表或穿搭標籤', fullWidth: true })}${renderFeaturedTagPicker(p)}<div class="profile-subsection-title full-field"><strong>基本背景（必填）</strong><span>公開範圍可另外設定</span></div>${renderChoiceField({ id: 'mbti-profile', kind: 'mbti-profile', name: 'mbti', label: 'MBTI（必填）', selected: p.mbti, placeholder: '選擇 MBTI' })}${renderChoiceField({ id: 'zodiac-profile', kind: 'zodiac-profile', name: 'zodiac', label: '星座（必填）', selected: p.zodiac, placeholder: '選擇星座' })}${renderChoiceField({ id: 'religion-profile', kind: 'religion-profile', name: 'religion', label: '宗教信仰（必填）', selected: p.religion, placeholder: '選擇宗教信仰' })}${renderChoiceField({ id: 'education-profile', kind: 'education-profile', name: 'education', label: '學歷（必填）', selected: p.education, placeholder: '選擇學歷' })}${renderChoiceField({ id: 'city-profile', kind: 'city-profile', name: 'city', label: '居住縣市（必填）', selected: p.city, placeholder: '選擇居住縣市' })}${renderChoiceField({ id: 'hometown-profile', kind: 'hometown-profile', name: 'hometown', label: '家鄉（必填）', selected: p.hometown, placeholder: '選擇家鄉' })}</div></form>`;
+  return `<form id="profile-form" class="profile-section-body"><p class="muted small profile-optional-note">語言、興趣、個性、外表穿搭及六項背景都必填。興趣、個性、外表與穿搭的每個細分類至少選一項；每類標籤都能自行新增。每項資料是否公開，請到「資料公開範圍」設定。</p><div class="form-grid"><label class="field"><span>匿名暱稱</span><input name="nickname" value="${esc(p.nickname)}" maxlength="20" required></label>${renderMajorPicker(p.major)}<label class="field"><span>年級</span><select name="year">${['大一','大二','大三','大四','碩士班','博士班'].map((x) => `<option ${p.year === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>${renderTagEditorGroup('興趣與生活', '🥤', 'interest-tag', renderInterestPicker(p.interests))}${renderLanguagePicker(p.languages)}${renderTagEditorGroup('個性與相處', '💬', 'personality-tag', renderRequiredTagGroups({ prefix: 'personality', name: 'personalityTags', groups: personalityGroups, selected: p.personalityTags || [], savedGroups: p.tagSubcategories?.personalityTags, macro: 'personalityTags' }))}${renderTagEditorGroup('外表與穿搭', '✨', 'appearance-tag', renderRequiredTagGroups({ prefix: 'appearance', name: 'appearanceTags', groups: appearanceGroups, selected: p.appearanceTags || [], savedGroups: p.tagSubcategories?.appearanceTags, macro: 'appearanceTags' }))}${renderFeaturedTagPicker(p)}<div class="profile-subsection-title full-field"><strong>基本背景（必填）</strong><span>公開範圍可另外設定</span></div>${renderChoiceField({ id: 'mbti-profile', kind: 'mbti-profile', name: 'mbti', label: 'MBTI（必填）', selected: p.mbti, placeholder: '選擇 MBTI' })}${renderChoiceField({ id: 'zodiac-profile', kind: 'zodiac-profile', name: 'zodiac', label: '星座（必填）', selected: p.zodiac, placeholder: '選擇星座' })}${renderChoiceField({ id: 'religion-profile', kind: 'religion-profile', name: 'religion', label: '宗教信仰（必填）', selected: p.religion, placeholder: '選擇宗教信仰' })}${renderChoiceField({ id: 'education-profile', kind: 'education-profile', name: 'education', label: '學歷（必填）', selected: p.education, placeholder: '選擇學歷' })}${renderChoiceField({ id: 'city-profile', kind: 'city-profile', name: 'city', label: '居住縣市（必填）', selected: p.city, placeholder: '選擇居住縣市' })}${renderChoiceField({ id: 'hometown-profile', kind: 'hometown-profile', name: 'hometown', label: '家鄉（必填）', selected: p.hometown, placeholder: '選擇家鄉' })}</div></form>`;
 }
 
 function renderFeaturedTagPicker(p) {
@@ -675,15 +691,28 @@ function cancelChoicePicker() {
 }
 
 function choicePickerConfig(kind, fieldId) {
+  const tagPickerMatch = kind.match(/^tag-(interest|personality|appearance)-(\d+)$/);
+  if (tagPickerMatch) {
+    const [, type, index] = tagPickerMatch;
+    const groupMap = type === 'interest' ? interestGroups : type === 'personality' ? personalityGroups : appearanceGroups;
+    const entry = Object.entries(groupMap)[Number(index)];
+    if (!entry) return null;
+    const [category, options] = entry;
+    const field = fieldId ? document.querySelector(`[data-choice-field="${fieldId}"]`) : null;
+    const selected = field ? [...field.querySelectorAll('[data-choice-values] input')].map((input) => input.value).filter(Boolean) : [];
+    return { title: `選擇${category}`, groups: { [category]: options }, multiple: true, allowOther: true, searchPlaceholder: `搜尋${category}...`, kind, fieldId, selected, category: null, query: '' };
+  }
+  if (kind === 'tag-interest-custom' || kind === 'tag-personality-custom' || kind === 'tag-appearance-custom') {
+    const field = fieldId ? document.querySelector(`[data-choice-field="${fieldId}"]`) : null;
+    const selected = field ? [...field.querySelectorAll('[data-choice-values] input')].map((input) => input.value).filter(Boolean) : [];
+    return { title: '其他自訂標籤', groups: { '自訂標籤': [] }, multiple: true, allowOther: true, fieldId, selected, category: null, query: '' };
+  }
   const configs = {
     major: { title: '選擇科系', groups: majorGroups, multiple: false, emptyLabel: fieldId === 'major-search' ? '不限科系' : '', searchPlaceholder: '輸入科系或學院搜尋...' },
     'dorm-search': { title: '選擇宿舍', groups: dormGroups, multiple: false, emptyLabel: '不限宿舍', searchPlaceholder: '輸入宿舍名稱搜尋...' },
     'club-search': { title: '選擇社團', groups: clubGroups, multiple: false, emptyLabel: '不限社團', searchPlaceholder: '輸入社團名稱或類別搜尋...' },
     'clubs-profile': { title: '選擇社團', groups: clubGroups, multiple: true, searchPlaceholder: '搜尋社團或類別...' },
-    'interests-profile': { title: '選擇興趣', groups: { ...interestGroups, '其他（自行新增）': [] }, multiple: true, allowOther: true, searchPlaceholder: '搜尋興趣...' },
-    'interests-search': { title: '選擇興趣', groups: { ...interestGroups, '其他（自行新增）': [] }, multiple: true, allowOther: true, searchPlaceholder: '搜尋興趣...' },
-    'personality-profile': { title: '選擇個性標籤', groups: personalityGroups, multiple: true, allowOther: true, searchPlaceholder: '搜尋個性標籤...' },
-    'appearance-profile': { title: '選擇外表與穿搭標籤', groups: appearanceGroups, multiple: true, allowOther: true, searchPlaceholder: '搜尋外表或穿搭...' },
+    'interests-search': { title: '選擇興趣', groups: interestGroups, multiple: true, allowOther: true, searchPlaceholder: '搜尋興趣...' },
     'religion-profile': { title: '選擇宗教信仰', groups: { '宗教信仰': profileBackgroundOptions.religion }, multiple: false },
     'education-profile': { title: '選擇學歷', groups: { '學歷': profileBackgroundOptions.education }, multiple: false },
     'city-profile': { title: '選擇居住縣市', groups: { '居住縣市': profileBackgroundOptions.city }, multiple: false },
@@ -735,13 +764,13 @@ function renderChoicePicker() {
   } else {
     const values = state.groups[state.category] || [];
     const knownValues = new Set(Object.values(state.groups).flat());
-    const customValues = state.allowOther && state.category === '其他（自行新增）' ? state.selected.filter((value) => !knownValues.has(value)) : [];
+    const customValues = state.allowOther ? state.selected.filter((value) => !knownValues.has(value)) : [];
     const options = [...values, ...customValues].map((value) => {
       const haystack = `${state.category} ${value}`.toLocaleLowerCase();
       return renderChoiceOption(state, value).replace('data-value=', `data-choice-search-value="${esc(haystack)}" data-value=`);
     }).join('');
-    const customLabel = state.kind.startsWith('interests') ? '興趣' : state.kind.startsWith('personality') ? '個性標籤' : state.kind.startsWith('appearance') ? '外表標籤' : '語言';
-    const otherForm = state.allowOther && state.category === '其他（自行新增）' ? `<div class="choice-other-entry"><label for="choice-other-input">新增自訂項目</label><div><input id="choice-other-input" data-choice-other maxlength="40" placeholder="輸入其他${customLabel}..." autocomplete="off"><button type="button" class="btn soft small" data-action="add-choice-other">＋ 新增</button></div></div>` : '';
+    const customLabel = state.kind.startsWith('tag-interest') || state.kind.startsWith('interests') ? '興趣' : state.kind.startsWith('tag-personality') ? '個性標籤' : state.kind.startsWith('tag-appearance') ? '外表標籤' : '語言';
+    const otherForm = state.allowOther ? `<div class="choice-other-entry"><label for="choice-other-input">在「${esc(state.category)}」新增自訂項目</label><div><input id="choice-other-input" data-choice-other maxlength="40" placeholder="輸入自訂${customLabel}..." autocomplete="off"><button type="button" class="btn soft small" data-action="add-choice-other">＋ 新增</button></div></div>` : '';
     body = `<div class="choice-detail-heading"><button type="button" class="text-button" data-action="choice-back">← 返回分類</button><strong>${esc(state.category)}</strong></div>${search}${otherForm}<div class="choice-option-list" role="listbox" aria-label="${esc(state.category)}選項" ${state.multiple ? 'aria-multiselectable="true"' : ''}>${options || '<p class="choice-empty-category">此分類目前沒有選項。</p>'}<p class="choice-no-results" data-choice-no-results hidden>${noResults}</p></div>${selectedMarkup}`;
   }
   if (state.multiple) footer = `<button class="btn outline" data-action="cancel-choice-picker">取消</button><button class="btn primary" data-action="confirm-choice-picker">完成選擇${state.selected.length ? `（${state.selected.length}）` : ''}</button>`;
@@ -1022,15 +1051,27 @@ document.addEventListener('submit', (event) => {
       ['nickname', text('nickname')], ['major', text('major')], ['year', text('year')], ['interests', list('interests')], ['languages', list('languages')], ['personalityTags', list('personalityTags')], ['appearanceTags', list('appearanceTags')],
       ['mbti', text('mbti')], ['zodiac', text('zodiac')], ['religion', text('religion')], ['education', text('education')], ['city', text('city')], ['hometown', text('hometown')]
     ];
+    const requiredTagFields = [...form.querySelectorAll('[data-required-tag-group]')];
+    const missingTagGroups = requiredTagFields.filter((field) => ![...field.querySelectorAll('[data-choice-values] input')].some((input) => input.value.trim()));
+    if (missingTagGroups.length) {
+      const names = missingTagGroups.map((field) => field.dataset.requiredTagGroup.split('::')[1]);
+      toast(`每個細分類至少選一項，尚缺 ${names.length} 項：${names.slice(0, 5).join('、')}${names.length > 5 ? '…' : ''}`, 'error');
+      return;
+    }
     const missingFields = requiredFields.filter(([, value]) => Array.isArray(value) ? value.length === 0 : !value).map(([key]) => key);
     if (missingFields.length) {
       const labels = { nickname:'匿名暱稱', major:'科系', year:'年級', interests:'興趣', languages:'語言', personalityTags:'個性標籤', appearanceTags:'外表與穿搭', mbti:'MBTI', zodiac:'星座', religion:'宗教信仰', education:'學歷', city:'居住縣市', hometown:'家鄉' };
       toast(`請完成必填欄位：${missingFields.map((key) => labels[key]).join('、')}`, 'error');
       return;
     }
+    const tagSubcategories = { interests: {}, personalityTags: {}, appearanceTags: {} };
+    requiredTagFields.forEach((field) => {
+      const [macro, category] = field.dataset.requiredTagGroup.split('::');
+      tagSubcategories[macro][category] = [...field.querySelectorAll('[data-choice-values] input')].map((input) => input.value).filter(Boolean);
+    });
     const selectedTags = new Set([...list('interests'), ...list('personalityTags'), ...list('appearanceTags')]);
     const featuredTags = list('featuredTags').filter((value) => selectedTags.has(value)).slice(0, 3);
-    service.updateProfile({ nickname: text('nickname'), major: text('major'), year: text('year'), interests: list('interests'), languages: list('languages'), personalityTags: list('personalityTags'), appearanceTags: list('appearanceTags'), featuredTags, mbti: text('mbti').toUpperCase(), zodiac: text('zodiac'), religion: text('religion'), education: text('education'), city: text('city'), hometown: text('hometown') });
+    service.updateProfile({ nickname: text('nickname'), major: text('major'), year: text('year'), interests: list('interests'), languages: list('languages'), personalityTags: list('personalityTags'), appearanceTags: list('appearanceTags'), tagSubcategories, featuredTags, mbti: text('mbti').toUpperCase(), zodiac: text('zodiac'), religion: text('religion'), education: text('education'), city: text('city'), hometown: text('hometown') });
     toast('個人資料已儲存'); if (form.closest('#modal-root')) closeModal(); render();
   }
   if (form.id === 'campus-profile-form') {

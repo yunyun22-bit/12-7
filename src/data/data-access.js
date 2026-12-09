@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=full-explore-tags-20261209b';
+import { initialState } from './mock-data.js?v=required-tag-subcategories-20261209';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
 
