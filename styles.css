@@ -363,6 +363,16 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 .profile-edit-modal .modal-body{max-height:min(65vh,650px);overflow:auto}
 .profile-edit-modal .profile-section-body{padding:0}
 .profile-edit-modal .form-grid{padding:2px}
+.profile-edit-modal{max-width:760px}
+.profile-optional-note{grid-column:1/-1;margin:0 0 4px;padding:11px 13px;background:var(--surface-soft,#f4f6f0);border-radius:10px;line-height:1.6}
+.profile-subsection-title{display:flex;align-items:baseline;gap:10px;padding-top:12px;border-top:1px solid var(--line);color:var(--ink)}
+.profile-subsection-title span{font-size:.75rem;color:var(--muted);font-weight:400}
+.explore-tags{display:grid;gap:8px;margin:13px 0 4px}
+.explore-tag-row{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px;align-items:start;padding-top:8px;border-top:1px solid var(--line)}
+.explore-tag-row>strong{font-size:.75rem;color:var(--muted);font-weight:600;padding-top:3px}
+.explore-tag-row>div{display:flex;flex-wrap:wrap;gap:6px}
+.explore-tag{display:inline-flex;align-items:center;border-radius:999px;background:var(--brand-soft);color:var(--ink);padding:4px 9px;font-size:.72rem;line-height:1.35}
+.explore-tag.explore-zodiac{background:transparent;color:#242424;padding:2px 4px;font-size:1.15rem}
 .mobile-chat-back{display:none}
 @media(max-width:780px){
   .schedule-picker{max-height:min(64dvh,580px)}

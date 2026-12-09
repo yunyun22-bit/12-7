@@ -20,7 +20,7 @@ export class MockRepository {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (!stored) return structuredClone(initialState);
       const loaded = JSON.parse(stored);
-      const state = { ...structuredClone(initialState), ...loaded, profile: { ...structuredClone(initialState.profile), ...(loaded.profile || {}) }, outgoingInvites: loaded.outgoingInvites || [] };
+      const state = { ...structuredClone(initialState), ...loaded, profile: { ...structuredClone(initialState.profile), ...(loaded.profile || {}), privacy: { ...structuredClone(initialState.profile.privacy), ...(loaded.profile?.privacy || {}) } }, outgoingInvites: loaded.outgoingInvites || [] };
       state.profile.availability = normalizeAvailability(state.profile.availability);
       state.candidates = (state.candidates || []).map((person) => ({ ...person, availability: normalizeAvailability(person.availability) }));
       return state;
