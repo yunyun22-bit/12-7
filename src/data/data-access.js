@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=mock-background-details-20261209';
+import { initialState } from './mock-data.js?v=compact-explore-backgrounds-20261209';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
 
