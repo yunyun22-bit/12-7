@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=explore-card-colors-v1-20261209';
+import { initialState } from './mock-data.js?v=mobile-messages-layout-v1-20261209';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
 
@@ -38,9 +38,7 @@ export class MockRepository {
         const interests = Array.isArray(sample.interests) && sample.interests.length ? sample.interests : ['咖啡廳','聊天','看電影'];
         const personalityTags = Array.isArray(sample.personalityTags) && sample.personalityTags.length ? sample.personalityTags : ['好相處','慢熟'];
         const appearanceTags = Array.isArray(sample.appearanceTags) && sample.appearanceTags.length ? sample.appearanceTags : ['休閒風','戴眼鏡'];
-        const validTags = new Set([...interests, ...personalityTags, ...appearanceTags]);
-        const featuredTags = [...new Set((person.featuredTags || []).filter((tag) => validTags.has(tag)))].slice(0, 3);
-        return { ...person, gender: person.gender || sample.gender, religion: person.religion || sample.religion, city: person.city || sample.city, privacy: { ...(sample.privacy || {}), ...(person.privacy || {}) }, interests, personalityTags, appearanceTags, tagSubcategories: sample.tagSubcategories || person.tagSubcategories, featuredTags: featuredTags.length ? featuredTags : [...interests, ...personalityTags, ...appearanceTags].slice(0, 3), availability: normalizeAvailability(person.availability) };
+        return { ...person, gender: person.gender || sample.gender, religion: person.religion || sample.religion, city: person.city || sample.city, privacy: { ...(sample.privacy || {}), ...(person.privacy || {}) }, interests, personalityTags, appearanceTags, tagSubcategories: sample.tagSubcategories || person.tagSubcategories, availability: normalizeAvailability(person.availability) };
       });
       state.requests = (state.requests || []).map((request) => {
         if (!request.applicantProfile) return request;
