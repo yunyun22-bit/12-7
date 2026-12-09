@@ -4,7 +4,7 @@ export const initialState = {
   profile: {
     nickname: '小森狐', major: '資訊工程學系', year: '大二', intro: '喜歡程式設計、羽球與咖啡，想在校園認識更多有趣的朋友！',
     age: '', gender: '', region: '', studentType: '本地生', courses: ['資料結構', '程式設計'], dorm: '', clubs: ['奇幻桌遊社 Fantasy Board Game'], availability: ['週三第5節','週三第6節','週三第7節','週三第8節','週五第A節','週五第B節','週五第C節','週五第D節'], mbti: '', zodiac: '',
-    interests: ['資料結構', '羽球', '桌遊', '咖啡'], languages: ['中文', '英文'], personalityTags: ['理性', '好相處'], appearanceTags: ['戴眼鏡', '簡約風'], bloodType: '', religion: '', education: '', workField: '', city: '', hometown: '',
+    interests: ['資料結構', '羽球', '桌遊', '咖啡'], languages: ['中文', '英文'], personalityTags: ['理性', '好相處'], appearanceTags: ['戴眼鏡', '簡約風'], featuredTags: ['羽球','理性','戴眼鏡'], bloodType: '', religion: '', education: '', workField: '', city: '', hometown: '',
     avatar: '🦊', accessory: '🧣', avatarBg: '#dce8cc', theme: 'forest', paused: false,
     privacy: { major: 'verified', year: 'verified', intro: 'friends', interests: 'verified', languages: 'verified', personalityTags: 'verified', appearanceTags: 'hidden', age: 'hidden', gender: 'hidden', region: 'hidden', studentType: 'verified', courses: 'verified', dorm: 'hidden', clubs: 'verified', availability: 'hidden', mbti: 'hidden', zodiac: 'hidden', bloodType: 'hidden', religion: 'hidden', education: 'hidden', workField: 'hidden', city: 'hidden', hometown: 'hidden' }
   },
@@ -53,6 +53,29 @@ export const initialState = {
   dismissed: [],
   theme: 'forest'
 };
+
+const sampleTagProfiles = [
+  { interests:['跑咖','動漫','英文對話'], personalityTags:['慢熟','好奇心強','訊息秒回'], appearanceTags:['戴眼鏡','日系穿搭'] },
+  { interests:['重訓','羽球','火鍋狂熱'], personalityTags:['人來瘋','靠譜','說走就走'], appearanceTags:['高挑','有在健身','運動風'] },
+  { interests:['桌遊','甜點控','看電影'], personalityTags:['選擇障礙','笑點低','語音訊息派'], appearanceTags:['長髮','美式復古'] },
+  { interests:['動漫','攝影','日劇'], personalityTags:['好相處','夜貓子','貼圖大師'], appearanceTags:['嬌小','日系穿搭'] },
+  { interests:['看小說','看展覽','早午餐'], personalityTags:['細節控','慢熟','傾聽者'], appearanceTags:['戴眼鏡','簡約風'] },
+  { interests:['Steam','英雄聯盟','拉麵控'], personalityTags:['幽默','有時候很宅','幹話王'], appearanceTags:['短髮','休閒風'] },
+  { interests:['底片相機','咖啡續命','逛市集'], personalityTags:['傾聽者','外冷內熱','感性'], appearanceTags:['長髮','文青風'] },
+  { interests:['籃球','看球賽','燒肉'], personalityTags:['隨和','笑點低','自來熟'], appearanceTags:['高挑','運動風'] },
+  { interests:['法文','音樂祭','看電影'], personalityTags:['人來瘋','真誠','樂觀'], appearanceTags:['雙眼皮','韓系穿搭'] },
+  { interests:['爬山','露營','日本旅遊'], personalityTags:['理性','路癡','計劃通'], appearanceTags:['偏瘦','休閒風'] },
+  { interests:['Kpop','手搖飲成癮','跳舞'], personalityTags:['好相處','笑點低','訊息秒回'], appearanceTags:['長髮','街頭潮流'] },
+  { interests:['桌遊','密室逃脫','咖啡廳'], personalityTags:['有主見','傾聽者','好奇心強'], appearanceTags:['戴眼鏡','正裝襯衫'] },
+  { interests:['烘焙','貓奴','火鍋不加芋頭'], personalityTags:['感性','有同理心','容易感動'], appearanceTags:['酒窩','簡約風'] },
+  { interests:['饒舌嘻哈','健身','咖啡續命'], personalityTags:['外冷內熱','幽默','獨立'], appearanceTags:['有在健身','工裝'] },
+  { interests:['咖啡廳','獨旅','看展覽'], personalityTags:['慢熟','真誠','佛系'], appearanceTags:['嬌小','休閒風'] },
+  { interests:['排球','Switch','無糖茶派'], personalityTags:['理性','好相處','早起困難'], appearanceTags:['短髮','運動風'] }
+];
+initialState.candidates.forEach((person, index) => {
+  const tags = sampleTagProfiles[index % sampleTagProfiles.length];
+  Object.assign(person, tags, { featuredTags: [...tags.interests, ...tags.personalityTags, ...tags.appearanceTags].slice(0, 3) });
+});
 
 export const themes = {
   milk: { label: '奶茶', main: '#a86e45', soft: '#f1e3d6', bg: '#faf6f1' },
