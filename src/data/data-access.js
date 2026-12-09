@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=remove-explore-controls-20261209';
+import { initialState } from './mock-data.js?v=mbti-zodiac-text-20261209';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
 

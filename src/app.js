@@ -1,5 +1,5 @@
-import { service } from './services/app-service.js?v=required-profile-options-20261209';
-import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=required-profile-options-20261209';
+import { service } from './services/app-service.js?v=mbti-zodiac-text-20261209';
+import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=mbti-zodiac-text-20261209';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 
@@ -398,17 +398,16 @@ function renderExplore() {
   return `${s.profile.paused ? `<div class="notice-banner">⏸ 你已暫停出現在推薦與搜尋中。<button class="text-button" data-action="resume-discovery">恢復曝光</button></div>` : ''}<div class="explore-grid"><article class="profile-card featured-card"><div class="featured-art" style="--avatar-bg:${esc(candidate.avatarBg || '#dce8cc')}"><span class="verified-tag">✓ 學生信箱已驗證</span><span class="featured-avatar">${avatarCharacter(candidate.avatar, candidate.accessory)}</span></div><div class="featured-body"><div class="name-line"><div><h2>${esc(candidate.nickname)}</h2><p>${esc(candidate.major)}・${esc(candidate.year)}</p></div>${badge(matchLabel, 'green')}</div>${renderExploreTags(candidate)}<div class="card-actions"><button class="btn outline" data-action="skip" data-id="${candidate.id}">略過</button><button class="btn primary" data-action="like" data-id="${candidate.id}">♡　想認識</button></div></div></article><aside class="explore-aside"><div class="privacy-tip"><span class="privacy-tip-icon" aria-hidden="true">🔐</span><div><strong>隱私提醒</strong><p>你的真實姓名與照片預設不公開。成為好友後，可自行選擇是否分享。</p></div></div></aside></div>`;
 }
 
-const zodiacSymbols = { 牡羊: '♈', 金牛: '♉', 雙子: '♊', 巨蟹: '♋', 獅子: '♌', 處女: '♍', 天秤: '♎', 天蠍: '♏', 射手: '♐', 摩羯: '♑', 水瓶: '♒', 雙魚: '♓' };
 function renderExploreTags(person) {
   const privacy = person.privacy || {};
   const visible = (key, value) => privacy[key] !== 'hidden' && (Array.isArray(value) ? value.length : Boolean(value));
   const tags = [
     ['興趣', person.interests, 'interests'], ['個性', person.personalityTags, 'personalityTags'],
     ['外表與穿搭', person.appearanceTags, 'appearanceTags'], ['MBTI', person.mbti, 'mbti'],
-    ['星座', person.zodiac ? zodiacSymbols[person.zodiac] : '', 'zodiac'],
+    ['星座', person.zodiac, 'zodiac'],
     ['背景', ['religion','education','city','hometown'].map((key) => person[key]).filter((value) => value && privacy[key] !== 'hidden'), 'background']
   ].filter(([, value, key]) => visible(key, value));
-  return `<section class="explore-tags" aria-label="公開標籤">${tags.map(([label, values, key]) => `<div class="explore-tag-row"><strong>${esc(label)}</strong><div>${(Array.isArray(values) ? values : [values]).map((value) => `<span class="explore-tag ${key === 'zodiac' ? 'explore-zodiac' : ''}">${esc(key === 'mbti' && mbtiArtwork[value] ? `${value} ${mbtiArtwork[value][0]} ${mbtiArtwork[value][1]}` : value)}</span>`).join('')}</div></div>`).join('') || '<p class="muted small">尚未填寫公開標籤</p>'}</section>`;
+  return `<section class="explore-tags" aria-label="公開標籤">${tags.map(([label, values]) => `<div class="explore-tag-row"><strong>${esc(label)}</strong><div>${(Array.isArray(values) ? values : [values]).map((value) => `<span class="explore-tag">${esc(value)}</span>`).join('')}</div></div>`).join('') || '<p class="muted small">尚未填寫公開標籤</p>'}</section>`;
 }
 
 function renderRequests() {
@@ -551,7 +550,7 @@ function renderPrivacyScopeSection(p) {
 }
 
 function renderProfileCard(p) {
-  const rows = [profilePreviewRow('暱稱',p.nickname),profilePreviewRow('科系與年級',`${p.major}・${p.year}`),profilePreviewRow('自我介紹',p.intro),profilePreviewRow('興趣',p.interests),profilePreviewRow('語言',p.languages),profilePreviewRow('個性標籤',p.personalityTags),profilePreviewRow('外表與穿搭',p.appearanceTags),profilePreviewRow('MBTI',p.mbti),profilePreviewRow('星座',p.zodiac ? (zodiacSymbols[p.zodiac] || p.zodiac) : ''),profilePreviewRow('宗教信仰',p.religion),profilePreviewRow('學歷',p.education),profilePreviewRow('居住縣市',p.city),profilePreviewRow('家鄉',p.hometown)].join('');
+  const rows = [profilePreviewRow('暱稱',p.nickname),profilePreviewRow('科系與年級',`${p.major}・${p.year}`),profilePreviewRow('自我介紹',p.intro),profilePreviewRow('興趣',p.interests),profilePreviewRow('語言',p.languages),profilePreviewRow('個性標籤',p.personalityTags),profilePreviewRow('外表與穿搭',p.appearanceTags),profilePreviewRow('MBTI',p.mbti),profilePreviewRow('星座',p.zodiac),profilePreviewRow('宗教信仰',p.religion),profilePreviewRow('學歷',p.education),profilePreviewRow('居住縣市',p.city),profilePreviewRow('家鄉',p.hometown)].join('');
   return `<section class="settings-card ig-profile-section"><header><h2>名片資訊</h2><button class="text-button ig-edit-button" type="button" data-action="edit-profile-section" data-section="card" aria-label="編輯名片資訊">編輯</button></header><div class="ig-profile-rows">${rows}</div></section>`;
 }
 
@@ -640,8 +639,8 @@ function choicePickerConfig(kind, fieldId) {
     'languages-search': { title: '選擇語言', groups: languageGroups, multiple: true, allowOther: true, searchPlaceholder: '搜尋語言...' },
     'availability-profile': { title: '選擇方便時段', groups: availabilityGroups, multiple: true, schedule: true },
     'availability-search': { title: '選擇共同空堂', groups: availabilityGroups, multiple: true, schedule: true },
-    'mbti-profile': { title: '選擇 MBTI', groups: mbtiGroups, multiple: false, visualGroups: true, searchPlaceholder: '搜尋 MBTI 或類型...' },
-    'zodiac-profile': { title: '選擇星座', groups: zodiacGroups, multiple: false, visualGroups: true, searchPlaceholder: '搜尋星座或元素...' }
+    'mbti-profile': { title: '選擇 MBTI', groups: mbtiGroups, multiple: false, searchPlaceholder: '搜尋 MBTI...' },
+    'zodiac-profile': { title: '選擇星座', groups: zodiacGroups, multiple: false, searchPlaceholder: '搜尋星座...' }
   };
   const config = configs[kind];
   if (!config) return null;
@@ -651,9 +650,6 @@ function choicePickerConfig(kind, fieldId) {
 }
 
 function choiceLabel(_kind, value) { return value; }
-
-const mbtiArtwork = { INTJ:['🏛️','建築師'], INTP:['🧩','邏輯學家'], ENTJ:['👑','指揮官'], ENTP:['⚡','辯論家'], INFJ:['🔮','提倡者'], INFP:['🪶','調停者'], ENFJ:['🌟','主人公'], ENFP:['🌈','競選者'], ISTJ:['📚','物流師'], ISFJ:['🛡️','守護者'], ESTJ:['📋','總經理'], ESFJ:['🤝','執政官'], ISTP:['🛠️','鑑賞家'], ISFP:['🎨','探險家'], ESTP:['🧭','企業家'], ESFP:['🎭','表演者'] };
-const zodiacArtwork = { '牡羊':['♈','🐏'], '金牛':['♉','🐂'], '雙子':['♊','👯'], '巨蟹':['♋','🦀'], '獅子':['♌','🦁'], '處女':['♍','🌾'], '天秤':['♎','⚖️'], '天蠍':['♏','🦂'], '射手':['♐','🏹'], '摩羯':['♑','🐐'], '水瓶':['♒','🏺'], '雙魚':['♓','🐟'] };
 
 function renderChoiceOption(state, value) {
   const chosen = state.selected.includes(value);
@@ -667,21 +663,6 @@ function renderAvailabilitySchedule(state) {
   return `<section class="schedule-picker"><div class="schedule-guide"><strong>平日課表</strong><span>點選有空的節次，可複選</span><a href="https://pdc.adm.ncu.edu.tw/Course/course/COUR_U.pdf" target="_blank" rel="noreferrer">時段依中央大學課表節次</a></div><div class="schedule-grid"><div class="schedule-head"><span>節次</span>${weekdayNames.map((d) => `<strong>${d.slice(1)}</strong>`).join('')}</div>${rows}</div><div class="schedule-weekends"><div class="schedule-guide"><strong>假日</strong><span>選擇整天</span></div>${weekends}</div></section>`;
 }
 
-function renderVisualChoiceGroups(state) {
-  const art = state.kind === 'mbti-profile' ? mbtiArtwork : zodiacArtwork;
-  const groups = Object.entries(state.groups).map(([category, values]) => {
-    const items = values.map((value) => {
-      const [symbol, description] = art[value] || ['✦', ''];
-      const chosen = state.selected.includes(value);
-      const queryText = `${category} ${value} ${description}`.toLocaleLowerCase();
-      const visualSymbol = state.kind === 'zodiac-profile' ? `${symbol}\uFE0E` : symbol;
-      return `<button type="button" class="visual-choice ${state.kind === 'zodiac-profile' ? 'zodiac-choice' : ''} ${chosen ? 'is-selected' : ''}" data-action="choose-choice-option" data-value="${esc(value)}" data-choice-search-value="${esc(queryText)}" aria-pressed="${chosen}"><span class="visual-choice-art"><span>${visualSymbol}</span></span><strong>${esc(value)}</strong>${state.kind === 'mbti-profile' ? `<small>${esc(description)}</small>` : ''}${chosen ? '<b class="visual-choice-check">✓</b>' : ''}</button>`;
-    }).join('');
-    return `<section class="visual-choice-group"><h3>${esc(category)}</h3><div class="visual-choice-grid">${items}</div></section>`;
-  }).join('');
-  return `<div class="visual-choice-groups">${groups}<p class="choice-no-results" data-choice-no-results hidden>找不到相關選項</p></div>`;
-}
-
 function renderChoicePicker() {
   const state = choicePickerState;
   if (!state) return;
@@ -692,8 +673,6 @@ function renderChoicePicker() {
   let footer = '';
   if (state.schedule) {
     body = `${renderAvailabilitySchedule(state)}${selectedMarkup}`;
-  } else if (state.visualGroups) {
-    body = `${search}${state.emptyLabel ? `<button type="button" class="choice-all-option" data-action="choose-choice-empty">${esc(state.emptyLabel)}<span>✓</span></button>` : ''}${renderVisualChoiceGroups(state)}${selectedMarkup}`;
   } else if (state.category === null) {
     const cats = Object.entries(state.groups).map(([category, values]) => {
       const haystack = `${category} ${values.join(' ')}`.toLocaleLowerCase();

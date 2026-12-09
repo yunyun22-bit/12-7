@@ -4,7 +4,7 @@ export const initialState = {
   profile: {
     nickname: '小森狐', major: '資訊工程學系', year: '大二', intro: '喜歡程式設計、羽球與咖啡，想在校園認識更多有趣的朋友！',
     age: '', gender: '', region: '', studentType: '本地生', courses: ['資料結構', '程式設計'], dorm: '', clubs: ['奇幻桌遊社 Fantasy Board Game'], availability: ['週三第5節','週三第6節','週三第7節','週三第8節','週五第A節','週五第B節','週五第C節','週五第D節'], mbti: '', zodiac: '',
-    interests: ['資料結構', '羽球', '桌遊', '咖啡'], languages: ['中文', '英文'], personalityTags: [], appearanceTags: [], bloodType: '', religion: '', education: '', workField: '', city: '', hometown: '',
+    interests: ['資料結構', '羽球', '桌遊', '咖啡'], languages: ['中文', '英文'], personalityTags: ['理性', '好相處'], appearanceTags: ['戴眼鏡', '簡約風'], bloodType: '', religion: '', education: '', workField: '', city: '', hometown: '',
     avatar: '🦊', accessory: '🧣', avatarBg: '#dce8cc', theme: 'forest', paused: false,
     privacy: { major: 'verified', year: 'verified', intro: 'friends', interests: 'verified', languages: 'verified', personalityTags: 'verified', appearanceTags: 'hidden', age: 'hidden', gender: 'hidden', region: 'hidden', studentType: 'verified', courses: 'verified', dorm: 'hidden', clubs: 'verified', availability: 'hidden', mbti: 'hidden', zodiac: 'hidden', bloodType: 'hidden', religion: 'hidden', education: 'hidden', workField: 'hidden', city: 'hidden', hometown: 'hidden' }
   },
