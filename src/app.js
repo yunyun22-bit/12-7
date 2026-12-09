@@ -1,5 +1,5 @@
-import { service } from './services/app-service.js?v=mobile-explore-lift-v2-20261209';
-import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=mobile-explore-lift-v2-20261209';
+import { service } from './services/app-service.js?v=explore-card-colors-v1-20261209';
+import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=explore-card-colors-v1-20261209';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js';
@@ -393,7 +393,7 @@ function renderExplore() {
     currentExploreCandidateId = candidate?.id || null;
   }
   if (!candidate) return `<section class="explore-empty-state"><div class="explore-empty-icon" aria-hidden="true">⌖</div><h2>目前沒有可探索的同學</h2><p>你已看完目前推薦。可以重新看看略過的同學，或改用搜尋尋找符合條件的人。</p><div class="explore-empty-actions"><button class="btn primary" data-action="reset-explore-queue">重新探索</button><button class="btn outline" data-nav="search">前往搜尋</button></div></section>`;
-  return `${s.profile.paused ? `<div class="notice-banner">⏸ 你已暫停出現在推薦與搜尋中。<button class="text-button" data-action="resume-discovery">恢復曝光</button></div>` : ''}<div class="explore-grid"><article class="profile-card featured-card"><div class="featured-art" style="--avatar-bg:${esc(candidate.avatarBg || '#dce8cc')}"><span class="featured-avatar">${avatarCharacter(candidate.avatar, candidate.accessory)}</span></div><div class="featured-body"><div class="name-line"><div><h2>${esc(candidate.nickname)}</h2><p>${esc(candidate.major)}・${esc(candidate.year)}${renderExploreGender(candidate)}</p>${renderExploreBackground(candidate)}</div></div>${renderExploreTags(candidate, s.profile)}<div class="card-actions"><button class="btn outline" data-action="skip" data-id="${candidate.id}">略過</button><button class="btn primary" data-action="like" data-id="${candidate.id}">♡　想認識</button></div></div></article><aside class="explore-aside"><div class="privacy-tip"><span class="privacy-tip-icon" aria-hidden="true">🔐</span><div><strong>隱私提醒</strong><p>你的真實姓名與照片預設不公開。成為好友後，可自行選擇是否分享。</p></div></div></aside></div>`;
+  return `${s.profile.paused ? `<div class="notice-banner">⏸ 你已暫停出現在推薦與搜尋中。<button class="text-button" data-action="resume-discovery">恢復曝光</button></div>` : ''}<div class="explore-grid"><article class="profile-card featured-card"><div class="featured-art" style="--avatar-bg:${esc(candidate.avatarBg || '#dce8cc')}"><span class="featured-avatar">${avatarCharacter(candidate.avatar, candidate.accessory)}</span></div><div class="featured-body"><div class="name-line"><div><h2>${esc(candidate.nickname)}</h2><p>${esc(candidate.major)}・${esc(candidate.year)}${renderExploreGender(candidate)}</p>${renderExploreBackground(candidate)}</div></div>${renderExploreTags(candidate, s.profile)}<div class="card-actions"><button class="btn outline" data-action="skip" data-id="${candidate.id}">略過</button><button class="btn primary" data-action="like" data-id="${candidate.id}">♡　想認識</button></div></div></article></div>`;
 }
 
 function renderExploreGender(person) {
@@ -412,9 +412,20 @@ const exploreTagGroups = [
   ['appearanceTags', '外表與穿搭', 'appearance-tag', '✨']
 ];
 
+const interestColorGroups = {
+  '飲品偏好':'food','美食類型':'food','飲食信仰':'food',
+  '劇集':'screen','動畫':'screen','題材偏好':'screen',
+  '曲風類型':'music','參與形式':'music',
+  '遊戲平台與類型':'play','實體互動與閱讀':'play',
+  '室內與球類':'outdoor','戶外與旅行':'outdoor',
+  '藝術與生活':'culture','毛孩':'culture','學習':'learning'
+};
+
 function getVisibleTagRecords(person) {
   const privacy = person.privacy || {};
-  return exploreTagGroups.flatMap(([key, label, style]) => privacy[key] === 'hidden' ? [] : (person[key] || []).map((value) => ({ key, label, style, value })));
+  const interestCategories = person.tagSubcategories?.interests || {};
+  const categoryByTag = new Map(Object.entries(interestCategories).flatMap(([category, values]) => (values || []).map((value) => [value, category])));
+  return exploreTagGroups.flatMap(([key, label, style]) => privacy[key] === 'hidden' ? [] : (person[key] || []).map((value) => ({ key, label, style, value, colorGroup: key === 'interests' ? (interestColorGroups[categoryByTag.get(value)] || 'default') : '' })));
 }
 
 function renderExploreTags(person, owner) {
@@ -428,7 +439,7 @@ function renderExploreTags(person, owner) {
       const aFeatured = featuredTags.has(a.value), bFeatured = featuredTags.has(b.value);
       return aFeatured === bFeatured ? 0 : aFeatured ? -1 : 1;
     });
-    return values.length ? `<section class="explore-tag-group"><h3><span class="tag-category-icon" aria-hidden="true">${icon}</span>${label}</h3><div>${values.map(({ key: tagKey, style: tagStyle, value }) => { const shared = ownerTags.has(`${tagKey}:${value}`); return `<span class="explore-tag ${tagStyle} ${shared ? 'is-shared' : ''}" ${shared ? 'title="與你共同的標籤"' : ''}>${shared ? '<span aria-hidden="true">🔥</span> ' : ''}#${esc(value)}</span>`; }).join('')}</div></section>` : '';
+    return values.length ? `<section class="explore-tag-group"><h3>${label}</h3><div>${values.map(({ key: tagKey, style: tagStyle, value, colorGroup }) => { const shared = ownerTags.has(`${tagKey}:${value}`); return `<span class="explore-tag ${tagStyle} ${tagKey === 'interests' ? `interest-color-${colorGroup}` : ''} ${shared ? 'is-shared' : ''}" ${shared ? 'title="與你共同的標籤"' : ''}>${shared ? '<span aria-hidden="true">🔥</span> ' : ''}#${esc(value)}</span>`; }).join('')}</div></section>` : '';
   }).join('')}</section>`;
 }
 
