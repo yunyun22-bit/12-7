@@ -1,4 +1,4 @@
-import { interestGroups, personalityGroups, appearanceGroups } from './profile-tag-groups.js?v=selection-cancel-fix-20261210';
+import { interestGroups, personalityGroups, appearanceGroups } from './profile-tag-groups.js?v=avatar-circle-setup-v1-20261210';
 
 export const initialState = {
   session: null,

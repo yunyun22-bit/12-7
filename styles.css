@@ -618,3 +618,12 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 .wizard-major-group[open]>summary::after{content:'－'}
 .wizard-faculty-count{margin-left:auto;color:var(--muted);font-size:.76rem;font-weight:500}
 .wizard-major-group .wizard-field{padding:0 0 12px}
+.auth-wrap:has(.onboarding-wizard){width:100%;grid-template-columns:minmax(0,1fr);min-width:0;padding-inline:18px}
+.onboarding-card{width:min(100%,820px);max-width:calc(100vw - 36px);min-width:0;max-height:none;overflow:visible;justify-self:center}
+.onboarding-wizard,.onboarding-wizard .stack-form,.wizard-page,.onboarding-avatar,.onboarding-editor,.onboarding-editor .editor-controls{min-width:0;width:100%}
+.onboarding-editor{grid-template-columns:minmax(0,1fr);gap:8px}
+.onboarding-editor .avatar-preview{grid-column:1;width:68px;height:68px;min-height:68px;aspect-ratio:1;justify-self:center;align-self:start;margin:4px;border-radius:50%;overflow:visible}
+.onboarding-editor .avatar-preview .avatar-character{font-size:3.1rem}
+.onboarding-editor .avatar-preview .avatar-accessory{font-size:1.05rem}
+.onboarding-editor .avatar-drag-hint{margin:0;text-align:center;color:var(--muted);font-size:.72rem}
+.onboarding-editor .editor-row{min-width:0;width:100%}
