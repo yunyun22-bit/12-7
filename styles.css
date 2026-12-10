@@ -40,8 +40,6 @@ html[data-theme="dark"]{color-scheme:dark;--ink:#e3ebe5;--muted:#a0b1a6;--line:#
 .explore-tag.interest-tag{--tag-bg:#fbf0e6}
 .explore-tag.personality-tag{--tag-bg:#edf2fa}
 .explore-tag.appearance-tag{--tag-bg:#eaf3eb}
-.explore-tag.is-shared{outline:1px solid #d88e4d;font-weight:750}
-.explore-tag.is-shared>span{font-size:.65rem}
 @media(max-width:780px){.tag-editor-group>div{grid-template-columns:minmax(0,1fr)}}
 .explore-more-tags{justify-self:start;padding:2px 0;font-size:.72rem}
 .profile-tag-details{display:grid;gap:16px;margin:14px 0}
@@ -471,8 +469,6 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 .tag-editor-group .field{min-width:0}
 .explore-tag.personality-tag{background:#edf2fa}
 .explore-tag.appearance-tag{background:#eaf3eb}
-.explore-tag.is-shared{outline:1px solid #d88e4d;font-weight:750}
-.explore-tag.is-shared>span{font-size:.65rem}
 .explore-tag.interest-color-food{background:#fbefe2;color:#725437}
 .explore-tag.interest-color-screen{background:#f0eafa;color:#584376}
 .explore-tag.interest-color-music{background:#e6f0f7;color:#34586f}
@@ -504,6 +500,10 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 .avatar-preview{touch-action:none}
 .avatar-preview .avatar-accessory{top:var(--accessory-y,22%);left:var(--accessory-x,50%);right:auto;transform:translate(-50%,-50%);cursor:grab;touch-action:none}
 .avatar-preview .avatar-accessory{pointer-events:auto}
+.avatar-preview .avatar-character{font-size:3.1rem}
+.avatar-preview .avatar-accessory{font-size:1.45rem}
+.onboarding-editor .avatar-preview .avatar-character{font-size:3.1rem}
+.onboarding-editor .avatar-preview .avatar-accessory{font-size:1.45rem}
 .avatar-preview .avatar-accessory:active{cursor:grabbing}
 .onboarding-card{width:min(100%,820px);max-height:calc(100vh - 36px);overflow:auto;padding:28px}
 .onboarding-card h1{font-size:1.7rem}

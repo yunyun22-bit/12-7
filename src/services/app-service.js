@@ -1,4 +1,4 @@
-import { repository } from '../data/data-access.js?v=onboarding-drag-tags-20261210-r2';
+import { repository } from '../data/data-access.js?v=avatar-onboarding-tag-style-20261210';
 
 const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const clock = () => new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });

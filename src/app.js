@@ -1,5 +1,5 @@
-import { service } from './services/app-service.js?v=onboarding-drag-tags-20261210-r2';
-import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=onboarding-drag-tags-20261210-r2';
+import { service } from './services/app-service.js?v=avatar-onboarding-tag-style-20261210';
+import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=avatar-onboarding-tag-style-20261210';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js';
@@ -20,6 +20,7 @@ let messageTab = 'friends';
 let mobileChatOpen = false;
 let selectedGroupId = null;
 let currentExploreCandidateId = null;
+let onboardingMode = false;
 const courseCatalogPromise = loadCourseCatalog();
 
 const profileBackgroundOptions = {
@@ -371,7 +372,7 @@ function navItem(id, label, glyph, active, count = 0) {
 function authView() {
   const s = service.state().session;
   if (s?.googleEmail && !s.verified) {
-  return `<main class="auth-wrap"><section class="auth-card verify-card"><div class="brand-mark">✦</div><p class="eyebrow">學生身分驗證</p><h1>再一步，找到校園同好</h1><p class="muted">已使用 <strong>${esc(s.googleEmail)}</strong> 登入。請輸入中央大學學生信箱，我們會寄送模擬驗證連結。</p><form id="verify-form" class="stack-form"><label for="student-email">中央大學學生信箱</label><div class="input-icon">${icon('✉')}<input id="student-email" name="studentEmail" type="email" required placeholder="name@university.edu.tw" value="${esc(s.pendingStudentEmail || '')}"></div><p class="field-note">此原型不會寄送真實郵件，也不驗證實際校園網域。</p><button class="btn primary full" type="submit">寄送驗證連結</button></form>${s.pendingStudentEmail ? `<div class="verify-demo"><div class="verify-check">✉</div><div><strong>驗證連結已寄出（模擬）</strong><p>收件地址：${esc(s.pendingStudentEmail)}</p></div><button class="btn small primary" data-action="verify-student">模擬點擊連結</button></div>` : ''}<button class="text-button" data-action="back-google">返回 Google 登入</button></section><p class="auth-foot">僅供互動原型體驗，非校方官方產品</p></main>`;
+  return `<main class="auth-wrap"><section class="auth-card verify-card"><div class="brand-mark">✦</div><p class="eyebrow">學生身分驗證</p><h1>再一步，找到校園同好</h1><p class="muted">已使用 <strong>${esc(s.googleEmail)}</strong> 登入。請輸入中央大學學生信箱，我們會寄送模擬驗證連結。</p><button class="btn outline full" type="button" data-action="open-onboarding">編輯個人資料與頭貼設定</button><form id="verify-form" class="stack-form"><label for="student-email">中央大學學生信箱</label><div class="input-icon">${icon('✉')}<input id="student-email" name="studentEmail" type="email" required placeholder="name@university.edu.tw" value="${esc(s.pendingStudentEmail || '')}"></div><p class="field-note">此原型不會寄送真實郵件，也不驗證實際校園網域。</p><button class="btn primary full" type="submit">寄送驗證連結</button></form>${s.pendingStudentEmail ? `<div class="verify-demo"><div class="verify-check">✉</div><div><strong>驗證連結已寄出（模擬）</strong><p>收件地址：${esc(s.pendingStudentEmail)}</p></div><button class="btn small primary" data-action="verify-student">模擬點擊連結</button></div>` : ''}<button class="text-button" data-action="back-google">返回 Google 登入</button></section><p class="auth-foot">僅供互動原型體驗，非校方官方產品</p></main>`;
   }
   return `<main class="auth-wrap"><section class="auth-card login-card"><div class="brand-mark">NCU</div><h1>在共同生活圈，<br>認識新朋友。</h1><p class="muted">從課程、社團與興趣開始，找到一起讀書、運動或交流的同學。</p><div class="auth-visual"><span class="auth-plant">🌿</span><span class="auth-pet">🦊</span><span class="auth-spark">✦</span></div><button class="btn google-btn full" data-action="google-login"><span class="google-g">G</span>使用 Google 帳戶登入</button><p class="fine-print">可使用個人 Google 帳戶。探索與互動前，仍須驗證中央大學學生信箱。</p><div class="login-notice">🔒　非校方官方產品・作品集互動原型</div></section><p class="auth-foot">友誼為主｜匿名頭貼｜由你決定分享哪些資料</p></main>`;
 }
@@ -441,15 +442,11 @@ function getVisibleTagRecords(person) {
   return exploreTagGroups.flatMap(([key, label, style]) => privacy[key] === 'hidden' ? [] : (person[key] || []).map((value) => ({ key, label, style, value, colorGroup: key === 'interests' ? (interestColorGroups[categoryByTag.get(value)] || 'default') : '' })));
 }
 
-function renderExploreTags(person, owner) {
+function renderExploreTags(person) {
   const allTags = getVisibleTagRecords(person);
-  const ownerTags = new Set(getVisibleTagRecords({ ...(owner || {}), privacy: {} }).map(({ key, value }) => `${key}:${value}`));
   return `<section class="explore-tags" aria-label="完整公開標籤">${exploreTagGroups.map(([key, label, style, icon]) => {
-    const values = allTags.filter((tag) => tag.key === key).sort((a, b) => {
-      const aShared = ownerTags.has(`${a.key}:${a.value}`), bShared = ownerTags.has(`${b.key}:${b.value}`);
-      return aShared === bShared ? 0 : aShared ? -1 : 1;
-    });
-    return values.length ? `<section class="explore-tag-group"><h3>${label}</h3><div>${values.map(({ key: tagKey, style: tagStyle, value, colorGroup }) => { const shared = ownerTags.has(`${tagKey}:${value}`); return `<span class="explore-tag ${tagStyle} ${tagKey === 'interests' ? `interest-color-${colorGroup}` : ''} ${shared ? 'is-shared' : ''}" ${shared ? 'title="與你共同的標籤"' : ''}>${shared ? '<span aria-hidden="true">🔥</span> ' : ''}#${esc(value)}</span>`; }).join('')}</div></section>` : '';
+    const values = allTags.filter((tag) => tag.key === key);
+    return values.length ? `<section class="explore-tag-group"><h3>${label}</h3><div>${values.map(({ style: tagStyle, value, colorGroup }) => `<span class="explore-tag ${tagStyle} ${tagStyle === 'interest-tag' ? `interest-color-${colorGroup}` : ''}">#${esc(value)}</span>`).join('')}</div></section>` : '';
   }).join('')}</section>`;
 }
 
@@ -636,8 +633,8 @@ function renderPersonal() {
 
 function page() {
   const s = service.state();
+  if (s.session && (onboardingMode || !s.profile.onboardingComplete)) return onboardingView();
   if (!s.session?.verified) return authView();
-  if (!s.profile.onboardingComplete) return onboardingView();
   applyTheme();
   const active = requestMode ? 'requests' : s.activeView;
   const content = active === 'requests' ? renderRequests() : active === 'search' ? renderSearch() : active === 'activities' ? renderActivities() : active === 'messages' ? renderMessages() : active === 'personal' ? renderPersonal() : renderExplore();
@@ -869,7 +866,8 @@ function handleAction(action, target) {
   const id = target.dataset.id;
   try {
     switch (action) {
-      case 'google-login': service.signInGoogle(); render(); break;
+      case 'google-login': service.signInGoogle(); onboardingMode = false; render(); break;
+      case 'open-onboarding': onboardingMode = true; render(); break;
       case 'back-google': case 'signout': service.signOut(); render(); toast('已登出模擬帳號'); break;
       case 'verify-student': service.verifyStudentEmail(); toast('學生信箱驗證完成（模擬）'); render(); break;
       case 'open-requests': requestMode = true; requestTab = 'received'; render(); break;
@@ -1047,6 +1045,7 @@ document.addEventListener('submit', (event) => {
       tagSubcategories[macro][category] = [...field.querySelectorAll('[data-choice-values] input')].map((input) => input.value).filter(Boolean);
     });
     service.updateProfile({ nickname: text('nickname'), major: text('major'), year: text('year'), gender: text('gender'), mbti: text('mbti').toUpperCase(), zodiac: text('zodiac'), religion: text('religion'), education: text('education'), city: text('city'), hometown: text('hometown'), interests: list('interests'), languages: list('languages'), personalityTags: list('personalityTags'), appearanceTags: list('appearanceTags'), tagSubcategories, courses, onboardingComplete: true });
+    onboardingMode = false;
     toast('基本資料、課程與頭貼已儲存'); render();
   }
   if (form.id === 'search-form') {

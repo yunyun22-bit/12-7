@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=onboarding-drag-tags-20261210-r2';
+import { initialState } from './mock-data.js?v=avatar-onboarding-tag-style-20261210';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
 const removedAppearanceTags = new Set(['戴眼鏡', '簡約風']);
