@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=expanded-tags-macro-wizard-20261210';
+import { initialState } from './mock-data.js?v=interest-tags-detailed-20261210';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
 const removedAppearanceTags = new Set();

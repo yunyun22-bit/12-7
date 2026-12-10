@@ -1,4 +1,4 @@
-import { interestGroups, personalityGroups, appearanceGroups } from './profile-tag-groups.js?v=expanded-tags-macro-wizard-20261210';
+import { interestGroups, personalityGroups, appearanceGroups } from './profile-tag-groups.js?v=interest-tags-detailed-20261210';
 
 export const initialState = {
   session: null,
