@@ -1,4 +1,4 @@
-import { interestGroups, personalityGroups, appearanceGroups } from './profile-tag-groups.js?v=profile-editor-runtime-fix-20261210';
+import { interestGroups, personalityGroups, appearanceGroups } from './profile-tag-groups.js?v=profile-edit-partial-save-no-pagecount-20261210';
 
 export const initialState = {
   session: null,

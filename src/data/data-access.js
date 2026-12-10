@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=profile-editor-runtime-fix-20261210';
+import { initialState } from './mock-data.js?v=profile-edit-partial-save-no-pagecount-20261210';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
 
