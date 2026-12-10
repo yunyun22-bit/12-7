@@ -503,6 +503,7 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 @media(max-width:480px){.inbox-head{gap:6px;padding:7px}.inbox-head .inbox-tabs button{font-size:.65rem;padding:8px 3px}.inbox-profile-link{flex-basis:32px;width:32px;height:32px}.inbox-profile-link .avatar{width:27px;height:27px;font-size:.98rem}}@media(max-width:780px){.inbox-panel{overflow-x:hidden}.inbox-item-wrap{overflow:hidden}.friend-row-options{font-size:.7rem;letter-spacing:0}}
 .avatar-preview{touch-action:none}
 .avatar-preview .avatar-accessory{top:var(--accessory-y,22%);left:var(--accessory-x,50%);right:auto;transform:translate(-50%,-50%);cursor:grab;touch-action:none}
+.avatar-preview .avatar-accessory{pointer-events:auto}
 .avatar-preview .avatar-accessory:active{cursor:grabbing}
 .onboarding-card{width:min(100%,820px);max-height:calc(100vh - 36px);overflow:auto;padding:28px}
 .onboarding-card h1{font-size:1.7rem}

@@ -1,5 +1,5 @@
-import { service } from './services/app-service.js?v=mobile-messages-layout-v3-20261209';
-import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=mobile-messages-layout-v3-20261209';
+import { service } from './services/app-service.js?v=onboarding-drag-tags-20261210';
+import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=onboarding-drag-tags-20261210';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js';
@@ -378,7 +378,13 @@ function authView() {
 
 function onboardingView() {
   const p = service.state().profile;
-  return `<main class="auth-wrap"><section class="auth-card onboarding-card"><div class="brand-mark">NCU</div><p class="eyebrow">首次完成設定</p><h1>先建立你的匿名名片</h1><p class="muted">選一個虛擬頭貼，填寫基本資料、興趣與修課。公開範圍可以之後自行設定。</p><form id="onboarding-form" class="stack-form"><section class="onboarding-avatar"><strong>頭貼角色與配件</strong>${avatarEditor(true)}</section><label>匿名暱稱<input name="nickname" maxlength="20" required value="${esc(p.nickname)}"></label>${renderMajorPicker(p.major)}<label>年級<select name="year">${['大一','大二','大三','大四','碩士班','博士班'].map((x) => `<option ${p.year === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>${renderInterestPicker(p.interests)}${renderLanguagePicker(p.languages)}${renderCourseField('profile', p.courses || [], true)}<p class="field-note">這些資料尚未設定公開範圍；完成後可到「個人」自行調整。未公開的模擬資料不會出現在他人畫面。</p><button class="btn primary full" type="submit">儲存設定並進入</button></form></section><p class="auth-foot">匿名暱稱與虛擬頭貼會先顯示；真實姓名與照片不會公開</p></main>`;
+  return `<main class="auth-wrap"><section class="auth-card onboarding-card"><div class="brand-mark">NCU</div><p class="eyebrow">首次完成設定</p><h1>先建立你的匿名名片</h1><p class="muted">選一個虛擬頭貼，填寫個人背景、興趣、個性、外表與修課。每一項都能從內建選項挑選；公開範圍可以之後自行設定。</p><form id="onboarding-form" class="stack-form"><section class="onboarding-avatar"><strong>頭貼角色與配件</strong>${avatarEditor(true)}</section>${renderOnboardingProfileFields(p)}${renderCourseField('profile', p.courses || [], true)}<p class="field-note">資料已先設為不公開／依預設隱私值處理；完成後可到「個人」調整每項公開範圍。真實姓名與照片不會公開。</p><button class="btn primary full" type="submit">儲存設定並進入</button></form></section><p class="auth-foot">匿名暱稱與虛擬頭貼會先顯示；真實姓名與照片不會公開</p></main>`;
+}
+
+function renderOnboardingProfileFields(profile) {
+  return renderProfileCardEditor(profile)
+    .replace('<form id="profile-form" class="profile-section-body">', '<div class="profile-section-body onboarding-profile-fields">')
+    .replace('</form>', '</div>');
 }
 
 function shell(content, active) {
@@ -1020,7 +1026,27 @@ document.addEventListener('submit', (event) => {
   if (form.id === 'onboarding-form') {
     const data = new FormData(form);
     const list = (key) => [...new Set(data.getAll(key).map((value) => String(value).trim()).filter(Boolean))];
-    service.updateProfile({ nickname: String(data.get('nickname') || '').trim(), major: String(data.get('major') || '').trim(), year: String(data.get('year') || ''), interests: list('interests'), languages: list('languages'), courses: list('courses'), onboardingComplete: true });
+    const text = (key) => String(data.get(key) || '').trim();
+    const arrayFields = new Set(['interests','languages','personalityTags','appearanceTags']);
+    const requiredFields = ['nickname','major','year','gender','mbti','zodiac','religion','education','city','hometown','interests','languages','personalityTags','appearanceTags'];
+    const missing = requiredFields.filter((key) => arrayFields.has(key) ? !list(key).length : !text(key));
+    const courses = list('courses');
+    if (!courses.length) missing.push('courses');
+    const requiredTagFields = [...form.querySelectorAll('[data-required-tag-group]')];
+    const missingGroups = requiredTagFields.filter((field) => ![...field.querySelectorAll('[data-choice-values] input')].some((input) => input.value.trim()));
+    if (missing.length || missingGroups.length) {
+      const labels = { nickname:'匿名暱稱',major:'科系',year:'年級',gender:'性別',mbti:'MBTI',zodiac:'星座',religion:'宗教信仰',education:'學歷',city:'居住縣市',hometown:'家鄉',interests:'興趣',languages:'語言',personalityTags:'個性標籤',appearanceTags:'外表與穿搭',courses:'至少一門課程' };
+      const missingLabels = missing.map((key) => labels[key] || key);
+      if (missingGroups.length) missingLabels.push(`標籤細分類 ${missingGroups.length} 項`);
+      toast(`請完成初次設定：${missingLabels.join('、')}`, 'error');
+      return;
+    }
+    const tagSubcategories = { interests: {}, personalityTags: {}, appearanceTags: {} };
+    requiredTagFields.forEach((field) => {
+      const [macro, category] = field.dataset.requiredTagGroup.split('::');
+      tagSubcategories[macro][category] = [...field.querySelectorAll('[data-choice-values] input')].map((input) => input.value).filter(Boolean);
+    });
+    service.updateProfile({ nickname: text('nickname'), major: text('major'), year: text('year'), gender: text('gender'), mbti: text('mbti').toUpperCase(), zodiac: text('zodiac'), religion: text('religion'), education: text('education'), city: text('city'), hometown: text('hometown'), interests: list('interests'), languages: list('languages'), personalityTags: list('personalityTags'), appearanceTags: list('appearanceTags'), tagSubcategories, courses, onboardingComplete: true });
     toast('基本資料、課程與頭貼已儲存'); render();
   }
   if (form.id === 'search-form') {
@@ -1130,6 +1156,11 @@ document.addEventListener('pointermove', (event) => {
   draggedAccessory.position = { x, y };
 });
 document.addEventListener('pointerup', (event) => {
+  if (!draggedAccessory || draggedAccessory.pointerId !== event.pointerId) return;
+  if (draggedAccessory.position) service.updateProfile({ accessoryPosition: draggedAccessory.position });
+  draggedAccessory = null;
+});
+document.addEventListener('pointercancel', (event) => {
   if (!draggedAccessory || draggedAccessory.pointerId !== event.pointerId) return;
   if (draggedAccessory.position) service.updateProfile({ accessoryPosition: draggedAccessory.position });
   draggedAccessory = null;

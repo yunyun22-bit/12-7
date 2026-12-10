@@ -1,6 +1,8 @@
-import { initialState } from './mock-data.js?v=mobile-messages-layout-v3-20261209';
+import { initialState } from './mock-data.js?v=onboarding-drag-tags-20261210';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
+const removedAppearanceTags = new Set(['戴眼鏡', '簡約風']);
+const cleanAppearanceTags = (values) => (Array.isArray(values) ? values : []).filter((tag) => !removedAppearanceTags.has(String(tag).trim()));
 
 function normalizeAvailability(values = []) {
   const periods = { '上午': ['第1節','第2節','第3節','第4節'], '下午': ['第5節','第6節','第7節','第8節'], '晚上': ['第A節','第B節','第C節','第D節'] };
@@ -33,6 +35,11 @@ export class MockRepository {
           state.profile[key] = [...(initialState.profile[key] || [])];
         }
       }
+      state.profile.appearanceTags = cleanAppearanceTags(state.profile.appearanceTags);
+      if (!state.profile.appearanceTags.length) state.profile.appearanceTags = [...initialState.profile.appearanceTags];
+      if (state.profile.tagSubcategories?.appearanceTags) {
+        for (const [category, tags] of Object.entries(state.profile.tagSubcategories.appearanceTags)) state.profile.tagSubcategories.appearanceTags[category] = cleanAppearanceTags(tags);
+      }
       state.profile.availability = normalizeAvailability(state.profile.availability);
       state.candidates = (state.candidates || []).map((person) => {
         const { intro, ...candidate } = person;
@@ -41,8 +48,10 @@ export class MockRepository {
         const sample = initialState.candidates.find((candidate) => candidate.id === person.id) || person;
         const interests = Array.isArray(sample.interests) && sample.interests.length ? sample.interests : ['咖啡廳','聊天','看電影'];
         const personalityTags = Array.isArray(sample.personalityTags) && sample.personalityTags.length ? sample.personalityTags : ['好相處','慢熟'];
-        const appearanceTags = Array.isArray(sample.appearanceTags) && sample.appearanceTags.length ? sample.appearanceTags : ['休閒風','戴眼鏡'];
-        return { ...person, gender: person.gender || sample.gender, religion: person.religion || sample.religion, city: person.city || sample.city, privacy: { ...(sample.privacy || {}), ...(person.privacy || {}) }, interests, personalityTags, appearanceTags, tagSubcategories: sample.tagSubcategories || person.tagSubcategories, availability: normalizeAvailability(person.availability) };
+        const appearanceTags = cleanAppearanceTags(Array.isArray(person.appearanceTags) && person.appearanceTags.length ? person.appearanceTags : sample.appearanceTags?.length ? sample.appearanceTags : ['休閒風','黑框眼鏡']);
+        const tagSubcategories = structuredClone(person.tagSubcategories || sample.tagSubcategories || {});
+        if (tagSubcategories?.appearanceTags) for (const [category, tags] of Object.entries(tagSubcategories.appearanceTags)) tagSubcategories.appearanceTags[category] = cleanAppearanceTags(tags);
+        return { ...person, gender: person.gender || sample.gender, religion: person.religion || sample.religion, city: person.city || sample.city, privacy: { ...(sample.privacy || {}), ...(person.privacy || {}) }, interests, personalityTags, appearanceTags, tagSubcategories, availability: normalizeAvailability(person.availability) };
       });
       state.requests = (state.requests || []).map((request) => {
         if (!request.applicantProfile) return request;
