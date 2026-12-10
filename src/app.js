@@ -1,5 +1,5 @@
-import { service } from './services/app-service.js?v=onboarding-hints-20261210';
-import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=onboarding-hints-20261210';
+import { service } from './services/app-service.js?v=course-options-public-20261210';
+import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=course-options-public-20261210';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js';
@@ -309,9 +309,19 @@ function handlePickerKeydown(event) {
 function renderCourseField(scope, selected = [], fullWidth = false) {
   const fieldName = scope === 'profile' ? 'courses' : 'course';
   const label = scope === 'profile' ? '修課' : '共同課程';
-  const chips = selected.map((course) => badge(course, 'sage')).join('');
+  const chips = selected.map((course) => `<button type="button" class="course-selected-chip" data-action="remove-course" data-scope="${scope}" data-course="${esc(course)}" aria-label="取消選擇 ${esc(course)}">${esc(course)} <span aria-hidden="true">×</span></button>`).join('');
   const hint = scope === 'profile' ? '選擇你想公開的修課，可複選。' : '';
-  return `<div class="field course-field ${fullWidth ? 'full-field' : ''}" data-course-field="${scope}"><span class="field-label">${label}</span><div class="course-field-row"><div class="course-selected" data-selected-courses>${chips || '<span class="muted tiny">尚未選擇課程</span>'}</div><button class="btn outline small" type="button" data-action="open-course-picker" data-scope="${scope}">⌕　選擇課程</button></div><div data-course-values hidden>${selected.map((course) => `<input type="hidden" name="${fieldName}" value="${esc(course)}">`).join('')}</div><span class="field-hint">${hint}</span></div>`;
+  return `<div class="field course-field ${fullWidth ? 'full-field' : ''}" data-course-field="${scope}"><span class="field-label">${label}</span><div class="course-field-row"><div class="course-selected" data-selected-courses>${chips || '<span class="muted tiny">尚未選擇課程</span>'}</div><button class="btn outline small" type="button" data-action="open-course-picker" data-scope="${scope}">⌕　搜尋更多課程</button></div><div data-course-values hidden>${selected.map((course) => `<input type="hidden" name="${fieldName}" value="${esc(course)}">`).join('')}</div><span class="field-hint">${hint}</span></div>`;
+}
+
+function updateCourseFieldSelection(field, selected) {
+  if (!field) return;
+  const scope = field.dataset.courseField;
+  const fieldName = scope === 'profile' ? 'courses' : 'course';
+  const values = [...new Set(selected.filter(Boolean))];
+  field.querySelector('[data-selected-courses]').innerHTML = values.map((course) => `<button type="button" class="course-selected-chip" data-action="remove-course" data-scope="${scope}" data-course="${esc(course)}" aria-label="取消選擇 ${esc(course)}">${esc(course)} <span aria-hidden="true">×</span></button>`).join('') || '<span class="muted tiny">尚未選擇課程</span>';
+  field.querySelector('[data-course-values]').innerHTML = values.map((course) => `<input type="hidden" name="${fieldName}" value="${esc(course)}">`).join('');
+  for (const option of field.querySelectorAll('input[name="wizardCourse"]')) option.checked = values.includes(option.value);
 }
 
 function updateCoursePickerResults() {
@@ -358,9 +368,7 @@ function confirmCoursePicker(scope) {
   const field = document.querySelector(`[data-course-field="${scope}"]`);
   if (!field) return;
   const selected = [...document.querySelectorAll('#modal-root input[name="course-option"]:checked')].map((input) => input.value);
-  const fieldName = scope === 'profile' ? 'courses' : 'course';
-  field.querySelector('[data-selected-courses]').innerHTML = selected.map((course) => badge(course, 'sage')).join('') || '<span class="muted tiny">尚未選擇課程</span>';
-  field.querySelector('[data-course-values]').innerHTML = selected.map((course) => `<input type="hidden" name="${fieldName}" value="${esc(course)}">`).join('');
+  updateCourseFieldSelection(field, selected);
   closeModal();
 }
 const icon = (glyph) => `<span class="icon" aria-hidden="true">${glyph}</span>`;
@@ -400,7 +408,7 @@ function onboardingView() {
   onboardingStepIndex = Math.max(0, Math.min(onboardingStepIndex, steps.length - 1));
   const step = steps[onboardingStepIndex];
   const percent = Math.round(((onboardingStepIndex + 1) / steps.length) * 100);
-  const stepContent = step.type === 'avatar' ? `<section class="onboarding-avatar"><strong>設定虛擬頭貼</strong>${avatarEditor(true)}</section>` : step.type === 'basic' ? renderOnboardingBasicPage(p) : step.type === 'languages' ? renderOnboardingOptionPage('語言', '可交流語言', Object.values(languageGroups).flat(), onboardingDraft.languages || p.languages || [], 'languages') : step.type === 'tags' ? renderOnboardingTagPage(step, p) : renderCourseField('profile', onboardingDraft.courses || p.courses || [], true);
+  const stepContent = step.type === 'avatar' ? `<section class="onboarding-avatar"><strong>設定虛擬頭貼</strong>${avatarEditor(true)}</section>` : step.type === 'basic' ? renderOnboardingBasicPage(p) : step.type === 'languages' ? renderOnboardingOptionPage('語言', '可交流語言', Object.values(languageGroups).flat(), onboardingDraft.languages || p.languages || [], 'languages') : step.type === 'tags' ? renderOnboardingTagPage(step, p) : renderOnboardingCoursePage(onboardingDraft.courses || p.courses || []);
   const title = step.type === 'tags' ? step.major : step.type === 'avatar' ? '頭貼' : step.type === 'basic' ? '個人資料' : step.type === 'languages' ? '語言' : step.type === 'courses' ? '修課' : '';
   const subtitle = step.type === 'tags' ? step.category : step.type === 'avatar' ? '選一個角色與一個配件，可拖曳配件調整位置。' : step.type === 'languages' ? '可複選，也能新增自訂選項。' : step.type === 'courses' ? '選擇至少一門目前修習的課程。' : '建立匿名名片；公開範圍之後再自行設定。';
   const selectionHint = step.type === 'avatar' ? '角色與配件各選一項。' : step.type === 'basic' ? '個人資料欄位皆為單選。' : step.type === 'courses' ? '可選一門以上課程。' : step.type === 'tags' ? '可複選一項以上，也可自行新增標籤。' : step.type === 'languages' ? '可複選一項以上，也可自行新增選項。' : '';
@@ -433,6 +441,17 @@ function renderOnboardingTagPage(step, profile) {
   return `${renderWizardOptions(step.category, options, saved, 'wizardTag', true)}<div class="wizard-add-option"><label for="wizard-custom-tag">新增自訂標籤</label><div><input id="wizard-custom-tag" data-wizard-custom-tag placeholder="輸入標籤"><button class="btn outline" type="button" data-action="onboarding-add-tag">新增並選取</button></div></div>`;
 }
 
+function renderOnboardingCoursePage(selected = []) {
+  const options = courseCatalog.slice(0, 18);
+  const chosen = new Set(selected || []);
+  const quickOptions = options.map((course) => {
+    const value = course.value || course.title;
+    const isSelected = chosen.has(value) || chosen.has(course.title);
+    return `<label class="wizard-option wizard-course-option ${isSelected ? 'selected' : ''}"><input type="checkbox" name="wizardCourse" value="${esc(value)}" ${isSelected ? 'checked' : ''}><span><strong>${esc(course.title)}</strong><small>${esc(course.code)}</small></span></label>`;
+  }).join('');
+  return `<fieldset class="wizard-field"><legend>修課</legend><p class="muted small">點選課程即可選取，再點一次可取消；也能改選其他課程。</p><div class="wizard-course-grid">${quickOptions || '<p class="muted small">課程清單載入中，請稍後再試。</p>'}</div></fieldset>${renderCourseField('profile', selected, true)}`;
+}
+
 function captureOnboardingStep() {
   const form = document.querySelector('#onboarding-form');
   if (!form) return;
@@ -441,7 +460,7 @@ function captureOnboardingStep() {
   if (step.type === 'basic') onboardingDraft.basic = Object.fromEntries(['nickname','major','year','gender','zodiac','mbti','religion','education','hometown'].map((key) => [key, String(data.get(key) || '').trim()]));
   if (step.type === 'languages') onboardingDraft.languages = [...new Set(data.getAll('languages').map(String))];
   if (step.type === 'tags') onboardingDraft[step.id] = [...new Set(data.getAll('wizardTag').map(String))];
-  if (step.type === 'courses') onboardingDraft.courses = [...new Set(data.getAll('courses').map(String))];
+  if (step.type === 'courses') onboardingDraft.courses = [...new Set([...data.getAll('courses'), ...data.getAll('wizardCourse')].map(String))];
 }
 
 function validateOnboardingStep() {
@@ -697,7 +716,7 @@ function renderCampusPreview(p) {
 
 function renderPrivacyEditor(p) {
   const fields = [['studentType','學生類型'],['courses','修課'],['dorm','宿舍'],['clubs','社團'],['availability','共同空堂'],['interests','興趣'],['languages','語言'],['personalityTags','個性標籤'],['appearanceTags','外表與穿搭'],['gender','性別'],['zodiac','星座'],['mbti','MBTI'],['religion','宗教信仰'],['education','學歷'],['hometown','家鄉']];
-  return `<div class="profile-section-body"><p class="muted small">選擇各項資料可見的對象。</p><div class="privacy-scope-list">${fields.map(([key,label]) => `<label class="privacy-scope-row"><strong>${label}</strong><select data-privacy="${key}" aria-label="${label}公開範圍"><option value="hidden" ${p.privacy[key] === 'hidden' ? 'selected' : ''}>僅自己（隱藏）</option><option value="verified" ${p.privacy[key] === 'verified' ? 'selected' : ''}>已驗證學生</option><option value="friends" ${p.privacy[key] === 'friends' ? 'selected' : ''}>好友</option></select></label>`).join('')}</div></div>`;
+  return `<div class="profile-section-body"><p class="muted small">選擇各項資料可見的對象；預設為公開（已驗證學生）。</p><div class="privacy-scope-list">${fields.map(([key,label]) => `<label class="privacy-scope-row"><strong>${label}</strong><select data-privacy="${key}" aria-label="${label}公開範圍"><option value="hidden" ${p.privacy[key] === 'hidden' ? 'selected' : ''}>僅自己（隱藏）</option><option value="verified" ${p.privacy[key] === 'verified' ? 'selected' : ''}>公開（已驗證學生）</option><option value="friends" ${p.privacy[key] === 'friends' ? 'selected' : ''}>好友</option></select></label>`).join('')}</div></div>`;
 }
 
 function renderProfileCardEditor(p) {
@@ -1076,6 +1095,12 @@ function handleAction(action, target) {
         break;
       }
       case 'confirm-course-picker': confirmCoursePicker(target.dataset.scope); break;
+      case 'remove-course': {
+        const field = document.querySelector(`[data-course-field="${target.dataset.scope}"]`);
+        const selected = [...(field?.querySelectorAll('[data-course-values] input') || [])].map((input) => input.value).filter((value) => value !== target.dataset.course);
+        updateCourseFieldSelection(field, selected);
+        break;
+      }
       case 'edit-profile-section': editProfileSection(target.dataset.section); break;
       case 'open-personal-setting': personalSettingSection = target.dataset.section; render(); break;
       case 'back-personal-setting': personalSettingSection = ''; render(); break;
@@ -1241,6 +1266,14 @@ document.addEventListener('submit', (event) => {
 document.addEventListener('change', (event) => {
   if (event.target.matches('#modal-root [data-course-filter="group"], #modal-root [data-course-filter="department"], #modal-root [data-course-filter="kind"]')) { updateCoursePickerResults(); return; }
   if (event.target.matches('#modal-root input[name="course-option"]')) { updateCoursePickerSelectionCount(); return; }
+  if (event.target.matches('#onboarding-form input[name="wizardCourse"]')) {
+    const field = event.target.closest('[data-course-field]');
+    const available = new Set([...field.querySelectorAll('input[name="wizardCourse"]')].map((input) => input.value));
+    const existing = [...field.querySelectorAll('[data-course-values] input')].map((input) => input.value).filter((value) => !available.has(value));
+    const quick = [...field.querySelectorAll('input[name="wizardCourse"]:checked')].map((input) => input.value);
+    updateCourseFieldSelection(field, [...existing, ...quick]);
+    return;
+  }
   if (event.target.matches('[data-club-picker] input[name="clubs"]')) {
     const picker = event.target.closest('[data-club-picker]');
     const option = event.target.closest('[data-club-option]');

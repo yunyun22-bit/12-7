@@ -519,6 +519,12 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 .wizard-field{min-width:0;margin:0;padding:14px;border:1px solid var(--line);border-radius:13px}
 .wizard-field legend{padding:0 6px;font-weight:700;font-size:.82rem}
 .wizard-option-grid{display:flex;flex-wrap:wrap;gap:8px}
+.wizard-course-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.wizard-course-option{width:100%;justify-content:flex-start;border-radius:12px}
+.wizard-course-option>span{display:grid;gap:3px}
+.wizard-course-option small{color:var(--muted);font-size:.62rem;font-weight:500}
+.course-selected-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 9px;border:1px solid var(--line);border-radius:999px;background:var(--brand-soft);color:var(--ink);font-size:.68rem;cursor:pointer}
+.course-selected-chip span{font-size:1rem;line-height:.8;color:var(--brand)}
 .wizard-option{position:relative;display:inline-flex;align-items:center;min-height:38px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);cursor:pointer;font-size:.8rem}
 .wizard-option input{position:absolute;opacity:0;pointer-events:none}
 .wizard-option.selected,.wizard-option:has(input:checked){border-color:var(--brand);background:var(--brand-soft);box-shadow:inset 0 0 0 1px var(--brand);color:var(--brand);font-weight:700}
@@ -552,7 +558,7 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 .wizard-navigation{display:flex;justify-content:space-between;gap:12px;position:sticky;bottom:0;padding:12px 0 2px;background:var(--surface)}
 .onboarding-editor .avatar-custom-emoji{grid-column:1/-1}
 .avatar-custom-emoji{margin:0 0 8px;padding:9px}
-@media(max-width:600px){.onboarding-wizard{padding:20px 16px}.wizard-option-grid{gap:6px}.wizard-option{min-height:36px;padding:6px 10px;font-size:.74rem}.wizard-navigation .btn{flex:1}}
+@media(max-width:600px){.onboarding-wizard{padding:20px 16px}.wizard-option-grid{gap:6px}.wizard-option{min-height:36px;padding:6px 10px;font-size:.74rem}.wizard-course-grid{grid-template-columns:1fr}.wizard-navigation .btn{flex:1}}
 .onboarding-card h1{font-size:1.7rem}
 .onboarding-card .stack-form{gap:12px}
 .onboarding-card .stack-form>label{display:grid;gap:6px;font-size:.78rem;font-weight:650}

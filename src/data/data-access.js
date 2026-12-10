@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=avatar-onboarding-tag-style-20261210';
+import { initialState } from './mock-data.js?v=course-options-public-20261210';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
 const removedAppearanceTags = new Set(['戴眼鏡', '簡約風']);
@@ -24,6 +24,10 @@ export class MockRepository {
       const loaded = JSON.parse(stored);
       const candidateMap = new Map([...structuredClone(initialState.candidates), ...(Array.isArray(loaded.candidates) ? loaded.candidates : [])].map((person) => [person.id, person]));
       const state = { ...structuredClone(initialState), ...loaded, profile: { ...structuredClone(initialState.profile), ...(loaded.profile || {}), privacy: { ...structuredClone(initialState.profile.privacy), ...(loaded.profile?.privacy || {}) } }, candidates: [...candidateMap.values()], outgoingInvites: loaded.outgoingInvites || [] };
+      if ((loaded.profile?.privacyDefaultsVersion || 0) < 1) {
+        for (const key of Object.keys(state.profile.privacy)) state.profile.privacy[key] = 'verified';
+        state.profile.privacyDefaultsVersion = 1;
+      }
       for (const key of ['requests', 'friends', 'activities']) {
         const records = new Map([...(initialState[key] || []), ...(Array.isArray(loaded[key]) ? loaded[key] : [])].map((item) => [item.id, item]));
         state[key] = [...records.values()];
