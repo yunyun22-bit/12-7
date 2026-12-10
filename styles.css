@@ -528,6 +528,10 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 .wizard-add-option>div{display:flex;gap:8px}
 .wizard-add-option input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink)}
 .wizard-basic-grid{display:grid;gap:14px}
+.wizard-page-hints{display:grid;gap:5px;margin:10px 0 18px;padding:12px 14px;border-radius:12px;background:#f4f6f1;color:#5c6a60}
+.wizard-page-hints p{margin:0;font-size:.76rem;line-height:1.55}
+.wizard-selection-hint{font-weight:650;color:var(--ink)}
+.wizard-privacy-hint{color:var(--muted)}
 .wizard-major-picker{display:grid;gap:12px}
 .wizard-major-group{display:grid;gap:7px;padding:10px 0;border-bottom:1px solid var(--line)}
 .wizard-major-group:last-child{border-bottom:0}
