@@ -1,5 +1,5 @@
-import { service } from './services/app-service.js?v=avatar-onboarding-tag-style-20261210';
-import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=avatar-onboarding-tag-style-20261210';
+import { service } from './services/app-service.js?v=email-verified-avatar-wizard-20261210';
+import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=email-verified-avatar-wizard-20261210';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js';
@@ -20,7 +20,9 @@ let messageTab = 'friends';
 let mobileChatOpen = false;
 let selectedGroupId = null;
 let currentExploreCandidateId = null;
-let onboardingMode = false;
+let onboardingStepIndex = 0;
+let onboardingDraft = {};
+let onboardingCustomOptions = {};
 const courseCatalogPromise = loadCourseCatalog();
 
 const profileBackgroundOptions = {
@@ -55,6 +57,18 @@ const activityCategoryOptions = {
   '校園生活': { emoji: '🎓', style: 'campus' },
   '志工服務': { emoji: '🤝', style: 'service' }
 };
+
+function getOnboardingSteps() {
+  return [
+    { id: 'avatar', type: 'avatar' },
+    { id: 'basic', type: 'basic' },
+    { id: 'languages', type: 'languages' },
+    ...Object.entries(interestGroups).map(([category]) => ({ id: `interests:${category}`, type: 'tags', macro: 'interests', major: '興趣', category })),
+    ...Object.entries(personalityGroups).map(([category]) => ({ id: `personalityTags:${category}`, type: 'tags', macro: 'personalityTags', major: '個性', category })),
+    ...Object.entries(appearanceGroups).map(([category]) => ({ id: `appearanceTags:${category}`, type: 'tags', macro: 'appearanceTags', major: '外表', category })),
+    { id: 'courses', type: 'courses' }
+  ];
+}
 
 const esc = (v = '') => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const initials = (s) => esc(s).slice(0, 1);
@@ -93,6 +107,8 @@ function renderInterestPicker(selected = [], scope = 'profile') {
 }
 
 function renderRequiredTagGroups({ prefix, name, groups, selected = [], savedGroups = {}, macro = name }) {
+  const customGroups = service.state().profile.customTagOptions?.[macro] || {};
+  groups = Object.fromEntries(Object.entries(groups).map(([category, options]) => [category, [...new Set([...options, ...(customGroups[category] || [])])]]));
   const allKnown = new Set(Object.values(groups).flat());
   const mapped = new Set(Object.values(savedGroups || {}).flat());
   const fields = Object.entries(groups).map(([category, options], index) => {
@@ -372,20 +388,96 @@ function navItem(id, label, glyph, active, count = 0) {
 function authView() {
   const s = service.state().session;
   if (s?.googleEmail && !s.verified) {
-  return `<main class="auth-wrap"><section class="auth-card verify-card"><div class="brand-mark">✦</div><p class="eyebrow">學生身分驗證</p><h1>再一步，找到校園同好</h1><p class="muted">已使用 <strong>${esc(s.googleEmail)}</strong> 登入。請輸入中央大學學生信箱，我們會寄送模擬驗證連結。</p><button class="btn outline full" type="button" data-action="open-onboarding">編輯個人資料與頭貼設定</button><form id="verify-form" class="stack-form"><label for="student-email">中央大學學生信箱</label><div class="input-icon">${icon('✉')}<input id="student-email" name="studentEmail" type="email" required placeholder="name@university.edu.tw" value="${esc(s.pendingStudentEmail || '')}"></div><p class="field-note">此原型不會寄送真實郵件，也不驗證實際校園網域。</p><button class="btn primary full" type="submit">寄送驗證連結</button></form>${s.pendingStudentEmail ? `<div class="verify-demo"><div class="verify-check">✉</div><div><strong>驗證連結已寄出（模擬）</strong><p>收件地址：${esc(s.pendingStudentEmail)}</p></div><button class="btn small primary" data-action="verify-student">模擬點擊連結</button></div>` : ''}<button class="text-button" data-action="back-google">返回 Google 登入</button></section><p class="auth-foot">僅供互動原型體驗，非校方官方產品</p></main>`;
+  return `<main class="auth-wrap"><section class="auth-card verify-card"><div class="brand-mark">✦</div><p class="eyebrow">學生身分驗證</p><h1>再一步，找到校園同好</h1><p class="muted">已使用 <strong>${esc(s.googleEmail)}</strong> 登入。請輸入中央大學學生信箱，我們會寄送模擬驗證連結。</p><form id="verify-form" class="stack-form"><label for="student-email">中央大學學生信箱</label><div class="input-icon">${icon('✉')}<input id="student-email" name="studentEmail" type="email" required placeholder="name@university.edu.tw" value="${esc(s.pendingStudentEmail || '')}"></div><p class="field-note">此原型不會寄送真實郵件，也不驗證實際校園網域。</p><button class="btn primary full" type="submit">寄送驗證連結</button></form>${s.pendingStudentEmail ? `<div class="verify-demo"><div class="verify-check">✉</div><div><strong>驗證連結已寄出（模擬）</strong><p>收件地址：${esc(s.pendingStudentEmail)}</p></div><button class="btn small primary" data-action="verify-student">模擬點擊連結</button></div>` : ''}<button class="text-button" data-action="back-google">返回 Google 登入</button></section><p class="auth-foot">僅供互動原型體驗，非校方官方產品</p></main>`;
   }
   return `<main class="auth-wrap"><section class="auth-card login-card"><div class="brand-mark">NCU</div><h1>在共同生活圈，<br>認識新朋友。</h1><p class="muted">從課程、社團與興趣開始，找到一起讀書、運動或交流的同學。</p><div class="auth-visual"><span class="auth-plant">🌿</span><span class="auth-pet">🦊</span><span class="auth-spark">✦</span></div><button class="btn google-btn full" data-action="google-login"><span class="google-g">G</span>使用 Google 帳戶登入</button><p class="fine-print">可使用個人 Google 帳戶。探索與互動前，仍須驗證中央大學學生信箱。</p><div class="login-notice">🔒　非校方官方產品・作品集互動原型</div></section><p class="auth-foot">友誼為主｜匿名頭貼｜由你決定分享哪些資料</p></main>`;
 }
 
 function onboardingView() {
   const p = service.state().profile;
-  return `<main class="auth-wrap"><section class="auth-card onboarding-card"><div class="brand-mark">NCU</div><p class="eyebrow">首次完成設定</p><h1>先建立你的匿名名片</h1><p class="muted">選一個虛擬頭貼，填寫個人背景、興趣、個性、外表與修課。每一項都能從內建選項挑選；公開範圍可以之後自行設定。</p><form id="onboarding-form" class="stack-form"><section class="onboarding-avatar"><strong>頭貼角色與配件</strong>${avatarEditor(true)}</section>${renderOnboardingProfileFields(p)}${renderCourseField('profile', p.courses || [], true)}<p class="field-note">資料已先設為不公開／依預設隱私值處理；完成後可到「個人」調整每項公開範圍。真實姓名與照片不會公開。</p><button class="btn primary full" type="submit">儲存設定並進入</button></form></section><p class="auth-foot">匿名暱稱與虛擬頭貼會先顯示；真實姓名與照片不會公開</p></main>`;
+  const steps = getOnboardingSteps();
+  onboardingStepIndex = Math.max(0, Math.min(onboardingStepIndex, steps.length - 1));
+  const step = steps[onboardingStepIndex];
+  const percent = Math.round(((onboardingStepIndex + 1) / steps.length) * 100);
+  const stepContent = step.type === 'avatar' ? `<section class="onboarding-avatar"><strong>設定虛擬頭貼</strong>${avatarEditor(true)}</section>` : step.type === 'basic' ? renderOnboardingBasicPage(p) : step.type === 'languages' ? renderOnboardingOptionPage('語言', '可交流語言', Object.values(languageGroups).flat(), onboardingDraft.languages || p.languages || [], 'languages') : step.type === 'tags' ? renderOnboardingTagPage(step, p) : renderCourseField('profile', onboardingDraft.courses || p.courses || [], true);
+  const title = step.type === 'tags' ? step.major : step.type === 'avatar' ? '頭貼' : step.type === 'basic' ? '個人資料' : step.type === 'languages' ? '語言' : step.type === 'courses' ? '修課' : '';
+  const subtitle = step.type === 'tags' ? step.category : step.type === 'avatar' ? '選一個角色與一個配件，可拖曳配件調整位置。' : step.type === 'languages' ? '可複選，也能新增自訂選項。' : step.type === 'courses' ? '選擇至少一門目前修習的課程。' : '建立匿名名片；公開範圍之後再自行設定。';
+  return `<main class="auth-wrap"><section class="auth-card onboarding-card onboarding-wizard"><div class="brand-mark">NCU</div><p class="eyebrow">學生信箱已驗證 · 初次設定</p><h1>${title}</h1><h2 class="wizard-subtitle">${subtitle}</h2><form id="onboarding-form" class="stack-form"><section class="wizard-page">${stepContent}</section><div class="wizard-progress"><div><span>設定進度</span><strong>第 ${onboardingStepIndex + 1} / ${steps.length} 頁</strong></div><progress max="${steps.length}" value="${onboardingStepIndex + 1}"></progress><span class="wizard-step-caption">${percent}%</span></div><p class="field-note">資料預設不公開；完成後可在「資料公開範圍」自行調整。</p><footer class="wizard-navigation">${onboardingStepIndex ? '<button class="btn outline" type="button" data-action="onboarding-previous">上一步</button>' : '<span></span>'}${onboardingStepIndex < steps.length - 1 ? '<button class="btn primary" type="button" data-action="onboarding-next">下一步</button>' : '<button class="btn primary" type="submit">完成設定</button>'}</footer></form></section><p class="auth-foot">匿名暱稱與虛擬頭貼會先顯示；真實姓名與照片不會公開</p></main>`;
 }
 
-function renderOnboardingProfileFields(profile) {
-  return renderProfileCardEditor(profile)
-    .replace('<form id="profile-form" class="profile-section-body">', '<div class="profile-section-body onboarding-profile-fields">')
-    .replace('</form>', '</div>');
+function renderWizardOptions(label, options, selected = [], name = 'wizardOption', multiple = true) {
+  const chosen = new Set(selected || []);
+  return `<fieldset class="wizard-field"><legend>${esc(label)}</legend><div class="wizard-option-grid">${options.map((option, index) => `<label class="wizard-option ${chosen.has(option) ? 'selected' : ''}"><input type="${multiple ? 'checkbox' : 'radio'}" name="${name}" value="${esc(option)}" ${chosen.has(option) ? 'checked' : ''} ${multiple ? '' : 'required'}><span>${esc(option)}</span></label>`).join('')}</div></fieldset>`;
+}
+
+function renderOnboardingBasicPage(profile) {
+  const p = { ...profile, ...(onboardingDraft.basic || {}) };
+  const zodiac = ['牡羊','金牛','雙子','巨蟹','獅子','處女','天秤','天蠍','射手','摩羯','水瓶','雙魚'];
+  const mbti = Object.values(mbtiGroups).flat();
+  const cities = profileBackgroundOptions.city;
+  return `<div class="wizard-basic-grid"><label class="field"><span>匿名暱稱</span><input name="nickname" value="${esc(p.nickname)}" maxlength="20" required></label>${renderMajorPicker(p.major)}${renderWizardOptions('年級', ['大一','大二','大三','大四','碩士班','博士班'], p.year ? [p.year] : [], 'year', false)}${renderWizardOptions('性別', ['女性','男性','非二元','自我描述'], p.gender ? [p.gender] : [], 'gender', false)}${renderWizardOptions('星座', zodiac, p.zodiac ? [p.zodiac] : [], 'zodiac', false)}${renderWizardOptions('MBTI', mbti, p.mbti ? [p.mbti] : [], 'mbti', false)}${renderWizardOptions('宗教信仰', profileBackgroundOptions.religion, p.religion ? [p.religion] : [], 'religion', false)}${renderWizardOptions('學歷', profileBackgroundOptions.education, p.education ? [p.education] : [], 'education', false)}${renderWizardOptions('居住縣市', cities, p.city ? [p.city] : [], 'city', false)}${renderWizardOptions('家鄉', cities, p.hometown ? [p.hometown] : [], 'hometown', false)}</div>`;
+}
+
+function renderOnboardingOptionPage(major, category, options, selected, name) {
+  const extras = name === 'languages' ? (service.state().profile.customLanguageOptions || []).concat(onboardingCustomOptions.languages || []) : [];
+  return `${renderWizardOptions(category, [...new Set([...options, ...extras])], selected, name, true)}<div class="wizard-add-option"><label for="wizard-custom-option">新增自訂選項</label><div><input id="wizard-custom-option" data-wizard-custom-option placeholder="輸入一個選項"><button class="btn outline" type="button" data-action="onboarding-add-option">新增並選取</button></div></div>`;
+}
+
+function renderOnboardingTagPage(step, profile) {
+  const saved = onboardingDraft[step.id] || profile.tagSubcategories?.[step.macro]?.[step.category] || (profile[step.macro] || []).filter((value) => (step.macro === 'interests' ? interestGroups : step.macro === 'personalityTags' ? personalityGroups : appearanceGroups)[step.category]?.includes(value));
+  const extra = [...(profile.customTagOptions?.[step.macro]?.[step.category] || []), ...(onboardingCustomOptions[step.macro]?.[step.category] || [])];
+  const options = [...new Set([...(step.macro === 'interests' ? interestGroups : step.macro === 'personalityTags' ? personalityGroups : appearanceGroups)[step.category], ...extra])];
+  return `${renderWizardOptions(step.category, options, saved, 'wizardTag', true)}<div class="wizard-add-option"><label for="wizard-custom-tag">新增自訂標籤</label><div><input id="wizard-custom-tag" data-wizard-custom-tag placeholder="輸入標籤"><button class="btn outline" type="button" data-action="onboarding-add-tag">新增並選取</button></div></div>`;
+}
+
+function captureOnboardingStep() {
+  const form = document.querySelector('#onboarding-form');
+  if (!form) return;
+  const step = getOnboardingSteps()[onboardingStepIndex];
+  const data = new FormData(form);
+  if (step.type === 'basic') onboardingDraft.basic = Object.fromEntries(['nickname','major','year','gender','zodiac','mbti','religion','education','city','hometown'].map((key) => [key, String(data.get(key) || '').trim()]));
+  if (step.type === 'languages') onboardingDraft.languages = [...new Set(data.getAll('languages').map(String))];
+  if (step.type === 'tags') onboardingDraft[step.id] = [...new Set(data.getAll('wizardTag').map(String))];
+  if (step.type === 'courses') onboardingDraft.courses = [...new Set(data.getAll('courses').map(String))];
+}
+
+function validateOnboardingStep() {
+  captureOnboardingStep();
+  const step = getOnboardingSteps()[onboardingStepIndex];
+  if (step.type === 'avatar') return service.state().profile.avatar ? true : (toast('請先選擇頭貼角色。', 'error'), false);
+  if (step.type === 'basic') {
+    const fields = onboardingDraft.basic || {};
+    const missing = ['nickname','major','year','gender','zodiac','mbti','religion','education','city','hometown'].filter((key) => !fields[key]);
+    if (missing.length) { toast('請完成本頁所有個人資料選項。', 'error'); return false; }
+  }
+  if (step.type === 'languages' && !onboardingDraft.languages?.length) { toast('請至少選擇一種語言。', 'error'); return false; }
+  if (step.type === 'tags' && !onboardingDraft[step.id]?.length) { toast(`請至少選擇一項「${step.category}」標籤。`, 'error'); return false; }
+  if (step.type === 'courses' && !onboardingDraft.courses?.length) { toast('請至少選擇一門課程。', 'error'); return false; }
+  return true;
+}
+
+function saveOnboardingProfile() {
+  const profile = service.state().profile;
+  const steps = getOnboardingSteps();
+  const tags = { interests: [], personalityTags: [], appearanceTags: [] };
+  const tagSubcategories = { interests: {}, personalityTags: {}, appearanceTags: {} };
+  for (const step of steps.filter((item) => item.type === 'tags')) {
+    const selected = onboardingDraft[step.id] || [];
+    tags[step.macro].push(...selected);
+    tagSubcategories[step.macro][step.category] = [...selected];
+  }
+  const customTagOptions = structuredClone(profile.customTagOptions || { interests: {}, personalityTags: {}, appearanceTags: {} });
+  for (const [macro, groups] of Object.entries(onboardingCustomOptions)) {
+    if (macro === 'languages') continue;
+    customTagOptions[macro] ||= {};
+    for (const [category, values] of Object.entries(groups)) customTagOptions[macro][category] = [...new Set([...(customTagOptions[macro][category] || []), ...values])];
+  }
+  service.updateProfile({ ...(onboardingDraft.basic || {}), interests: [...new Set(tags.interests)], personalityTags: [...new Set(tags.personalityTags)], appearanceTags: [...new Set(tags.appearanceTags)], languages: onboardingDraft.languages || [], courses: onboardingDraft.courses || [], tagSubcategories, customTagOptions, customLanguageOptions: [...new Set([...(profile.customLanguageOptions || []), ...(onboardingCustomOptions.languages || [])])], onboardingComplete: true, onboardingVersion: 2 });
+  onboardingStepIndex = 0;
+  onboardingDraft = {};
+  onboardingCustomOptions = {};
+  toast('初次設定已完成');
+  render();
 }
 
 function shell(content, active) {
@@ -569,7 +661,10 @@ function legacyRenderPersonal() {
 // Avatar choices stay visible as compact grids so each change updates the preview directly.
 function avatarEditor(compact = false) {
   const p = service.state().profile;
-  return `<div class="avatar-editor ${compact ? 'onboarding-editor' : ''}"><div class="avatar-preview" data-avatar-preview style="--avatar-bg:${esc(p.avatarBg)}">${avatarCharacter(p.avatar, p.accessory, p.accessoryPosition)}<small>拖曳配件調整位置</small></div><div class="editor-controls"><div class="editor-row editor-grid-row"><div class="editor-label"><strong>角色</strong><small>內建 Emoji，單選</small></div><div class="emoji-choice-grid">${avatarOptions.map((value) => `<button type="button" class="avatar-option ${p.avatar === value ? 'chosen' : ''}" data-action="avatar-option" data-value="${value}" aria-pressed="${p.avatar === value}" aria-label="選擇角色 ${value}">${value}</button>`).join('')}</div></div><div class="editor-row editor-grid-row"><div class="editor-label"><strong>配件</strong><small>內建 Emoji，單選</small></div><div class="emoji-choice-grid accessory-choice-grid">${['無', ...accessoryOptions].map((value) => `<button type="button" class="accessory-option ${p.accessory === value ? 'chosen' : ''}" data-action="accessory-option" data-value="${value}" aria-pressed="${p.accessory === value}" aria-label="選擇配件 ${value}">${value === '無' ? '無' : value}</button>`).join('')}</div></div><div class="editor-row editor-grid-row"><div class="editor-label"><strong>背景色</strong></div><div class="background-choice-grid">${avatarBackgrounds.map((value) => `<button type="button" class="background-choice ${p.avatarBg === value ? 'chosen' : ''}" style="--choice-color:${value}" data-action="avatar-bg" data-value="${value}" aria-pressed="${p.avatarBg === value}" aria-label="選擇頭貼背景色 ${value}"><span></span>${p.avatarBg === value ? '<b>✓</b>' : ''}</button>`).join('')}</div></div>${compact ? '' : '<button class="btn primary small" data-action="save-avatar">✓ 儲存虛擬頭貼</button>'}</div></div>`;
+  const roles = [...new Set([...avatarOptions, ...(p.customAvatarOptions || [])])];
+  const accessories = [...new Set([...accessoryOptions, ...(p.customAccessoryOptions || [])])];
+  const customEmojiInput = (kind, label) => `<div class="wizard-add-option avatar-custom-emoji"><label for="custom-${kind}-emoji">自行新增${label} Emoji</label><div><input id="custom-${kind}-emoji" data-avatar-emoji-input="${kind}" placeholder="貼上一個 Emoji"><button type="button" class="btn outline" data-action="add-avatar-emoji" data-emoji-kind="${kind}">新增</button></div></div>`;
+  return `<div class="avatar-editor ${compact ? 'onboarding-editor' : ''}"><div class="avatar-preview" data-avatar-preview style="--avatar-bg:${esc(p.avatarBg)}">${avatarCharacter(p.avatar, p.accessory, p.accessoryPosition)}<small>拖曳配件調整位置</small></div><div class="editor-controls"><div class="editor-row editor-grid-row"><div class="editor-label"><strong>角色</strong><small>Emoji 單選</small></div><div class="emoji-choice-grid">${roles.map((value) => `<button type="button" class="avatar-option ${p.avatar === value ? 'chosen' : ''}" data-action="avatar-option" data-value="${esc(value)}" aria-pressed="${p.avatar === value}" aria-label="選擇角色 ${esc(value)}">${esc(value)}</button>`).join('')}</div></div>${customEmojiInput('avatar','角色')}<div class="editor-row editor-grid-row"><div class="editor-label"><strong>配件</strong><small>Emoji 單選</small></div><div class="emoji-choice-grid accessory-choice-grid">${['無', ...accessories].map((value) => `<button type="button" class="accessory-option ${p.accessory === value ? 'chosen' : ''}" data-action="accessory-option" data-value="${esc(value)}" aria-pressed="${p.accessory === value}" aria-label="選擇配件 ${esc(value)}">${value === '無' ? '無' : esc(value)}</button>`).join('')}</div></div>${customEmojiInput('accessory','配件')}<div class="editor-row editor-grid-row"><div class="editor-label"><strong>背景色</strong></div><div class="background-choice-grid">${avatarBackgrounds.map((value) => `<button type="button" class="background-choice ${p.avatarBg === value ? 'chosen' : ''}" style="--choice-color:${value}" data-action="avatar-bg" data-value="${value}" aria-pressed="${p.avatarBg === value}" aria-label="選擇頭貼背景色 ${value}"><span></span>${p.avatarBg === value ? '<b>✓</b>' : ''}</button>`).join('')}</div></div>${compact ? '' : '<button class="btn primary small" data-action="save-avatar">✓ 儲存虛擬頭貼</button>'}</div></div>`;
 }
 
 function renderCampusProfile(p) {
@@ -633,8 +728,8 @@ function renderPersonal() {
 
 function page() {
   const s = service.state();
-  if (s.session && (onboardingMode || !s.profile.onboardingComplete)) return onboardingView();
   if (!s.session?.verified) return authView();
+  if (!s.profile.onboardingComplete || (s.profile.onboardingVersion || 0) < 2) return onboardingView();
   applyTheme();
   const active = requestMode ? 'requests' : s.activeView;
   const content = active === 'requests' ? renderRequests() : active === 'search' ? renderSearch() : active === 'activities' ? renderActivities() : active === 'messages' ? renderMessages() : active === 'personal' ? renderPersonal() : renderExplore();
@@ -687,7 +782,10 @@ function choicePickerConfig(kind, fieldId) {
   const tagPickerMatch = kind.match(/^tag-(interest|personality|appearance)-(\d+)$/);
   if (tagPickerMatch) {
     const [, type, index] = tagPickerMatch;
-    const groupMap = type === 'interest' ? interestGroups : type === 'personality' ? personalityGroups : appearanceGroups;
+    const macro = type === 'interest' ? 'interests' : type === 'personality' ? 'personalityTags' : 'appearanceTags';
+    const baseGroups = type === 'interest' ? interestGroups : type === 'personality' ? personalityGroups : appearanceGroups;
+    const customGroups = service.state().profile.customTagOptions?.[macro] || {};
+    const groupMap = Object.fromEntries(Object.entries(baseGroups).map(([category, options]) => [category, [...new Set([...options, ...(customGroups[category] || [])])]]));
     const entry = Object.entries(groupMap)[Number(index)];
     if (!entry) return null;
     const [category, options] = entry;
@@ -710,7 +808,7 @@ function choicePickerConfig(kind, fieldId) {
     'education-profile': { title: '選擇學歷', groups: { '學歷': profileBackgroundOptions.education }, multiple: false },
     'city-profile': { title: '選擇居住縣市', groups: { '居住縣市': profileBackgroundOptions.city }, multiple: false },
     'hometown-profile': { title: '選擇家鄉', groups: { '家鄉': profileBackgroundOptions.hometown }, multiple: false },
-    'languages-profile': { title: '選擇可交流語言', groups: languageGroups, multiple: true, allowOther: true, searchPlaceholder: '搜尋語言...' },
+    'languages-profile': { title: '選擇可交流語言', groups: service.state().profile.customLanguageOptions?.length ? { ...languageGroups, '自訂語言': service.state().profile.customLanguageOptions } : languageGroups, multiple: true, allowOther: true, searchPlaceholder: '搜尋語言...' },
     'languages-search': { title: '選擇語言', groups: languageGroups, multiple: true, allowOther: true, searchPlaceholder: '搜尋語言...' },
     'availability-profile': { title: '選擇方便時段', groups: availabilityGroups, multiple: true, schedule: true },
     'availability-search': { title: '選擇共同空堂', groups: availabilityGroups, multiple: true, schedule: true },
@@ -866,8 +964,44 @@ function handleAction(action, target) {
   const id = target.dataset.id;
   try {
     switch (action) {
-      case 'google-login': service.signInGoogle(); onboardingMode = false; render(); break;
-      case 'open-onboarding': onboardingMode = true; render(); break;
+      case 'google-login': service.signInGoogle(); onboardingStepIndex = 0; onboardingDraft = {}; onboardingCustomOptions = {}; render(); break;
+      case 'onboarding-next': if (validateOnboardingStep()) { onboardingStepIndex++; render(); } break;
+      case 'onboarding-previous': captureOnboardingStep(); onboardingStepIndex = Math.max(0, onboardingStepIndex - 1); render(); break;
+      case 'onboarding-add-option': {
+        const input = document.querySelector('[data-wizard-custom-option]');
+        const value = input?.value.trim();
+        if (!value) break;
+        captureOnboardingStep();
+        onboardingCustomOptions.languages = [...new Set([...(onboardingCustomOptions.languages || []), value])];
+        onboardingDraft.languages = [...new Set([...(onboardingDraft.languages || []), value])];
+        render();
+        break;
+      }
+      case 'onboarding-add-tag': {
+        const step = getOnboardingSteps()[onboardingStepIndex];
+        const input = document.querySelector('[data-wizard-custom-tag]');
+        const value = input?.value.trim();
+        if (!value || step.type !== 'tags') break;
+        captureOnboardingStep();
+        onboardingCustomOptions[step.macro] ||= {};
+        onboardingCustomOptions[step.macro][step.category] ||= [];
+        onboardingCustomOptions[step.macro][step.category] = [...new Set([...onboardingCustomOptions[step.macro][step.category], value])];
+        onboardingDraft[step.id] = [...new Set([...(onboardingDraft[step.id] || []), value])];
+        render();
+        break;
+      }
+      case 'add-avatar-emoji': {
+        const kind = target.dataset.emojiKind;
+        const input = document.querySelector(`[data-avatar-emoji-input="${kind}"]`);
+        const value = input?.value.trim();
+        const graphemes = value && Intl.Segmenter ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(value)].map((item) => item.segment) : Array.from(value || '');
+        const emojiValue = value && (/\p{Extended_Pictographic}/u.test(value) || /^\p{Regional_Indicator}{2}$/u.test(value) || /^[0-9#*]\uFE0F?\u20E3$/u.test(value));
+        if (!emojiValue || graphemes.length !== 1) { toast('請輸入一個 Emoji。', 'error'); break; }
+        if (kind === 'avatar') service.updateProfile({ customAvatarOptions: [...new Set([...(service.state().profile.customAvatarOptions || []), value])], avatar: value });
+        else service.updateProfile({ customAccessoryOptions: [...new Set([...(service.state().profile.customAccessoryOptions || []), value])], accessory: value });
+        render();
+        break;
+      }
       case 'back-google': case 'signout': service.signOut(); render(); toast('已登出模擬帳號'); break;
       case 'verify-student': service.verifyStudentEmail(); toast('學生信箱驗證完成（模擬）'); render(); break;
       case 'open-requests': requestMode = true; requestTab = 'received'; render(); break;
@@ -1022,31 +1156,7 @@ document.addEventListener('submit', (event) => {
     try { service.requestStudentVerification(new FormData(form).get('studentEmail')); toast('模擬驗證連結已寄出'); render(); } catch (e) { toast(e.message, 'error'); }
   }
   if (form.id === 'onboarding-form') {
-    const data = new FormData(form);
-    const list = (key) => [...new Set(data.getAll(key).map((value) => String(value).trim()).filter(Boolean))];
-    const text = (key) => String(data.get(key) || '').trim();
-    const arrayFields = new Set(['interests','languages','personalityTags','appearanceTags']);
-    const requiredFields = ['nickname','major','year','gender','mbti','zodiac','religion','education','city','hometown','interests','languages','personalityTags','appearanceTags'];
-    const missing = requiredFields.filter((key) => arrayFields.has(key) ? !list(key).length : !text(key));
-    const courses = list('courses');
-    if (!courses.length) missing.push('courses');
-    const requiredTagFields = [...form.querySelectorAll('[data-required-tag-group]')];
-    const missingGroups = requiredTagFields.filter((field) => ![...field.querySelectorAll('[data-choice-values] input')].some((input) => input.value.trim()));
-    if (missing.length || missingGroups.length) {
-      const labels = { nickname:'匿名暱稱',major:'科系',year:'年級',gender:'性別',mbti:'MBTI',zodiac:'星座',religion:'宗教信仰',education:'學歷',city:'居住縣市',hometown:'家鄉',interests:'興趣',languages:'語言',personalityTags:'個性標籤',appearanceTags:'外表與穿搭',courses:'至少一門課程' };
-      const missingLabels = missing.map((key) => labels[key] || key);
-      if (missingGroups.length) missingLabels.push(`標籤細分類 ${missingGroups.length} 項`);
-      toast(`請完成初次設定：${missingLabels.join('、')}`, 'error');
-      return;
-    }
-    const tagSubcategories = { interests: {}, personalityTags: {}, appearanceTags: {} };
-    requiredTagFields.forEach((field) => {
-      const [macro, category] = field.dataset.requiredTagGroup.split('::');
-      tagSubcategories[macro][category] = [...field.querySelectorAll('[data-choice-values] input')].map((input) => input.value).filter(Boolean);
-    });
-    service.updateProfile({ nickname: text('nickname'), major: text('major'), year: text('year'), gender: text('gender'), mbti: text('mbti').toUpperCase(), zodiac: text('zodiac'), religion: text('religion'), education: text('education'), city: text('city'), hometown: text('hometown'), interests: list('interests'), languages: list('languages'), personalityTags: list('personalityTags'), appearanceTags: list('appearanceTags'), tagSubcategories, courses, onboardingComplete: true });
-    onboardingMode = false;
-    toast('基本資料、課程與頭貼已儲存'); render();
+    if (validateOnboardingStep()) saveOnboardingProfile();
   }
   if (form.id === 'search-form') {
     const data = new FormData(form);
