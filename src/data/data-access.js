@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=faculty-major-expand-20261210';
+import { initialState } from './mock-data.js?v=selection-cancel-fix-20261210';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
 const removedAppearanceTags = new Set();
@@ -24,6 +24,9 @@ export class MockRepository {
       const loaded = JSON.parse(stored);
       const candidateMap = new Map([...structuredClone(initialState.candidates), ...(Array.isArray(loaded.candidates) ? loaded.candidates : [])].map((person) => [person.id, person]));
       const state = { ...structuredClone(initialState), ...loaded, profile: { ...structuredClone(initialState.profile), ...(loaded.profile || {}), privacy: { ...structuredClone(initialState.profile.privacy), ...(loaded.profile?.privacy || {}) } }, candidates: [...candidateMap.values()], outgoingInvites: loaded.outgoingInvites || [] };
+      if (!state.profile.onboardingComplete) {
+        for (const key of ['courses', 'clubs', 'availability', 'interests', 'languages', 'personalityTags', 'appearanceTags']) state.profile[key] = [];
+      }
       if ((loaded.profile?.privacyDefaultsVersion || 0) < 1) {
         for (const key of Object.keys(state.profile.privacy)) state.profile.privacy[key] = 'verified';
         state.profile.privacyDefaultsVersion = 1;
@@ -34,13 +37,7 @@ export class MockRepository {
       }
       delete state.profile.intro;
       delete state.profile.privacy.intro;
-      for (const key of ['interests', 'personalityTags', 'appearanceTags']) {
-        if (!Array.isArray(state.profile[key]) || !state.profile[key].some((tag) => String(tag).trim())) {
-          state.profile[key] = [...(initialState.profile[key] || [])];
-        }
-      }
       state.profile.appearanceTags = cleanAppearanceTags(state.profile.appearanceTags);
-      if (!state.profile.appearanceTags.length) state.profile.appearanceTags = [...initialState.profile.appearanceTags];
       if (state.profile.tagSubcategories?.appearanceTags) {
         for (const [category, tags] of Object.entries(state.profile.tagSubcategories.appearanceTags)) state.profile.tagSubcategories.appearanceTags[category] = cleanAppearanceTags(tags);
       }

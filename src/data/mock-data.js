@@ -1,12 +1,12 @@
-import { interestGroups, personalityGroups, appearanceGroups } from './profile-tag-groups.js?v=faculty-major-expand-20261210';
+import { interestGroups, personalityGroups, appearanceGroups } from './profile-tag-groups.js?v=selection-cancel-fix-20261210';
 
 export const initialState = {
   session: null,
   activeView: 'explore',
   profile: {
     nickname: '小森狐', major: '資訊工程學系', year: '大二',
-    age: '', gender: '', region: '', studentType: '本地生', courses: ['資料結構', '程式設計'], dorm: '', clubs: ['奇幻桌遊社 Fantasy Board Game'], availability: ['週三第5節','週三第6節','週三第7節','週三第8節','週五第A節','週五第B節','週五第C節','週五第D節'], mbti: '', zodiac: '',
-    interests: ['資料結構', '羽球', '桌遊', '咖啡'], languages: ['中文', '英文'], personalityTags: ['理性', '好相處'], appearanceTags: ['黑框眼鏡', '極簡黑白灰'], bloodType: '', religion: '', education: '', workField: '', city: '', hometown: '',
+    age: '', gender: '', region: '', studentType: '本地生', courses: [], dorm: '', clubs: [], availability: [], mbti: '', zodiac: '',
+    interests: [], languages: [], personalityTags: [], appearanceTags: [], bloodType: '', religion: '', education: '', workField: '', city: '', hometown: '',
     avatar: '🦊', accessory: '🧣', accessoryPosition: { x: 50, y: 22 }, avatarBg: '#dce8cc', onboardingComplete: false, theme: 'forest', paused: false,
     privacy: { major: 'verified', year: 'verified', interests: 'verified', languages: 'verified', personalityTags: 'verified', appearanceTags: 'verified', age: 'verified', gender: 'verified', region: 'verified', studentType: 'verified', courses: 'verified', dorm: 'verified', clubs: 'verified', availability: 'verified', mbti: 'verified', zodiac: 'verified', bloodType: 'verified', religion: 'verified', education: 'verified', workField: 'verified', city: 'verified', hometown: 'verified' }, privacyDefaultsVersion: 1
   },
