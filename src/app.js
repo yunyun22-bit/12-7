@@ -1,5 +1,5 @@
-import { service } from './services/app-service.js?v=onboarding-drag-tags-20261210';
-import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=onboarding-drag-tags-20261210';
+import { service } from './services/app-service.js?v=onboarding-drag-tags-20261210-r2';
+import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=onboarding-drag-tags-20261210-r2';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js';

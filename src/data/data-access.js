@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=onboarding-drag-tags-20261210';
+import { initialState } from './mock-data.js?v=onboarding-drag-tags-20261210-r2';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
 const removedAppearanceTags = new Set(['戴眼鏡', '簡約風']);
@@ -49,6 +49,7 @@ export class MockRepository {
         const interests = Array.isArray(sample.interests) && sample.interests.length ? sample.interests : ['咖啡廳','聊天','看電影'];
         const personalityTags = Array.isArray(sample.personalityTags) && sample.personalityTags.length ? sample.personalityTags : ['好相處','慢熟'];
         const appearanceTags = cleanAppearanceTags(Array.isArray(person.appearanceTags) && person.appearanceTags.length ? person.appearanceTags : sample.appearanceTags?.length ? sample.appearanceTags : ['休閒風','黑框眼鏡']);
+        if (!appearanceTags.length) appearanceTags.push(...cleanAppearanceTags(sample.appearanceTags?.length ? sample.appearanceTags : ['休閒風','黑框眼鏡']));
         const tagSubcategories = structuredClone(person.tagSubcategories || sample.tagSubcategories || {});
         if (tagSubcategories?.appearanceTags) for (const [category, tags] of Object.entries(tagSubcategories.appearanceTags)) tagSubcategories.appearanceTags[category] = cleanAppearanceTags(tags);
         return { ...person, gender: person.gender || sample.gender, religion: person.religion || sample.religion, city: person.city || sample.city, privacy: { ...(sample.privacy || {}), ...(person.privacy || {}) }, interests, personalityTags, appearanceTags, tagSubcategories, availability: normalizeAvailability(person.availability) };
