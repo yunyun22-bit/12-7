@@ -528,6 +528,23 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 .wizard-add-option>div{display:flex;gap:8px}
 .wizard-add-option input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink)}
 .wizard-basic-grid{display:grid;gap:14px}
+.wizard-major-picker{display:grid;gap:12px}
+.wizard-major-group{display:grid;gap:7px;padding:10px 0;border-bottom:1px solid var(--line)}
+.wizard-major-group:last-child{border-bottom:0}
+.wizard-major-group h3{font-size:.8rem;margin:0;color:var(--muted)}
+.wizard-major-group .wizard-field{border:0;padding:0}
+.wizard-major-group .wizard-field legend{display:none}
+.personal-setting-list{padding:4px 20px}
+.personal-setting-link{width:100%;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:17px 2px;border:0;border-bottom:1px solid var(--line);background:transparent;text-align:left;color:var(--ink);cursor:pointer}
+.personal-setting-link:last-child{border-bottom:0}
+.personal-setting-link>span{display:grid;gap:5px}
+.personal-setting-link strong{font-size:.9rem}
+.personal-setting-link small{font-size:.74rem;color:var(--muted)}
+.personal-setting-link>b{font-size:1.35rem;font-weight:400;color:var(--muted)}
+.personal-setting-link:hover strong{color:var(--brand)}
+.personal-setting-detail{max-width:980px;display:grid;gap:14px}
+.profile-edit-actions{display:flex;justify-content:flex-end;margin-top:16px}
+.back-link{margin-bottom:10px}
 .wizard-navigation{display:flex;justify-content:space-between;gap:12px;position:sticky;bottom:0;padding:12px 0 2px;background:var(--surface)}
 .onboarding-editor .avatar-custom-emoji{grid-column:1/-1}
 .avatar-custom-emoji{margin:0 0 8px;padding:9px}
