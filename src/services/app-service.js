@@ -1,4 +1,4 @@
-import { repository } from '../data/data-access.js?v=interest-tags-extra2-20261210';
+import { repository } from '../data/data-access.js?v=faculty-major-expand-20261210';
 
 const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const clock = () => new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });

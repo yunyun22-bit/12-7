@@ -1,8 +1,8 @@
-import { service } from './services/app-service.js?v=interest-tags-extra2-20261210';
-import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=interest-tags-extra2-20261210';
+import { service } from './services/app-service.js?v=faculty-major-expand-20261210';
+import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=faculty-major-expand-20261210';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
-import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js?v=interest-tags-extra2-20261210';
+import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js?v=faculty-major-expand-20261210';
 
 const dormOptions = [['女14舍','女14舍'],['國際學舍','國際學舍'],['男11舍','男11舍（115學年為女宿）'],['男5舍','男5舍（研究生宿舍）'],['男6舍','男6舍'],['男7舍','男7舍'],['男13舍','男13舍'],['女1舍','女1舍'],['女3舍','女3舍'],['女2舍','女2舍'],['女4舍','女4舍'],['男3舍','男3舍（115學年為女宿）'],['男9A舍','男9A舍'],['男9B舍','男9B舍'],['男12舍','男12舍'],['曦望居','曦望居'],['中大會館','中大會館'],['外宿','外宿']];
 const dormGroups = { '中央宿舍': dormOptions.filter(([value]) => value !== '外宿').map(([value]) => value), '其他住宿': ['外宿'] };
@@ -424,9 +424,9 @@ function renderOnboardingBasicPage(profile) {
   const p = { ...profile, ...(onboardingDraft.basic || {}) };
   const zodiac = ['牡羊','金牛','雙子','巨蟹','獅子','處女','天秤','天蠍','射手','摩羯','水瓶','雙魚'];
   const mbti = Object.values(mbtiGroups).flat();
-  const majorOptions = Object.entries(majorGroups).map(([faculty, options]) => `<section class="wizard-major-group"><h3>${esc(faculty)}</h3>${renderWizardOptions(faculty, options, p.major ? [p.major] : [], 'major', false)}</section>`).join('');
+  const majorOptions = Object.entries(majorGroups).map(([faculty, options]) => `<details class="wizard-major-group" ${options.includes(p.major) ? 'open' : ''}><summary><span>${esc(faculty)}</span><span class="wizard-faculty-count">${options.includes(p.major) ? '已選系所' : `${options.length} 個系所`}</span></summary>${renderWizardOptions(faculty, options, p.major ? [p.major] : [], 'major', false)}</details>`).join('');
   const hometowns = profileBackgroundOptions.hometown;
-  return `<div class="wizard-basic-grid"><label class="field"><span>匿名暱稱</span><input name="nickname" value="${esc(p.nickname)}" maxlength="20" required></label><fieldset class="wizard-field wizard-major-picker"><legend>科系</legend><p class="muted small">請從學院分類中選擇科系</p>${majorOptions}</fieldset>${renderWizardOptions('年級', ['大一','大二','大三','大四','碩士班','博士班'], p.year ? [p.year] : [], 'year', false)}${renderWizardOptions('性別', ['女性','男性','非二元','自我描述'], p.gender ? [p.gender] : [], 'gender', false)}${renderWizardOptions('星座', zodiac, p.zodiac ? [p.zodiac] : [], 'zodiac', false)}${renderWizardOptions('MBTI', mbti, p.mbti ? [p.mbti] : [], 'mbti', false)}${renderWizardOptions('宗教信仰', profileBackgroundOptions.religion, p.religion ? [p.religion] : [], 'religion', false)}${renderWizardOptions('學歷', profileBackgroundOptions.education, p.education ? [p.education] : [], 'education', false)}${renderWizardOptions('家鄉', hometowns, p.hometown ? [p.hometown] : [], 'hometown', false)}</div>`;
+  return `<div class="wizard-basic-grid"><label class="field"><span>匿名暱稱</span><input name="nickname" value="${esc(p.nickname)}" maxlength="20" required></label><fieldset class="wizard-field wizard-major-picker"><legend>科系</legend><p class="muted small">先選擇學院，展開後再選擇該院系所。</p>${majorOptions}</fieldset>${renderWizardOptions('年級', ['大一','大二','大三','大四','碩士班','博士班'], p.year ? [p.year] : [], 'year', false)}${renderWizardOptions('性別', ['女性','男性','非二元','自我描述'], p.gender ? [p.gender] : [], 'gender', false)}${renderWizardOptions('星座', zodiac, p.zodiac ? [p.zodiac] : [], 'zodiac', false)}${renderWizardOptions('MBTI', mbti, p.mbti ? [p.mbti] : [], 'mbti', false)}${renderWizardOptions('宗教信仰', profileBackgroundOptions.religion, p.religion ? [p.religion] : [], 'religion', false)}${renderWizardOptions('學歷', profileBackgroundOptions.education, p.education ? [p.education] : [], 'education', false)}${renderWizardOptions('家鄉', hometowns, p.hometown ? [p.hometown] : [], 'hometown', false)}</div>`;
 }
 
 function renderOnboardingOptionPage(major, category, options, selected, name) {
