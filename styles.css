@@ -523,6 +523,17 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 .wizard-course-option{width:100%;justify-content:flex-start;border-radius:12px}
 .wizard-course-option>span{display:grid;gap:3px}
 .wizard-course-option small{color:var(--muted);font-size:.62rem;font-weight:500}
+.wizard-tag-index{position:sticky;top:0;z-index:2;display:flex;gap:6px;overflow:auto;padding:8px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--surface) 94%,transparent);scrollbar-width:thin}
+.wizard-tag-index a{flex:0 0 auto;padding:7px 10px;border-radius:999px;background:var(--brand-soft);color:var(--brand);font-size:.7rem;font-weight:650;text-decoration:none;white-space:nowrap}
+.wizard-tag-sections{display:grid;gap:12px}
+.wizard-tag-category{scroll-margin-top:62px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.wizard-tag-category h3{margin:0 0 8px;font-size:.9rem}
+.wizard-tag-category .wizard-field{padding:0;border:0}
+.wizard-tag-category .wizard-field legend{display:none}
+.wizard-tag-category .wizard-add-tag{margin-top:10px;padding:8px 10px}
+.wizard-add-tag>summary{font-size:.7rem;font-weight:650;color:var(--brand);cursor:pointer}
+.wizard-campus-section{display:grid;gap:10px}
+.wizard-campus-section>h3{margin:0;font-size:.95rem}
 .course-selected-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 9px;border:1px solid var(--line);border-radius:999px;background:var(--brand-soft);color:var(--ink);font-size:.68rem;cursor:pointer}
 .course-selected-chip span{font-size:1rem;line-height:.8;color:var(--brand)}
 .wizard-option{position:relative;display:inline-flex;align-items:center;min-height:38px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);cursor:pointer;font-size:.8rem}

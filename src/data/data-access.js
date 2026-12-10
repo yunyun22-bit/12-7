@@ -1,7 +1,7 @@
-import { initialState } from './mock-data.js?v=course-options-public-20261210';
+import { initialState } from './mock-data.js?v=expanded-tags-macro-wizard-20261210';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
-const removedAppearanceTags = new Set(['戴眼鏡', '簡約風']);
+const removedAppearanceTags = new Set();
 const cleanAppearanceTags = (values) => (Array.isArray(values) ? values : []).filter((tag) => !removedAppearanceTags.has(String(tag).trim()));
 
 function normalizeAvailability(values = []) {

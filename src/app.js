@@ -1,8 +1,8 @@
-import { service } from './services/app-service.js?v=course-options-public-20261210';
-import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=course-options-public-20261210';
+import { service } from './services/app-service.js?v=expanded-tags-macro-wizard-20261210';
+import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=expanded-tags-macro-wizard-20261210';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
-import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js';
+import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js?v=expanded-tags-macro-wizard-20261210';
 
 const dormOptions = [['女14舍','女14舍'],['國際學舍','國際學舍'],['男11舍','男11舍（115學年為女宿）'],['男5舍','男5舍（研究生宿舍）'],['男6舍','男6舍'],['男7舍','男7舍'],['男13舍','男13舍'],['女1舍','女1舍'],['女3舍','女3舍'],['女2舍','女2舍'],['女4舍','女4舍'],['男3舍','男3舍（115學年為女宿）'],['男9A舍','男9A舍'],['男9B舍','男9B舍'],['男12舍','男12舍'],['曦望居','曦望居'],['中大會館','中大會館'],['外宿','外宿']];
 const dormGroups = { '中央宿舍': dormOptions.filter(([value]) => value !== '外宿').map(([value]) => value), '其他住宿': ['外宿'] };
@@ -64,10 +64,10 @@ function getOnboardingSteps() {
     { id: 'avatar', type: 'avatar' },
     { id: 'basic', type: 'basic' },
     { id: 'languages', type: 'languages' },
-    ...Object.entries(interestGroups).map(([category]) => ({ id: `interests:${category}`, type: 'tags', macro: 'interests', major: '興趣', category })),
-    ...Object.entries(personalityGroups).map(([category]) => ({ id: `personalityTags:${category}`, type: 'tags', macro: 'personalityTags', major: '個性', category })),
-    ...Object.entries(appearanceGroups).map(([category]) => ({ id: `appearanceTags:${category}`, type: 'tags', macro: 'appearanceTags', major: '外表', category })),
-    { id: 'courses', type: 'courses' }
+    { id: 'interests', type: 'tagMacro', macro: 'interests', major: '興趣', categories: Object.keys(interestGroups) },
+    { id: 'personalityTags', type: 'tagMacro', macro: 'personalityTags', major: '個性', categories: Object.keys(personalityGroups) },
+    { id: 'appearanceTags', type: 'tagMacro', macro: 'appearanceTags', major: '外表', categories: Object.keys(appearanceGroups) },
+    { id: 'campus', type: 'campus' }
   ];
 }
 
@@ -77,10 +77,10 @@ const avatarCharacter = (symbol, accessory = '', position = { x: 50, y: 22 }) =>
 const avatar = (symbol, extra = '', accessory = '') => `<span class="avatar ${extra}" aria-hidden="true">${avatarCharacter(symbol, accessory)}</span>`;
 const badge = (text, cls = '') => `<span class="badge ${cls}">${esc(text)}</span>`;
 const normalizeCourseTitle = (value) => String(value || '').split('｜')[0].trim();
-function renderChoiceField({ id, kind, name, label, selected = [], multiple = false, placeholder = '請選擇', fullWidth = false, hint = '', requiredTagGroup = '' }) {
+function renderChoiceField({ id, kind, name, label, selected = [], multiple = false, placeholder = '請選擇', fullWidth = false, hint = '', tagGroup = '' }) {
   const values = (Array.isArray(selected) ? selected : selected ? [selected] : []).filter(Boolean);
   const summary = multiple ? (values.length ? `已選 ${values.length} 項` : placeholder) : (values[0] || placeholder);
-  return `<div class="field choice-field ${fullWidth ? 'full-field' : ''}" data-choice-field="${id}" data-choice-multiple="${multiple}" data-choice-name="${name}" data-choice-placeholder="${esc(placeholder)}" ${requiredTagGroup ? `data-required-tag-group="${esc(requiredTagGroup)}"` : ''}><span class="field-label">${esc(label)}</span><div class="choice-field-control"><button type="button" class="choice-trigger" data-action="open-choice-picker" data-choice="${kind}" data-field-id="${id}" aria-haspopup="dialog"><span data-choice-summary>${esc(summary)}</span><span class="dropdown-chevron" aria-hidden="true"></span></button>${!multiple ? `<button type="button" class="choice-clear" data-action="clear-choice" aria-label="清除${esc(label)}" ${values.length ? '' : 'hidden'}>×</button>` : ''}</div><div class="choice-values" data-choice-values hidden>${values.map((value) => `<input type="hidden" name="${name}" value="${esc(value)}">`).join('')}${!multiple && !values.length ? `<input type="hidden" name="${name}" value="">` : ''}</div><div class="choice-chips" data-choice-chips>${values.map((value) => badge(value, 'sage')).join('')}</div>${hint ? `<span class="field-hint">${esc(hint)}</span>` : ''}</div>`;
+  return `<div class="field choice-field ${fullWidth ? 'full-field' : ''}" data-choice-field="${id}" data-choice-multiple="${multiple}" data-choice-name="${name}" data-choice-placeholder="${esc(placeholder)}" ${tagGroup ? `data-tag-group="${esc(tagGroup)}"` : ''}><span class="field-label">${esc(label)}</span><div class="choice-field-control"><button type="button" class="choice-trigger" data-action="open-choice-picker" data-choice="${kind}" data-field-id="${id}" aria-haspopup="dialog"><span data-choice-summary>${esc(summary)}</span><span class="dropdown-chevron" aria-hidden="true"></span></button>${!multiple ? `<button type="button" class="choice-clear" data-action="clear-choice" aria-label="清除${esc(label)}" ${values.length ? '' : 'hidden'}>×</button>` : ''}</div><div class="choice-values" data-choice-values hidden>${values.map((value) => `<input type="hidden" name="${name}" value="${esc(value)}">`).join('')}${!multiple && !values.length ? `<input type="hidden" name="${name}" value="">` : ''}</div><div class="choice-chips" data-choice-chips>${values.map((value) => badge(value, 'sage')).join('')}</div>${hint ? `<span class="field-hint">${esc(hint)}</span>` : ''}</div>`;
 }
 
 function renderMajorPicker(selected = '', placeholder = '請選擇科系', scope = 'profile') {
@@ -102,19 +102,19 @@ function renderClubPicker(selected = []) {
 
 function renderInterestPicker(selected = [], scope = 'profile') {
   const id = `interests-${scope}`;
-  if (scope === 'profile') return renderRequiredTagGroups({ prefix: 'interest', name: 'interests', groups: interestGroups, selected, savedGroups: service.state().profile.tagSubcategories?.interests, macro: 'interests' });
+  if (scope === 'profile') return renderTagGroups({ prefix: 'interest', name: 'interests', groups: interestGroups, selected, savedGroups: service.state().profile.tagSubcategories?.interests, macro: 'interests' });
   const hint = '';
   return renderChoiceField({ id, kind: id, name: 'interests', label: scope === 'search' ? '興趣' : '興趣標籤（必填，至少一項）', selected, multiple: true, fullWidth: true, placeholder: '選擇興趣', hint });
 }
 
-function renderRequiredTagGroups({ prefix, name, groups, selected = [], savedGroups = {}, macro = name }) {
+function renderTagGroups({ prefix, name, groups, selected = [], savedGroups = {}, macro = name }) {
   const customGroups = service.state().profile.customTagOptions?.[macro] || {};
   groups = Object.fromEntries(Object.entries(groups).map(([category, options]) => [category, [...new Set([...options, ...(customGroups[category] || [])])]]));
   const allKnown = new Set(Object.values(groups).flat());
   const mapped = new Set(Object.values(savedGroups || {}).flat());
   const fields = Object.entries(groups).map(([category, options], index) => {
     const chosen = Array.isArray(savedGroups?.[category]) ? savedGroups[category] : selected.filter((value) => options.includes(value));
-    return renderChoiceField({ id: `${prefix}-${index}`, kind: `tag-${prefix}-${index}`, name, label: `${category}（必填，至少一項）`, selected: chosen, multiple: true, fullWidth: true, placeholder: `選擇${category}`, hint: '範例供參考，可新增自訂標籤；本細項至少選一項。', requiredTagGroup: `${macro}::${category}` });
+    return renderChoiceField({ id: `${prefix}-${index}`, kind: `tag-${prefix}-${index}`, name, label: category, selected: chosen, multiple: true, fullWidth: true, placeholder: `選擇${category}`, hint: '可複選，也可留白；範例供參考，並可自行新增。', tagGroup: `${macro}::${category}` });
   }).join('');
   const loose = selected.filter((value) => !allKnown.has(value) && !mapped.has(value));
   if (!loose.length) return fields;
@@ -408,10 +408,10 @@ function onboardingView() {
   onboardingStepIndex = Math.max(0, Math.min(onboardingStepIndex, steps.length - 1));
   const step = steps[onboardingStepIndex];
   const percent = Math.round(((onboardingStepIndex + 1) / steps.length) * 100);
-  const stepContent = step.type === 'avatar' ? `<section class="onboarding-avatar"><strong>設定虛擬頭貼</strong>${avatarEditor(true)}</section>` : step.type === 'basic' ? renderOnboardingBasicPage(p) : step.type === 'languages' ? renderOnboardingOptionPage('語言', '可交流語言', Object.values(languageGroups).flat(), onboardingDraft.languages || p.languages || [], 'languages') : step.type === 'tags' ? renderOnboardingTagPage(step, p) : renderOnboardingCoursePage(onboardingDraft.courses || p.courses || []);
-  const title = step.type === 'tags' ? step.major : step.type === 'avatar' ? '頭貼' : step.type === 'basic' ? '個人資料' : step.type === 'languages' ? '語言' : step.type === 'courses' ? '修課' : '';
-  const subtitle = step.type === 'tags' ? step.category : step.type === 'avatar' ? '選一個角色與一個配件，可拖曳配件調整位置。' : step.type === 'languages' ? '可複選，也能新增自訂選項。' : step.type === 'courses' ? '選擇至少一門目前修習的課程。' : '建立匿名名片；公開範圍之後再自行設定。';
-  const selectionHint = step.type === 'avatar' ? '角色與配件各選一項。' : step.type === 'basic' ? '個人資料欄位皆為單選。' : step.type === 'courses' ? '可選一門以上課程。' : step.type === 'tags' ? '可複選一項以上，也可自行新增標籤。' : step.type === 'languages' ? '可複選一項以上，也可自行新增選項。' : '';
+  const stepContent = step.type === 'avatar' ? `<section class="onboarding-avatar"><strong>設定虛擬頭貼</strong>${avatarEditor(true)}</section>` : step.type === 'basic' ? renderOnboardingBasicPage(p) : step.type === 'tagMacro' ? renderOnboardingTagMacroPage(step, p) : step.type === 'campus' ? renderOnboardingCampusPage(p) : renderOnboardingOptionPage('語言', '可交流語言', Object.values(languageGroups).flat(), onboardingDraft.languages || p.languages || [], 'languages');
+  const title = step.type === 'tagMacro' ? step.major : step.type === 'avatar' ? '頭貼' : step.type === 'basic' ? '個人資料' : step.type === 'campus' ? '校園生活' : '語言';
+  const subtitle = step.type === 'tagMacro' ? '按小分類瀏覽完整選項；不確定的細項可以先略過。' : step.type === 'avatar' ? '選一個角色與一個配件，可拖曳配件調整位置。' : step.type === 'basic' ? '建立匿名名片；公開範圍之後再自行設定。' : step.type === 'campus' ? '一次設定可交流語言與正在修習的課程。' : '可複選，也能新增自訂選項。';
+  const selectionHint = step.type === 'avatar' ? '角色與配件各選一項。' : step.type === 'basic' ? '個人資料欄位皆為單選。' : step.type === 'tagMacro' ? '小分類可留白；本頁至少選一項，可跨分類複選。' : step.type === 'campus' ? '語言可複選；修課可選一門以上。' : '可複選一項以上，也可自行新增選項。';
   return `<main class="auth-wrap"><section class="auth-card onboarding-card onboarding-wizard"><div class="brand-mark">NCU</div><p class="eyebrow">學生信箱已驗證 · 初次設定</p><h1>${title}</h1><h2 class="wizard-subtitle">${subtitle}</h2><div class="wizard-page-hints"><p class="wizard-selection-hint">${selectionHint}</p><p class="wizard-privacy-hint">資料後續可自行修改公開範圍。</p></div><form id="onboarding-form" class="stack-form"><section class="wizard-page">${stepContent}</section><div class="wizard-progress"><div><span>設定進度</span><strong>第 ${onboardingStepIndex + 1} / ${steps.length} 頁</strong></div><progress max="${steps.length}" value="${onboardingStepIndex + 1}"></progress><span class="wizard-step-caption">${percent}%</span></div><footer class="wizard-navigation">${onboardingStepIndex ? '<button class="btn outline" type="button" data-action="onboarding-previous">上一步</button>' : '<span></span>'}${onboardingStepIndex < steps.length - 1 ? '<button class="btn primary" type="button" data-action="onboarding-next">下一步</button>' : '<button class="btn primary" type="submit">完成設定</button>'}</footer></form></section><p class="auth-foot">匿名暱稱與虛擬頭貼會先顯示；真實姓名與照片不會公開</p></main>`;
 }
 
@@ -434,11 +434,20 @@ function renderOnboardingOptionPage(major, category, options, selected, name) {
   return `${renderWizardOptions(category, [...new Set([...options, ...extras])], selected, name, true)}<div class="wizard-add-option"><label for="wizard-custom-option">新增自訂選項</label><div><input id="wizard-custom-option" data-wizard-custom-option placeholder="輸入一個選項"><button class="btn outline" type="button" data-action="onboarding-add-option">新增並選取</button></div></div>`;
 }
 
-function renderOnboardingTagPage(step, profile) {
-  const saved = onboardingDraft[step.id] || profile.tagSubcategories?.[step.macro]?.[step.category] || (profile[step.macro] || []).filter((value) => (step.macro === 'interests' ? interestGroups : step.macro === 'personalityTags' ? personalityGroups : appearanceGroups)[step.category]?.includes(value));
-  const extra = [...(profile.customTagOptions?.[step.macro]?.[step.category] || []), ...(onboardingCustomOptions[step.macro]?.[step.category] || [])];
-  const options = [...new Set([...(step.macro === 'interests' ? interestGroups : step.macro === 'personalityTags' ? personalityGroups : appearanceGroups)[step.category], ...extra])];
-  return `${renderWizardOptions(step.category, options, saved, 'wizardTag', true)}<div class="wizard-add-option"><label for="wizard-custom-tag">新增自訂標籤</label><div><input id="wizard-custom-tag" data-wizard-custom-tag placeholder="輸入標籤"><button class="btn outline" type="button" data-action="onboarding-add-tag">新增並選取</button></div></div>`;
+function renderOnboardingTagMacroPage(step, profile) {
+  const groups = step.macro === 'interests' ? interestGroups : step.macro === 'personalityTags' ? personalityGroups : appearanceGroups;
+  const sections = step.categories.map((category, index) => {
+    const saved = onboardingDraft[step.id]?.[category] || profile.tagSubcategories?.[step.macro]?.[category] || (profile[step.macro] || []).filter((value) => groups[category]?.includes(value));
+    const extra = [...(profile.customTagOptions?.[step.macro]?.[category] || []), ...(onboardingCustomOptions[step.macro]?.[category] || [])];
+    const options = [...new Set([...(groups[category] || []), ...extra])];
+    return `<section class="wizard-tag-category" id="wizard-tag-category-${index}"><h3>${esc(category)}</h3>${renderWizardOptions(category, options, saved, `wizardTag${index}`, true)}<details class="wizard-add-option wizard-add-tag"><summary>＋ 新增這類標籤</summary><div><input data-wizard-custom-tag="${index}" placeholder="輸入${esc(category)}標籤"><button class="btn outline" type="button" data-action="onboarding-add-tag" data-category="${esc(category)}">新增並選取</button></div></details></section>`;
+  }).join('');
+  const index = step.categories.map((category, i) => `<a href="#wizard-tag-category-${i}">${esc(category)}</a>`).join('');
+  return `<nav class="wizard-tag-index" aria-label="${step.major}小分類">${index}</nav><div class="wizard-tag-sections">${sections}</div>`;
+}
+
+function renderOnboardingCampusPage(profile) {
+  return `<section class="wizard-campus-section"><h3>可交流語言</h3>${renderOnboardingOptionPage('校園生活', '語言', Object.values(languageGroups).flat(), onboardingDraft.languages || profile.languages || [], 'languages')}</section><section class="wizard-campus-section"><h3>目前修課</h3>${renderOnboardingCoursePage(onboardingDraft.courses || profile.courses || [])}</section>`;
 }
 
 function renderOnboardingCoursePage(selected = []) {
@@ -458,9 +467,9 @@ function captureOnboardingStep() {
   const step = getOnboardingSteps()[onboardingStepIndex];
   const data = new FormData(form);
   if (step.type === 'basic') onboardingDraft.basic = Object.fromEntries(['nickname','major','year','gender','zodiac','mbti','religion','education','hometown'].map((key) => [key, String(data.get(key) || '').trim()]));
-  if (step.type === 'languages') onboardingDraft.languages = [...new Set(data.getAll('languages').map(String))];
-  if (step.type === 'tags') onboardingDraft[step.id] = [...new Set(data.getAll('wizardTag').map(String))];
-  if (step.type === 'courses') onboardingDraft.courses = [...new Set([...data.getAll('courses'), ...data.getAll('wizardCourse')].map(String))];
+  if (step.type === 'languages' || step.type === 'campus') onboardingDraft.languages = [...new Set(data.getAll('languages').map(String))];
+  if (step.type === 'tagMacro') onboardingDraft[step.id] = Object.fromEntries(step.categories.map((category, index) => [category, [...new Set(data.getAll(`wizardTag${index}`).map(String))]]));
+  if (step.type === 'courses' || step.type === 'campus') onboardingDraft.courses = [...new Set([...data.getAll('courses'), ...data.getAll('wizardCourse')].map(String))];
 }
 
 function validateOnboardingStep() {
@@ -472,9 +481,9 @@ function validateOnboardingStep() {
     const missing = ['nickname','major','year','gender','zodiac','mbti','religion','education','hometown'].filter((key) => !fields[key]);
     if (missing.length) { toast('請完成本頁所有個人資料選項。', 'error'); return false; }
   }
-  if (step.type === 'languages' && !onboardingDraft.languages?.length) { toast('請至少選擇一種語言。', 'error'); return false; }
-  if (step.type === 'tags' && !onboardingDraft[step.id]?.length) { toast(`請至少選擇一項「${step.category}」標籤。`, 'error'); return false; }
-  if (step.type === 'courses' && !onboardingDraft.courses?.length) { toast('請至少選擇一門課程。', 'error'); return false; }
+  if ((step.type === 'languages' || step.type === 'campus') && !onboardingDraft.languages?.length) { toast('請至少選擇一種可交流語言。', 'error'); return false; }
+  if (step.type === 'tagMacro' && !Object.values(onboardingDraft[step.id] || {}).some((values) => values.length)) { toast(`請至少選擇一項「${step.major}」標籤。`, 'error'); return false; }
+  if ((step.type === 'courses' || step.type === 'campus') && !onboardingDraft.courses?.length) { toast('請至少選擇一門課程。', 'error'); return false; }
   return true;
 }
 
@@ -483,10 +492,12 @@ function saveOnboardingProfile() {
   const steps = getOnboardingSteps();
   const tags = { interests: [], personalityTags: [], appearanceTags: [] };
   const tagSubcategories = { interests: {}, personalityTags: {}, appearanceTags: {} };
-  for (const step of steps.filter((item) => item.type === 'tags')) {
-    const selected = onboardingDraft[step.id] || [];
-    tags[step.macro].push(...selected);
-    tagSubcategories[step.macro][step.category] = [...selected];
+  for (const step of steps.filter((item) => item.type === 'tagMacro')) {
+    for (const category of step.categories) {
+      const selected = onboardingDraft[step.id]?.[category] || [];
+      tags[step.macro].push(...selected);
+      tagSubcategories[step.macro][category] = [...selected];
+    }
   }
   const customTagOptions = structuredClone(profile.customTagOptions || { interests: {}, personalityTags: {}, appearanceTags: {} });
   for (const [macro, groups] of Object.entries(onboardingCustomOptions)) {
@@ -720,7 +731,7 @@ function renderPrivacyEditor(p) {
 }
 
 function renderProfileCardEditor(p) {
-  return `<form id="profile-form" class="profile-section-body"><p class="muted small profile-optional-note">語言、興趣、個性、外表穿搭、性別與背景都必填。興趣、個性、外表與穿搭的每個細分類至少選一項；每類標籤都能自行新增。每項資料是否公開，請到「資料公開範圍」設定。</p><div class="form-grid"><label class="field"><span>匿名暱稱</span><input name="nickname" value="${esc(p.nickname)}" maxlength="20" required></label>${renderMajorPicker(p.major)}<label class="field"><span>年級</span><select name="year">${['大一','大二','大三','大四','碩士班','博士班'].map((x) => `<option ${p.year === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><div class="profile-subsection-title full-field"><strong>基本背景（必填）</strong><span>公開範圍可另外設定</span></div><label class="field"><span>性別（必填）</span><select name="gender" required><option value="">請選擇</option>${['女性','男性','非二元','自我描述'].map((x) => `<option value="${x}" ${p.gender === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>${renderChoiceField({ id: 'zodiac-profile', kind: 'zodiac-profile', name: 'zodiac', label: '星座（必填）', selected: p.zodiac, placeholder: '選擇星座' })}${renderChoiceField({ id: 'mbti-profile', kind: 'mbti-profile', name: 'mbti', label: 'MBTI（必填）', selected: p.mbti, placeholder: '選擇 MBTI' })}${renderChoiceField({ id: 'religion-profile', kind: 'religion-profile', name: 'religion', label: '宗教信仰（必填）', selected: p.religion, placeholder: '選擇宗教信仰' })}${renderChoiceField({ id: 'education-profile', kind: 'education-profile', name: 'education', label: '學歷（必填）', selected: p.education, placeholder: '選擇學歷' })}${renderChoiceField({ id: 'hometown-profile', kind: 'hometown-profile', name: 'hometown', label: '家鄉（必填）', selected: p.hometown, placeholder: '選擇家鄉' })}${renderTagEditorGroup('興趣與生活', '🥤', 'interest-tag', renderInterestPicker(p.interests))}${renderLanguagePicker(p.languages)}${renderTagEditorGroup('個性與相處', '💬', 'personality-tag', renderRequiredTagGroups({ prefix: 'personality', name: 'personalityTags', groups: personalityGroups, selected: p.personalityTags || [], savedGroups: p.tagSubcategories?.personalityTags, macro: 'personalityTags' }))}${renderTagEditorGroup('外表與穿搭', '✨', 'appearance-tag', renderRequiredTagGroups({ prefix: 'appearance', name: 'appearanceTags', groups: appearanceGroups, selected: p.appearanceTags || [], savedGroups: p.tagSubcategories?.appearanceTags, macro: 'appearanceTags' }))}<div class="profile-edit-actions"><button class="btn primary" type="submit">儲存名片資料</button></div></div></form>`;
+  return `<form id="profile-form" class="profile-section-body"><p class="muted small profile-optional-note">語言、興趣、個性、外表穿搭、性別與背景都必填。興趣、個性、外表三大類各選一項即可；小分類可留白，也能自行新增標籤。每項資料是否公開，請到「資料公開範圍」設定。</p><div class="form-grid"><label class="field"><span>匿名暱稱</span><input name="nickname" value="${esc(p.nickname)}" maxlength="20" required></label>${renderMajorPicker(p.major)}<label class="field"><span>年級</span><select name="year">${['大一','大二','大三','大四','碩士班','博士班'].map((x) => `<option ${p.year === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><div class="profile-subsection-title full-field"><strong>基本背景（必填）</strong><span>公開範圍可另外設定</span></div><label class="field"><span>性別（必填）</span><select name="gender" required><option value="">請選擇</option>${['女性','男性','非二元','自我描述'].map((x) => `<option value="${x}" ${p.gender === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>${renderChoiceField({ id: 'zodiac-profile', kind: 'zodiac-profile', name: 'zodiac', label: '星座（必填）', selected: p.zodiac, placeholder: '選擇星座' })}${renderChoiceField({ id: 'mbti-profile', kind: 'mbti-profile', name: 'mbti', label: 'MBTI（必填）', selected: p.mbti, placeholder: '選擇 MBTI' })}${renderChoiceField({ id: 'religion-profile', kind: 'religion-profile', name: 'religion', label: '宗教信仰（必填）', selected: p.religion, placeholder: '選擇宗教信仰' })}${renderChoiceField({ id: 'education-profile', kind: 'education-profile', name: 'education', label: '學歷（必填）', selected: p.education, placeholder: '選擇學歷' })}${renderChoiceField({ id: 'hometown-profile', kind: 'hometown-profile', name: 'hometown', label: '家鄉（必填）', selected: p.hometown, placeholder: '選擇家鄉' })}${renderTagEditorGroup('興趣與生活', '🥤', 'interest-tag', renderInterestPicker(p.interests))}${renderLanguagePicker(p.languages)}${renderTagEditorGroup('個性與相處', '💬', 'personality-tag', renderTagGroups({ prefix: 'personality', name: 'personalityTags', groups: personalityGroups, selected: p.personalityTags || [], savedGroups: p.tagSubcategories?.personalityTags, macro: 'personalityTags' }))}${renderTagEditorGroup('外表與穿搭', '✨', 'appearance-tag', renderTagGroups({ prefix: 'appearance', name: 'appearanceTags', groups: appearanceGroups, selected: p.appearanceTags || [], savedGroups: p.tagSubcategories?.appearanceTags, macro: 'appearanceTags' }))}<div class="profile-edit-actions"><button class="btn primary" type="submit">儲存名片資料</button></div></div></form>`;
 }
 
 function editProfileSection(section) {
@@ -1015,14 +1026,16 @@ function handleAction(action, target) {
       }
       case 'onboarding-add-tag': {
         const step = getOnboardingSteps()[onboardingStepIndex];
-        const input = document.querySelector('[data-wizard-custom-tag]');
+        const category = target.dataset.category;
+        const categoryIndex = step.categories?.indexOf(category) ?? -1;
+        const input = document.querySelector(`[data-wizard-custom-tag="${categoryIndex}"]`);
         const value = input?.value.trim();
-        if (!value || step.type !== 'tags') break;
+        if (!value || step.type !== 'tagMacro' || categoryIndex < 0) break;
         captureOnboardingStep();
         onboardingCustomOptions[step.macro] ||= {};
-        onboardingCustomOptions[step.macro][step.category] ||= [];
-        onboardingCustomOptions[step.macro][step.category] = [...new Set([...onboardingCustomOptions[step.macro][step.category], value])];
-        onboardingDraft[step.id] = [...new Set([...(onboardingDraft[step.id] || []), value])];
+        onboardingCustomOptions[step.macro][category] ||= [];
+        onboardingCustomOptions[step.macro][category] = [...new Set([...onboardingCustomOptions[step.macro][category], value])];
+        onboardingDraft[step.id][category] = [...new Set([...(onboardingDraft[step.id]?.[category] || []), value])];
         render();
         break;
       }
@@ -1228,13 +1241,7 @@ document.addEventListener('submit', (event) => {
       ['nickname', text('nickname')], ['major', text('major')], ['year', text('year')], ['interests', list('interests')], ['languages', list('languages')], ['personalityTags', list('personalityTags')], ['appearanceTags', list('appearanceTags')],
       ['gender', text('gender')], ['mbti', text('mbti')], ['zodiac', text('zodiac')], ['religion', text('religion')], ['education', text('education')], ['hometown', text('hometown')]
     ];
-    const requiredTagFields = [...form.querySelectorAll('[data-required-tag-group]')];
-    const missingTagGroups = requiredTagFields.filter((field) => ![...field.querySelectorAll('[data-choice-values] input')].some((input) => input.value.trim()));
-    if (missingTagGroups.length) {
-      const names = missingTagGroups.map((field) => field.dataset.requiredTagGroup.split('::')[1]);
-      toast(`每個細分類至少選一項，尚缺 ${names.length} 項：${names.slice(0, 5).join('、')}${names.length > 5 ? '…' : ''}`, 'error');
-      return;
-    }
+    const tagGroupFields = [...form.querySelectorAll('[data-tag-group]')];
     const missingFields = requiredFields.filter(([, value]) => Array.isArray(value) ? value.length === 0 : !value).map(([key]) => key);
     if (missingFields.length) {
       const labels = { nickname:'匿名暱稱', major:'科系', year:'年級', gender:'性別', interests:'興趣', languages:'語言', personalityTags:'個性標籤', appearanceTags:'外表與穿搭', mbti:'MBTI', zodiac:'星座', religion:'宗教信仰', education:'學歷', hometown:'家鄉' };
@@ -1242,8 +1249,8 @@ document.addEventListener('submit', (event) => {
       return;
     }
     const tagSubcategories = { interests: {}, personalityTags: {}, appearanceTags: {} };
-    requiredTagFields.forEach((field) => {
-      const [macro, category] = field.dataset.requiredTagGroup.split('::');
+    tagGroupFields.forEach((field) => {
+      const [macro, category] = field.dataset.tagGroup.split('::');
       tagSubcategories[macro][category] = [...field.querySelectorAll('[data-choice-values] input')].map((input) => input.value).filter(Boolean);
     });
     service.updateProfile({ nickname: text('nickname'), major: text('major'), year: text('year'), gender: text('gender'), interests: list('interests'), languages: list('languages'), personalityTags: list('personalityTags'), appearanceTags: list('appearanceTags'), tagSubcategories, mbti: ['不知道','其他'].includes(text('mbti')) ? text('mbti') : text('mbti').toUpperCase(), zodiac: text('zodiac'), religion: text('religion'), education: text('education'), city: '', hometown: text('hometown') });
