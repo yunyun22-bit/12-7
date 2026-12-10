@@ -7,7 +7,7 @@ export const initialState = {
     nickname: '小森狐', major: '資訊工程學系', year: '大二',
     age: '', gender: '', region: '', studentType: '本地生', courses: ['資料結構', '程式設計'], dorm: '', clubs: ['奇幻桌遊社 Fantasy Board Game'], availability: ['週三第5節','週三第6節','週三第7節','週三第8節','週五第A節','週五第B節','週五第C節','週五第D節'], mbti: '', zodiac: '',
     interests: ['資料結構', '羽球', '桌遊', '咖啡'], languages: ['中文', '英文'], personalityTags: ['理性', '好相處'], appearanceTags: ['戴眼鏡', '簡約風'], bloodType: '', religion: '', education: '', workField: '', city: '', hometown: '',
-    avatar: '🦊', accessory: '🧣', avatarBg: '#dce8cc', theme: 'forest', paused: false,
+    avatar: '🦊', accessory: '🧣', accessoryPosition: { x: 50, y: 22 }, avatarBg: '#dce8cc', onboardingComplete: false, theme: 'forest', paused: false,
     privacy: { major: 'verified', year: 'verified', interests: 'verified', languages: 'verified', personalityTags: 'verified', appearanceTags: 'hidden', age: 'hidden', gender: 'hidden', region: 'hidden', studentType: 'verified', courses: 'verified', dorm: 'hidden', clubs: 'verified', availability: 'hidden', mbti: 'hidden', zodiac: 'hidden', bloodType: 'hidden', religion: 'hidden', education: 'hidden', workField: 'hidden', city: 'hidden', hometown: 'hidden' }
   },
   candidates: [
@@ -56,6 +56,37 @@ export const initialState = {
   theme: 'forest'
 };
 
+const demoNames = ['晨光🌤️','海鹽拿鐵','小松鼠','慢慢來','阿橘','薄荷糖','星河旅人','微糖紅茶','週三不加班','書頁間','青檸','小島日記','雨天聽團','宇宙系同學','三分球','晚風','毛球研究員','晨跑新手','可可','北極星','山系女孩','桌遊新手','藍莓鬆餅','橘子汽水','留白','小小工程師','旅途收藏家','森林散步','在地嚮導','月亮便當','雲朵','喜歡拍照','熱愛發問','咖哩飯'];
+const demoMajors = ['資訊工程學系','英美語文學系','機械工程學系','生命科學系','企業管理學系','數學系','中國文學系','化學學系','物理學系','經濟學系','資訊管理學系','地球科學學系','電機工程學系','法國語文學系','財務金融學系','藝術學研究所'];
+const demoCourses = ['資料結構','程式設計','資料庫系統','計算機概論','工程數學','英文會話','普通生物學','微積分','線性代數','普通物理','普通化學','統計學','經濟學原理','管理學','大一國文','地球科學概論','天文學導論','日文（一）'];
+const demoInterests = ['羽球','桌遊','咖啡','動漫','攝影','登山','音樂','烘焙','慢跑','電影','語言交換','植物','閱讀','籃球','旅行','手作','志工服務','瑜伽','Kpop','貓咪'];
+const demoAvatars = ['🐼','🐨','🐯','🐸','🐵','🐶','🐹','🐧','🐥','🦉','🐢','🐙','🦄','🐲','🦝','🦔','🦋','🐳'];
+const demoLanguages = [['中文','英文'],['中文','日文'],['中文','韓文'],['英文','西班牙文'],['中文','越南文'],['中文','法文'],['英文','日文'],['中文','印尼文']];
+const addedCandidates = demoNames.map((nickname, i) => {
+  const interests = [...new Set([demoInterests[i % demoInterests.length], demoInterests[(i * 3 + 4) % demoInterests.length], demoInterests[(i * 7 + 9) % demoInterests.length]])];
+  const courses = [...new Set([demoCourses[i % demoCourses.length], demoCourses[(i * 5 + 3) % demoCourses.length], ...(i % 3 === 0 ? [demoCourses[(i * 7 + 8) % demoCourses.length]] : [])])];
+  const privacy = { major: i % 7 === 0 ? 'hidden' : 'verified', year: i % 9 === 0 ? 'hidden' : 'verified', courses: i % 4 === 0 ? 'hidden' : 'verified', interests: i % 8 === 0 ? 'hidden' : 'verified', languages: i % 6 === 0 ? 'hidden' : 'verified', clubs: i % 3 === 0 ? 'hidden' : 'verified', dorm: 'hidden', availability: i % 2 === 0 ? 'hidden' : 'verified', studentType: 'verified', personalityTags: i % 7 === 2 ? 'hidden' : 'verified', appearanceTags: i % 5 === 0 ? 'hidden' : 'verified', mbti: i % 4 === 1 ? 'hidden' : 'verified', zodiac: i % 6 === 2 ? 'hidden' : 'verified', religion: 'hidden', city: i % 4 === 3 ? 'hidden' : 'verified' };
+  return { id: `p${i + 17}`, nickname, avatar: demoAvatars[i % demoAvatars.length], accessory: ['🎧','🧢','🌸','👓','🎀','⭐'][i % 6], major: demoMajors[i % demoMajors.length], year: ['大一','大二','大三','大四','碩士班'][i % 5], interests, personalityTags: [['慢熟','好相處'],['幽默','傾聽者'],['理性','好奇心強'],['熱情','真誠'],['安靜','細節控'],['樂觀','有同理心']][i % 6], appearanceTags: [['休閒風','戴眼鏡'],['運動風','短髮'],['文青風','長髮'],['簡約風','高挑'],['日系穿搭','嬌小']][i % 5], courses, clubs: ['奇幻桌遊社 Fantasy Board Game','登山社 NCU Mountaineering Club','國際親善大使 NCU Student Ambassador','攝影社','羽球社'].slice(i % 5, i % 5 + 2), languages: demoLanguages[i % demoLanguages.length], studentType: i % 6 === 0 ? '外籍生' : '本地生', dorm: ['松苑','男九舍','女三舍','校外住宿'][i % 4], availability: [['週三下午'],['週五晚上'],['週二晚上'],['週六上午']][i % 4], shared: interests.slice(0, 2), gender: ['女性','男性','非二元','自我描述'][i % 4], mbti: ['INFP','ESTJ','ENFP','ISTP','INTJ'][i % 5], zodiac: ['雙魚','獅子','天秤','水瓶','金牛'][i % 5], city: ['桃園市','新北市','台北市','新竹市'][i % 4], religion: ['無宗教','佛教','基督宗教','其他'][i % 4], privacy, avatarBg: ['#dce8cc','#e8ddc9','#d9e7ee','#eee0ef','#f5ded8'][i % 5] };
+});
+initialState.candidates.push(...addedCandidates);
+initialState.requests.push(...addedCandidates.slice(0, 12).map((person, i) => ({ id: `r${i + 4}`, nickname: person.nickname, avatar: person.avatar, major: `${person.privacy.major === 'hidden' ? '科系未公開' : person.major}・${person.privacy.year === 'hidden' ? '年級未公開' : person.year}`, shared: person.privacy.interests === 'hidden' ? [] : person.shared, status: i < 7 ? 'pending' : i < 10 ? 'accepted' : 'declined', age: `${i + 2} 小時前` })));
+initialState.friends.push(...addedCandidates.slice(7, 17).map((person, i) => {
+  const turns = [['你也有修這學期的課嗎？','有，我正在整理課堂筆記，改天可以交流。','好呀，找時間在圖書館一起讀！'],['週末要不要參加社團活動？','聽起來不錯，可以跟我說活動內容嗎？','是輕鬆的桌遊聚會，歡迎一起來。'],['推薦你一間校園附近的咖啡店。','謝謝！最近想找適合讀書的地方。','那家窗邊位子很舒服，下次可以一起去。']][i % 3];
+  const messages = turns.map((text, j) => ({ id: `dm-demo-${i}-${j}`, from: j % 2 === 0 ? 'them' : 'me', text, time: `${10 + j}:${String(12 + i + j * 3).padStart(2, '0')}`, sentAt: Date.now() - (turns.length - j) * 600000 }));
+  return { id: `f${i + 4}`, nickname: person.nickname, avatar: person.avatar, last: turns[turns.length - 1], time: i < 3 ? '今天' : '昨天', unread: i % 4 === 0 ? 1 : 0, messages };
+}));
+const addedActivities = [
+  ['期中微積分共讀','讀書學習','📚','5/22（四）18:30－20:30','總圖 2 樓討論區','整理觀念與例題，歡迎帶問題來。'],['日文會話練習小聚','語言交流','🌏','5/23（五）19:00－20:00','語言中心交誼區','初學者也歡迎，輕鬆練日常會話。'],['新手羽球友善場','運動健身','🏸','5/24（六）14:00－16:00','校內體育館','沒有球拍也可以輪流借用。'],['校園夜景散步團','戶外活動','🏕️','5/24（六）18:30－19:30','中大湖入口集合','慢慢走公共步道，順便拍照。'],['週末桌遊交換桌','興趣交流','🎨','5/25（日）14:00－17:00','學生活動中心公共交誼區','帶一款桌遊來分享，也歡迎直接加入。'],['咖啡與書單交換','美食探索','🍜','5/26（一）16:00－17:00','校園咖啡店公共座位','交換最近讀到的書與咖啡推薦。'],['期末專題互助時段','校園生活','🎓','5/27（二）19:00－21:00','總圖小組討論室','一起腦力激盪，互相給專題建議。'],['志工經驗分享','志工服務','🤝','5/28（三）17:30－18:30','校內社團辦公室公共區','分享服務經驗與近期志工機會。'],['日落攝影散策','戶外活動','🏕️','5/29（四）17:00－18:30','中大湖周邊步道','手機攝影也可以，一起練構圖。'],['輕鬆瑜伽伸展','運動健身','🏸','5/30（五）18:00－19:00','校內草坪公共區','初學友善，請自備瑜伽墊或大毛巾。'],['動漫配樂分享會','興趣交流','🎨','5/31（六）15:00－16:30','學生活動中心討論室','聊喜歡的作品與配樂，避免劇透。']
+];
+initialState.activities.push(...addedActivities.map(([title, category, emoji, date, place, description], i) => {
+  const host = addedCandidates[(i * 3) % addedCandidates.length];
+  const messages = i % 4 === 0 ? [
+    { id: `group-demo-${i}-1`, from: 'member', nickname: host.nickname, avatar: host.avatar, text: `大家好，${title}的資訊整理在這裡，期待一起參加！`, time: '16:20' },
+    { id: `group-demo-${i}-2`, from: 'me', nickname: '小森狐', avatar: '🦊', text: '收到，謝謝發起！我會準時到。', time: '16:34' }
+  ] : [];
+  return { id: `a${i + 4}`, title, category, emoji, date, place, description, members: 3 + i % 7, limit: 8 + i % 5, joined: i % 4 === 0, host: host.nickname, joinMode: i % 2 ? '自由加入' : '審核加入', status: 'open', joinRequests: [], messages };
+}));
+
 const sampleTagProfiles = [
   { interests:['跑咖','動漫','英文對話'], personalityTags:['慢熟','好奇心強','訊息秒回'], appearanceTags:['戴眼鏡','日系穿搭'] },
   { interests:['重訓','羽球','火鍋狂熱'], personalityTags:['人來瘋','靠譜','說走就走'], appearanceTags:['高挑','有在健身','運動風'] },
@@ -75,7 +106,7 @@ const sampleTagProfiles = [
   { interests:['排球','Switch','無糖茶派'], personalityTags:['理性','好相處','早起困難'], appearanceTags:['短髮','運動風'] }
 ];
 initialState.candidates.forEach((person, index) => {
-  const tags = sampleTagProfiles[index % sampleTagProfiles.length];
+  const tags = index >= 16 ? person : sampleTagProfiles[index % sampleTagProfiles.length];
   const genders = ['女性','男性','非二元','女性','男性','自我描述','女性','男性'];
   const religions = ['無宗教','佛教','基督宗教','道教','無宗教','其他'];
   const cities = ['桃園市','新北市','台北市','台中市','新竹市','台南市','高雄市','宜蘭縣'];
@@ -110,6 +141,6 @@ export const themes = {
   dark: { label: '深色', main: '#8bbba3', soft: '#293d35', bg: '#18231f' }
 };
 
-export const avatarOptions = ['🦊', '🐱', '🐻', '🐰', '🐼', '🐨', '🦁', '🐯', '🐸', '🐵'];
-export const accessoryOptions = ['🧢', '🎩', '👒', '👑', '👓', '🥽', '🎧', '🎀', '🧣', '🌸'];
+export const avatarOptions = ['🦊', '🐱', '🐻', '🐰', '🐼', '🐨', '🦁', '🐯', '🐸', '🐵', '🐶', '🐹', '🐧', '🐥', '🦉', '🐢', '🐙', '🦄', '🐲', '🤖'];
+export const accessoryOptions = ['🧢', '🎩', '👒', '👑', '👓', '🥽', '🎧', '🎀', '🧣', '🌸', '🕶️', '🪻', '🌼', '⭐', '🪽', '💐', '🎓', '🪄', '🦋', '💫'];
 export const avatarBackgrounds = ['#dce8cc', '#e8ddc9', '#d9e7ee', '#eee0ef', '#f5ded8', '#d8e2d8', '#f3e6b8', '#26332e'];

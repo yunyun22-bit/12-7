@@ -40,7 +40,10 @@ export const service = {
     const person = repository.state.candidates.find((p) => p.id === id);
     if (!person) throw new Error('找不到這位同學。');
     if (repository.state.outgoingInvites.some((x) => x.personId === id && x.status === 'pending')) throw new Error('你已送出邀請，請等待對方回覆。');
-    repository.state.outgoingInvites.unshift({ id: makeId('i'), personId: id, nickname: person.nickname, avatar: person.avatar, major: `${person.major}・${person.year}`, shared: person.shared, sentAt: Date.now(), status: 'pending' });
+    const major = person.privacy?.major === 'hidden' ? '科系未公開' : person.major;
+    const year = person.privacy?.year === 'hidden' ? '年級未公開' : person.year;
+    const shared = person.privacy?.interests === 'hidden' ? [] : person.shared;
+    repository.state.outgoingInvites.unshift({ id: makeId('i'), personId: id, nickname: person.nickname, avatar: person.avatar, major: `${major}・${year}`, shared, sentAt: Date.now(), status: 'pending' });
     if (!repository.state.dismissed.includes(id)) repository.state.dismissed.push(id);
     repository.save();
   },

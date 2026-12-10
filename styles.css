@@ -501,3 +501,45 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
   .friend-row-options{flex:0 0 28px;width:28px;margin-right:5px}
 }
 @media(max-width:480px){.inbox-head{gap:6px;padding:7px}.inbox-head .inbox-tabs button{font-size:.65rem;padding:8px 3px}.inbox-profile-link{flex-basis:32px;width:32px;height:32px}.inbox-profile-link .avatar{width:27px;height:27px;font-size:.98rem}}@media(max-width:780px){.inbox-panel{overflow-x:hidden}.inbox-item-wrap{overflow:hidden}.friend-row-options{font-size:.7rem;letter-spacing:0}}
+.avatar-preview{touch-action:none}
+.avatar-preview .avatar-accessory{top:var(--accessory-y,22%);left:var(--accessory-x,50%);right:auto;transform:translate(-50%,-50%);cursor:grab;touch-action:none}
+.avatar-preview .avatar-accessory:active{cursor:grabbing}
+.onboarding-card{width:min(100%,820px);max-height:calc(100vh - 36px);overflow:auto;padding:28px}
+.onboarding-card h1{font-size:1.7rem}
+.onboarding-card .stack-form{gap:12px}
+.onboarding-card .stack-form>label{display:grid;gap:6px;font-size:.78rem;font-weight:650}
+.onboarding-card .stack-form>label input,.onboarding-card .stack-form>label select,.onboarding-card .stack-form>label textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:.84rem}
+.onboarding-avatar{display:grid;gap:9px;padding:13px;border:1px solid var(--line);border-radius:14px}
+.onboarding-avatar>strong{font-size:.84rem}
+.onboarding-editor{grid-template-columns:130px minmax(0,1fr);gap:12px}
+.onboarding-editor .avatar-preview{min-height:130px}
+.onboarding-editor .avatar-preview>span{font-size:4.2rem}
+.onboarding-editor .editor-row{grid-template-columns:1fr;gap:6px;padding:2px 0 7px}
+.onboarding-editor .editor-label{display:none}
+.onboarding-editor .emoji-choice-grid{grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
+.onboarding-editor .avatar-option,.onboarding-editor .accessory-option{height:34px;min-width:0;font-size:1.08rem}
+.onboarding-editor .background-choice-grid{grid-template-columns:repeat(8,minmax(0,1fr))}
+@media(max-width:600px){.onboarding-card{padding:20px 16px}.onboarding-editor{grid-template-columns:1fr}.onboarding-editor .avatar-preview{min-height:110px}.onboarding-editor .emoji-choice-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+
+/* First-login avatar setup and draggable accessory placement */
+.avatar-preview{touch-action:none}
+.avatar-preview .avatar-accessory{top:var(--accessory-y,22%);left:var(--accessory-x,50%);right:auto;transform:translate(-50%,-50%);cursor:grab;touch-action:none}
+.avatar-preview .avatar-accessory:active{cursor:grabbing}
+.onboarding-card{width:min(100%,820px);max-height:calc(100vh - 36px);overflow:auto;padding:28px}
+.onboarding-card h1{font-size:1.7rem}
+.onboarding-card .stack-form{gap:12px}
+.onboarding-card .stack-form>label{display:grid;gap:6px;font-size:.78rem;font-weight:650}
+.onboarding-card .stack-form>label input,.onboarding-card .stack-form>label select,.onboarding-card .stack-form>label textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:.84rem}
+.onboarding-avatar{display:grid;gap:9px;padding:13px;border:1px solid var(--line);border-radius:14px}
+.onboarding-avatar>strong{font-size:.84rem}
+.onboarding-editor{grid-template-columns:130px minmax(0,1fr);gap:12px}
+.onboarding-editor .avatar-preview{min-height:130px}
+.onboarding-editor .avatar-preview>span{font-size:4.2rem}
+.onboarding-editor .editor-row{grid-template-columns:1fr;gap:6px;padding:2px 0 7px}
+.onboarding-editor .editor-label{display:none}
+.onboarding-editor .emoji-choice-grid{grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
+.onboarding-editor .avatar-option,.onboarding-editor .accessory-option{height:34px;min-width:0;font-size:1.08rem}
+.onboarding-editor .background-choice-grid{grid-template-columns:repeat(8,minmax(0,1fr))}
+@media(max-width:600px){.onboarding-card{padding:20px 16px}.onboarding-editor{grid-template-columns:1fr}.onboarding-editor .avatar-preview{min-height:110px}.onboarding-editor .emoji-choice-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.sidebar .nav-item:nth-child(-n+2){padding-left:47px}
+.avatar-accessory,.featured-avatar .avatar-accessory,.summary-avatar .avatar-accessory,.modal-avatar .avatar-accessory,.avatar .avatar-accessory{top:var(--accessory-y,22%);left:var(--accessory-x,50%);right:auto;transform:translate(-50%,-50%)}

@@ -22,6 +22,10 @@ export class MockRepository {
       const loaded = JSON.parse(stored);
       const candidateMap = new Map([...structuredClone(initialState.candidates), ...(Array.isArray(loaded.candidates) ? loaded.candidates : [])].map((person) => [person.id, person]));
       const state = { ...structuredClone(initialState), ...loaded, profile: { ...structuredClone(initialState.profile), ...(loaded.profile || {}), privacy: { ...structuredClone(initialState.profile.privacy), ...(loaded.profile?.privacy || {}) } }, candidates: [...candidateMap.values()], outgoingInvites: loaded.outgoingInvites || [] };
+      for (const key of ['requests', 'friends', 'activities']) {
+        const records = new Map([...(initialState[key] || []), ...(Array.isArray(loaded[key]) ? loaded[key] : [])].map((item) => [item.id, item]));
+        state[key] = [...records.values()];
+      }
       delete state.profile.intro;
       delete state.profile.privacy.intro;
       for (const key of ['interests', 'personalityTags', 'appearanceTags']) {
