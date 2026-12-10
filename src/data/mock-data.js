@@ -1,4 +1,4 @@
-import { interestGroups, personalityGroups, appearanceGroups } from './profile-tag-groups.js?v=explore-reminder-accessory-scale-v1-20261210';
+import { interestGroups, personalityGroups, appearanceGroups } from './profile-tag-groups.js?v=profile-editor-runtime-fix-20261210';
 
 export const initialState = {
   session: null,

@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=explore-reminder-accessory-scale-v1-20261210';
+import { initialState } from './mock-data.js?v=profile-editor-runtime-fix-20261210';
 
 const STORAGE_KEY = 'campus-friends-prototype-v1';
 
