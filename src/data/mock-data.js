@@ -1,4 +1,4 @@
-import { interestGroups, personalityGroups, appearanceGroups } from './profile-tag-groups.js?v=registration-verify-volatile-v1-20261210';
+import { interestGroups, personalityGroups, appearanceGroups } from './profile-tag-groups.js?v=explore-reminder-accessory-scale-v1-20261210';
 
 export const initialState = {
   session: null,
@@ -7,7 +7,7 @@ export const initialState = {
     nickname: '', major: '', year: '',
     age: '', gender: '', region: '', studentType: '', courses: [], dorm: '', clubs: [], availability: [], mbti: '', zodiac: '',
     interests: [], languages: [], personalityTags: [], appearanceTags: [], bloodType: '', religion: '', education: '', workField: '', city: '', hometown: '',
-    avatar: '', accessory: '', accessoryPosition: { x: 50, y: 22 }, avatarBg: '', onboardingComplete: false, theme: 'forest', paused: false,
+    avatar: '', accessory: '', accessoryPosition: { x: 50, y: 22 }, accessorySize: 20, avatarBg: '', onboardingComplete: false, theme: 'forest', paused: false,
     privacy: { major: 'verified', year: 'verified', interests: 'verified', languages: 'verified', personalityTags: 'verified', appearanceTags: 'verified', age: 'verified', gender: 'verified', region: 'verified', studentType: 'verified', courses: 'verified', dorm: 'verified', clubs: 'verified', availability: 'verified', mbti: 'verified', zodiac: 'verified', bloodType: 'verified', religion: 'verified', education: 'verified', workField: 'verified', city: 'verified', hometown: 'verified' }, privacyDefaultsVersion: 1
   },
   candidates: [

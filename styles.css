@@ -627,3 +627,12 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 .onboarding-editor .avatar-preview .avatar-accessory{font-size:1.05rem}
 .onboarding-editor .avatar-drag-hint{margin:0;text-align:center;color:var(--muted);font-size:.72rem}
 .onboarding-editor .editor-row{min-width:0;width:100%}
+.avatar-preview .avatar-accessory{font-size:var(--accessory-size,1.45rem)}
+.onboarding-editor .avatar-preview .avatar-accessory{font-size:var(--accessory-size,1.05rem)}
+.avatar .avatar-accessory{font-size:var(--accessory-size,.58em)}
+.featured-avatar .avatar-accessory{font-size:var(--accessory-size,.34em)}
+.summary-avatar .avatar-accessory,.modal-avatar .avatar-accessory{font-size:var(--accessory-size,.52em)}
+.accessory-size-control{display:grid;grid-template-columns:minmax(100px,auto) minmax(0,1fr);align-items:center;gap:12px;padding:9px 11px;border:1px solid var(--line);border-radius:11px;background:var(--surface);font-size:.76rem}
+.accessory-size-control output{font-weight:750;color:var(--brand)}
+.accessory-size-control input[type="range"]{min-width:0;padding:0;border:0;box-shadow:none;accent-color:var(--brand)}
+@media(max-width:600px){.accessory-size-control{grid-template-columns:1fr;gap:5px}.accessory-size-control input[type="range"]{min-height:32px}}
