@@ -341,12 +341,14 @@ function updateCoursePickerResults() {
   const root = document.querySelector('#modal-root');
   const query = root?.querySelector('[data-course-filter="query"]')?.value.trim().toLocaleLowerCase() || '';
   const group = root?.querySelector('[data-course-filter="group"]')?.value || '';
+  const college = root?.querySelector('[data-course-filter="college"]')?.value || '';
   const department = root?.querySelector('[data-course-filter="department"]')?.value || '';
   const kind = root?.querySelector('[data-course-filter="kind"]')?.value || '';
   let count = 0;
   for (const row of root?.querySelectorAll('[data-course-row]') || []) {
+    const colleges = row.dataset.colleges.split('、');
     const departments = row.dataset.departments.split('、');
-    const matches = (!query || row.dataset.search.includes(query)) && (!group || row.dataset.group === group) && (!department || departments.includes(department)) && (!kind || row.dataset.kind === kind);
+    const matches = (!query || row.dataset.search.includes(query)) && (!group || row.dataset.group === group) && (!college || colleges.includes(college)) && (!department || departments.includes(department)) && (!kind || row.dataset.kind === kind);
     row.hidden = !matches;
     if (matches) count++;
   }
@@ -363,6 +365,7 @@ function updateCoursePickerSelectionCount() {
 
 function openCoursePicker(scope, selected = []) {
   const groups = [...new Set(courseCatalog.map((course) => course.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+  const colleges = [...new Set(courseCatalog.flatMap((course) => String(course.college || '').split('、').filter(Boolean)))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
   const departments = [...new Set(courseCatalog.flatMap((course) => course.department.split('、')).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
   const rows = courseCatalog.map((course) => {
     const search = `${course.title} ${course.code} ${course.college} ${course.department} ${course.teachers.join(' ')} ${course.classTimes.join(' ')}`.toLocaleLowerCase();
@@ -370,10 +373,10 @@ function openCoursePicker(scope, selected = []) {
     const details = [course.group, course.department, `${course.credit ?? '—'} 學分`, courseKind, course.teachers.length ? `教師：${course.teachers.join('、')}` : '', course.classTimes.length ? `時段：${course.classTimes.join('、')}` : '未排時段'].filter(Boolean).join('・');
     const value = course.value || course.title;
     const checked = selected.includes(value) || selected.includes(course.title);
-    return `<label class="course-result" data-course-row data-search="${esc(search)}" data-group="${esc(course.group)}" data-departments="${esc(course.department)}" data-kind="${courseKind}"><input type="checkbox" name="course-option" value="${esc(value)}" ${checked ? 'checked' : ''}><span class="course-result-main"><span class="course-result-title"><strong>${esc(course.title)}</strong><small>${esc(course.code)}</small></span><span class="course-result-meta">${esc(details)}</span></span></label>`;
+    return `<label class="course-result" data-course-row data-search="${esc(search)}" data-group="${esc(course.group)}" data-colleges="${esc(course.college)}" data-departments="${esc(course.department)}" data-kind="${courseKind}"><input type="checkbox" name="course-option" value="${esc(value)}" ${checked ? 'checked' : ''}><span class="course-result-main"><span class="course-result-title"><strong>${esc(course.title)}</strong><small>${esc(course.code)}</small></span><span class="course-result-meta">${esc(details)}</span></span></label>`;
   }).join('');
   const source = courseCatalogIsLive ? `中央大學課程資料${courseCatalogUpdatedAt ? `・更新於 ${new Date(courseCatalogUpdatedAt).toLocaleDateString('zh-TW')}` : ''}` : '目前顯示離線示範課程，網路恢復後會自動同步完整清單。';
-  modal('選擇課程', `<div class="course-picker-note">${esc(source)}。以學院、通識課、體育課及必修／選修分類瀏覽；課程包含班別、課號、學分、教師與上課時段。</div><div class="course-filter-grid"><label class="field"><span>課程分類</span><select data-course-filter="group"><option value="">所有分類</option>${groups.map((group) => `<option value="${esc(group)}">${esc(group)}</option>`).join('')}</select></label><label class="field"><span>系所</span><select data-course-filter="department"><option value="">所有系所</option>${departments.map((department) => `<option value="${esc(department)}">${esc(department)}</option>`).join('')}</select></label><label class="field"><span>課程性質</span><select data-course-filter="kind"><option value="">必修與選修</option><option value="必修">必修</option><option value="選修">選修</option></select></label><label class="field"><span>課名、課號、教師或時段</span><input type="search" data-course-filter="query" placeholder="輸入關鍵字" autocomplete="off"></label></div><div class="course-picker-results-head"><strong data-course-result-count>找到 ${courseCatalog.length} 門課程</strong><span data-course-selected-count>已選 ${selected.length} 門</span></div><div class="course-result-list">${rows}</div>`, `<button class="btn outline" data-action="close-modal">取消</button><button class="btn primary" data-action="confirm-course-picker" data-scope="${scope}">完成選擇</button>`);
+  modal('選擇課程', `<div class="course-picker-note">${esc(source)}。以學院、系所、通識課、體育課及必修／選修分類瀏覽；課程包含班別、課號、學分、教師與上課時段。</div><div class="course-filter-grid"><label class="field"><span>課程分類</span><select data-course-filter="group"><option value="">所有分類</option>${groups.map((group) => `<option value="${esc(group)}">${esc(group)}</option>`).join('')}</select></label><label class="field"><span>學院</span><select data-course-filter="college"><option value="">所有學院</option>${colleges.map((college) => `<option value="${esc(college)}">${esc(college)}</option>`).join('')}</select></label><label class="field"><span>系所</span><select data-course-filter="department"><option value="">所有系所</option>${departments.map((department) => `<option value="${esc(department)}">${esc(department)}</option>`).join('')}</select></label><label class="field"><span>課程性質</span><select data-course-filter="kind"><option value="">必修與選修</option><option value="必修">必修</option><option value="選修">選修</option></select></label><label class="field"><span>課名、課號、教師或時段</span><input type="search" data-course-filter="query" placeholder="輸入關鍵字" autocomplete="off"></label></div><div class="course-picker-results-head"><strong data-course-result-count>找到 ${courseCatalog.length} 門課程</strong><span data-course-selected-count>已選 ${selected.length} 門</span></div><div class="course-result-list">${rows}</div>`, `<button class="btn outline" data-action="close-modal">取消</button><button class="btn primary" data-action="confirm-course-picker" data-scope="${scope}">完成選擇</button>`);
   document.querySelector('#modal-root .modal')?.classList.add('course-picker-modal');
 }
 
@@ -1226,6 +1229,18 @@ async function handleAction(action, target) {
       case 'edit-profile-section': editProfileSection(target.dataset.section); break;
       case 'open-personal-setting': personalSettingSection = target.dataset.section; render(); break;
       case 'back-personal-setting': personalSettingSection = ''; render(); break;
+      case 'toggle-profile-sections': {
+        const sections = [...document.querySelectorAll('[data-profile-section]')];
+        const shouldOpen = sections.some((section) => !section.open);
+        for (const section of sections) {
+          section.open = shouldOpen;
+          const label = section.querySelector('.profile-section-toggle-label');
+          if (label) label.textContent = shouldOpen ? '收合編輯' : '展開編輯';
+        }
+        target.setAttribute('aria-expanded', String(shouldOpen));
+        target.textContent = shouldOpen ? '全部收合' : '全部展開';
+        break;
+      }
       case 'profile-card-category': {
         const form = target.closest('#profile-form');
         const category = target.dataset.category;
@@ -1431,7 +1446,7 @@ document.addEventListener('submit', async (event) => {
 });
 
 document.addEventListener('change', (event) => {
-  if (event.target.matches('#modal-root [data-course-filter="group"], #modal-root [data-course-filter="department"], #modal-root [data-course-filter="kind"]')) { updateCoursePickerResults(); return; }
+  if (event.target.matches('#modal-root [data-course-filter="group"], #modal-root [data-course-filter="college"], #modal-root [data-course-filter="department"], #modal-root [data-course-filter="kind"]')) { updateCoursePickerResults(); return; }
   if (event.target.matches('#modal-root input[name="course-option"]')) { updateCoursePickerSelectionCount(); return; }
   if (event.target.matches('#onboarding-form input[name="wizardCourse"]')) {
     const field = event.target.closest('[data-course-field]');

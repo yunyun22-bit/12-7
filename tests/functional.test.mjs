@@ -79,7 +79,7 @@ test('messages send and recall only within five minutes', () => {
   } finally { Date.now = oldNow; }
 });
 
-test('profile privacy and theme persist in the mock repository', () => {
+test('profile privacy and theme update in the mock repository without local persistence', () => {
   verifiedSession();
   service.updateProfile({ nickname: '測試小熊', avatar: '🐻', avatarBg: '#eee0ef' });
   service.updatePrivacy('dorm', 'hidden');
@@ -87,7 +87,7 @@ test('profile privacy and theme persist in the mock repository', () => {
   assert.equal(service.state().profile.nickname, '測試小熊');
   assert.equal(service.state().profile.privacy.dorm, 'hidden');
   assert.equal(service.state().theme, 'violet');
-  assert.ok(localStorage.getItem('campus-friends-prototype-v1'));
+  assert.equal(localStorage.getItem('campus-friends-prototype-v1'), null);
 });
 
 test('campus pickers include the complete unique university catalog snapshot', () => {
@@ -121,7 +121,8 @@ test('profile campus preferences save selectable major and multiple official clu
   assert.match(appSource, /renderChoiceField\(\{ id: 'clubs-profile', kind: 'clubs-profile', name: 'clubs', label: '社團', selected, multiple: true/);
   assert.match(appSource, /data\.getAll\('clubs'\)/);
   assert.match(appSource, /function renderInterestPicker/);
-  assert.match(appSource, /'其他（自行新增）'/);
+  assert.ok(clubs.every((club) => Object.values(clubGroups).flat().includes(club)));
+  assert.match(appSource, /function renderClubPicker\(selected = \[\]\)/);
   assert.match(appSource, /data\.getAll\('interests'\)/);
   assert.doesNotMatch(appSource, /<input name="major"/);
 });
@@ -154,18 +155,18 @@ test('course picker supports searchable local choices by college and title or co
   assert.deepEqual(service.state().profile.courses, ['資料結構', '程式設計']);
 });
 
-test('avatar editor offers ten animal emoji and ten emoji accessories overlaid on the character', () => {
-  assert.deepEqual(avatarOptions, ['🦊', '🐱', '🐻', '🐰', '🐼', '🐨', '🦁', '🐯', '🐸', '🐵']);
-  assert.equal(avatarOptions.length, 10);
-  assert.deepEqual(accessoryOptions, ['🧢', '🎩', '👒', '👑', '👓', '🥽', '🎧', '🎀', '🧣', '🌸']);
-  assert.equal(accessoryOptions.length, 10);
+test('avatar editor offers the full emoji catalog overlaid on the character', () => {
+  assert.equal(avatarOptions.length, 20);
+  assert.equal(new Set(avatarOptions).size, avatarOptions.length);
+  assert.equal(accessoryOptions.length, 20);
+  assert.equal(new Set(accessoryOptions).size, accessoryOptions.length);
 
   const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
   assert.ok(appSource.includes('const avatarCharacter'));
   assert.ok(appSource.includes('class="avatar-accessory"'));
-  assert.ok(appSource.includes('avatarCharacter(p.avatar, p.accessory)'));
+  assert.match(appSource, /avatarCharacter\(p\.avatar, p\.accessory, p\.accessoryPosition/);
   assert.ok(appSource.includes("['無', ...accessoryOptions]"));
-  const editor = appSource.slice(appSource.indexOf('function avatarEditor()'), appSource.indexOf('function renderCampusProfile('));
+  const editor = appSource.slice(appSource.indexOf('function avatarEditor('), appSource.indexOf('function renderCampusProfile('));
   assert.match(editor, /data-action="avatar-option"/);
   assert.match(editor, /data-action="accessory-option"/);
   assert.match(editor, /data-action="avatar-bg"/);
@@ -227,20 +228,20 @@ test('activity capacity has no fixed application ceiling; hosts choose the capac
   assert.throws(() => service.joinActivity(activity.id), /名額已滿/);
 });
 
-test('MBTI and zodiac use categorized single-select modal fields', () => {
+test('profile editor uses categorized single-select MBTI and zodiac fields', () => {
   const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
-  const campusForm = appSource.slice(appSource.indexOf('function renderCampusProfile'), appSource.indexOf('function renderPersonal'));
-  assert.match(campusForm, /kind: 'mbti-profile', name: 'mbti'/);
-  assert.match(campusForm, /kind: 'zodiac-profile', name: 'zodiac'/);
-  assert.doesNotMatch(campusForm, /<select name="(?:mbti|zodiac)"/);
+  const profileEditor = appSource.slice(appSource.indexOf('function renderProfileCardEditor'), appSource.indexOf('function editProfileSection'));
+  assert.match(profileEditor, /kind: 'mbti-profile', name: 'mbti'/);
+  assert.match(profileEditor, /kind: 'zodiac-profile', name: 'zodiac'/);
+  assert.doesNotMatch(profileEditor, /<select name="(?:mbti|zodiac)"/);
   assert.match(appSource, /'分析家 NT': \['INTJ', 'INTP', 'ENTJ', 'ENTP'\]/);
   assert.match(appSource, /'外交家 NF': \['INFJ', 'INFP', 'ENFJ', 'ENFP'\]/);
   assert.match(appSource, /'火象星座': \['牡羊', '獅子', '射手'\]/);
   assert.match(appSource, /'水象星座': \['巨蟹', '天蠍', '雙魚'\]/);
   assert.match(appSource, /'mbti-profile': \{ title: '選擇 MBTI', groups: mbtiGroups, multiple: false/);
   assert.match(appSource, /'zodiac-profile': \{ title: '選擇星座', groups: zodiacGroups, multiple: false/);
-  assert.match(appSource, /mbti: String\(data\.get\('mbti'\) \|\| ''\)/);
-  assert.match(appSource, /zodiac: String\(data\.get\('zodiac'\) \|\| ''\)/);
+  assert.match(appSource, /mbti: \['不知道','其他'\]\.includes\(text\('mbti'\)\) \? text\('mbti'\) : text\('mbti'\)\.toUpperCase\(\)/);
+  assert.match(appSource, /zodiac: text\('zodiac'\)/);
 });
 
 test('report, block, and deletion are local mock actions', () => {
