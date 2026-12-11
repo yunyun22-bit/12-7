@@ -1,4 +1,4 @@
-import { repository } from '../data/data-access.js?v=profile-edit-partial-save-no-pagecount-20261210';
+import { repository } from '../data/data-access.js?v=firebase-onboarding-persistence-20261211';
 
 const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const clock = () => new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -10,6 +10,12 @@ export const service = {
     repository.save();
   },
   setFirebaseSession({ user, status = {} }) {
+    if (repository.state.session?.uid !== user.uid) repository.resetProfile();
+    const savedProfile = status.onboardingProfile;
+    if (savedProfile?.onboardingComplete === true && savedProfile.onboardingVersion === 2) {
+      const { updatedAt, ...profile } = savedProfile;
+      Object.assign(repository.state.profile, profile);
+    }
     repository.state.session = {
       uid: user.uid,
       googleEmail: user.email || '',

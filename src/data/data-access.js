@@ -18,6 +18,10 @@ export class MockRepository {
     window.dispatchEvent(new CustomEvent('appstatechange'));
   }
 
+  resetProfile() {
+    this.state.profile = structuredClone(initialState.profile);
+  }
+
   reset() {
     this.state = structuredClone(initialState);
     try { localStorage.removeItem(STORAGE_KEY); } catch { /* storage may be unavailable */ }

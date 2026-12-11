@@ -60,7 +60,11 @@ export function createFirebaseAuthService() {
         }
         try {
           const ref = firestoreSdk.doc(db, 'studentEmailVerificationChallenges', user.uid);
-          const snapshot = await firestoreSdk.getDoc(ref);
+          const profileRef = firestoreSdk.doc(db, 'userProfiles', user.uid);
+          const [snapshot, profileSnapshot] = await Promise.all([
+            firestoreSdk.getDoc(ref),
+            firestoreSdk.getDoc(profileRef)
+          ]);
           const challenge = snapshot.exists() ? snapshot.data() : {};
           const verified = challenge.status === 'verified';
           onState({
@@ -68,7 +72,8 @@ export function createFirebaseAuthService() {
             status: {
               verified,
               verifiedStudentEmail: verified ? challenge.verifiedStudentEmail : null,
-              pendingStudentEmail: challenge.status === 'pending' ? challenge.pendingStudentEmail : null
+              pendingStudentEmail: challenge.status === 'pending' ? challenge.pendingStudentEmail : null,
+              onboardingProfile: profileSnapshot.exists() ? profileSnapshot.data() : null
             }
           });
         } catch (error) {
@@ -88,6 +93,67 @@ export function createFirebaseAuthService() {
     async signOut() {
       await initialize();
       return auth.signOut();
+    },
+
+    async saveOnboardingProfile(profile) {
+      const { firestoreSdk } = await initialize();
+      const user = auth.currentUser;
+      if (!isGoogleUser(user)) throw new Error('請先使用 Google 帳號登入。');
+
+      const challengeRef = firestoreSdk.doc(db, 'studentEmailVerificationChallenges', user.uid);
+      const challenge = await firestoreSdk.getDoc(challengeRef);
+      if (!challenge.exists() || challenge.data().status !== 'verified') {
+        throw new Error('請先完成學校信箱驗證。');
+      }
+
+      const nickname = String(profile.nickname || '').trim();
+      const major = String(profile.major || '').trim();
+      const year = String(profile.year || '').trim();
+      const gender = String(profile.gender || '').trim();
+      const zodiac = String(profile.zodiac || '').trim();
+      const mbti = String(profile.mbti || '').trim();
+      const religion = String(profile.religion || '').trim();
+      const education = String(profile.education || '').trim();
+      const hometown = String(profile.hometown || '').trim();
+      if (!nickname || nickname.length > 20 || !major || major.length > 100 ||
+          !['大一', '大二', '大三', '大四', '碩士班', '博士班'].includes(year) ||
+          !gender || gender.length > 20 || !zodiac || zodiac.length > 20 ||
+          !mbti || mbti.length > 20 || !religion || religion.length > 50 ||
+          !education || education.length > 30 || !hometown || hometown.length > 30) {
+        throw new Error('請完成所有基本資料欄位。');
+      }
+
+      const position = profile.accessoryPosition || {};
+      const avatar = String(profile.avatar || '');
+      const accessory = String(profile.accessory || '');
+      if (!avatar || !accessory) throw new Error('請選擇一個角色與一個配件。');
+      const userProfile = {
+        onboardingComplete: true,
+        onboardingVersion: 2,
+        nickname,
+        major,
+        year,
+        gender,
+        zodiac,
+        mbti,
+        religion,
+        education,
+        hometown,
+        avatar,
+        accessory,
+        accessoryPosition: {
+          x: Number(position.x ?? 50),
+          y: Number(position.y ?? 22)
+        },
+        accessorySize: Number(profile.accessorySize ?? 20),
+        updatedAt: firestoreSdk.serverTimestamp()
+      };
+      if (/^#[\da-f]{6}$/i.test(String(profile.avatarBg || ''))) {
+        userProfile.avatarBg = String(profile.avatarBg);
+      }
+
+      await firestoreSdk.setDoc(firestoreSdk.doc(db, 'userProfiles', user.uid), userProfile);
+      return userProfile;
     },
 
     async requestStudentEmailVerification(value) {

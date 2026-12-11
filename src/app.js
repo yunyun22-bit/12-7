@@ -1,9 +1,9 @@
-import { service } from './services/app-service.js?v=profile-edit-partial-save-no-pagecount-20261210';
+import { service } from './services/app-service.js?v=firebase-onboarding-persistence-20261211';
 import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=profile-edit-partial-save-no-pagecount-20261210';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js?v=profile-edit-partial-save-no-pagecount-20261210';
-import { createFirebaseAuthService } from './services/firebase-auth-service.js?v=firebase-email-link-verification-20261211';
+import { createFirebaseAuthService } from './services/firebase-auth-service.js?v=firebase-onboarding-persistence-20261211';
 
 const dormOptions = [['女14舍','女14舍'],['國際學舍','國際學舍'],['男11舍','男11舍（115學年為女宿）'],['男5舍','男5舍（研究生宿舍）'],['男6舍','男6舍'],['男7舍','男7舍'],['男13舍','男13舍'],['女1舍','女1舍'],['女3舍','女3舍'],['女2舍','女2舍'],['女4舍','女4舍'],['男3舍','男3舍（115學年為女宿）'],['男9A舍','男9A舍'],['男9B舍','男9B舍'],['男12舍','男12舍'],['曦望居','曦望居'],['中大會館','中大會館'],['外宿','外宿']];
 const dormGroups = { '中央宿舍': dormOptions.filter(([value]) => value !== '外宿').map(([value]) => value), '其他住宿': ['外宿'] };
@@ -90,15 +90,15 @@ const avatarCharacter = (symbol, accessory = '', position = { x: 50, y: 22 }, ac
 const avatar = (symbol, extra = '', accessory = '', position = { x: 50, y: 22 }, accessorySize = 0) => `<span class="avatar ${extra}" aria-hidden="true">${avatarCharacter(symbol, accessory, position, accessorySize)}</span>`;
 const badge = (text, cls = '') => `<span class="badge ${cls}">${esc(text)}</span>`;
 const normalizeCourseTitle = (value) => String(value || '').split('｜')[0].trim();
-function renderChoiceField({ id, kind, name, label, selected = [], multiple = false, placeholder = '請選擇', fullWidth = false, hint = '', tagGroup = '' }) {
+function renderChoiceField({ id, kind, name, label, selected = [], multiple = false, placeholder = '請選擇', fullWidth = false, hint = '', tagGroup = '', required = false }) {
   const values = (Array.isArray(selected) ? selected : selected ? [selected] : []).filter(Boolean);
   const summary = multiple ? (values.length ? `已選 ${values.length} 項` : placeholder) : (values[0] || placeholder);
-  return `<div class="field choice-field ${fullWidth ? 'full-field' : ''}" data-choice-field="${id}" data-choice-multiple="${multiple}" data-choice-name="${name}" data-choice-placeholder="${esc(placeholder)}" ${tagGroup ? `data-tag-group="${esc(tagGroup)}"` : ''}><span class="field-label">${esc(label)}</span><div class="choice-field-control"><button type="button" class="choice-trigger" data-action="open-choice-picker" data-choice="${kind}" data-field-id="${id}" aria-haspopup="dialog"><span data-choice-summary>${esc(summary)}</span><span class="dropdown-chevron" aria-hidden="true"></span></button>${!multiple ? `<button type="button" class="choice-clear" data-action="clear-choice" aria-label="清除${esc(label)}" ${values.length ? '' : 'hidden'}>×</button>` : ''}</div><div class="choice-values" data-choice-values hidden>${values.map((value) => `<input type="hidden" name="${name}" value="${esc(value)}">`).join('')}${!multiple && !values.length ? `<input type="hidden" name="${name}" value="">` : ''}</div><div class="choice-chips" data-choice-chips>${values.map((value) => badge(value, 'sage')).join('')}</div>${hint ? `<span class="field-hint">${esc(hint)}</span>` : ''}</div>`;
+  return `<div class="field choice-field ${fullWidth ? 'full-field' : ''}" data-choice-field="${id}" data-choice-multiple="${multiple}" data-choice-name="${name}" data-choice-placeholder="${esc(placeholder)}" ${required ? 'data-required="true"' : ''} ${tagGroup ? `data-tag-group="${esc(tagGroup)}"` : ''}><span class="field-label">${esc(label)}</span><div class="choice-field-control"><button type="button" class="choice-trigger" data-action="open-choice-picker" data-choice="${kind}" data-field-id="${id}" aria-haspopup="dialog" ${required ? 'aria-required="true"' : ''}><span data-choice-summary>${esc(summary)}</span><span class="dropdown-chevron" aria-hidden="true"></span></button>${!multiple ? `<button type="button" class="choice-clear" data-action="clear-choice" aria-label="清除${esc(label)}" ${values.length ? '' : 'hidden'}>×</button>` : ''}</div><div class="choice-values" data-choice-values hidden>${values.map((value) => `<input type="hidden" name="${name}" value="${esc(value)}">`).join('')}${!multiple && !values.length ? `<input type="hidden" name="${name}" value="">` : ''}</div><div class="choice-chips" data-choice-chips>${values.map((value) => badge(value, 'sage')).join('')}</div>${hint ? `<span class="field-hint">${esc(hint)}</span>` : ''}</div>`;
 }
 
-function renderMajorPicker(selected = '', placeholder = '請選擇科系', scope = 'profile') {
+function renderMajorPicker(selected = '', placeholder = '請選擇科系', scope = 'profile', required = false) {
   const hint = scope === 'search' ? '' : '先選學院，再選系所。';
-  return renderChoiceField({ id: `major-${scope}`, kind: 'major', name: 'major', label: '科系', selected, placeholder, hint });
+  return renderChoiceField({ id: `major-${scope}`, kind: 'major', name: 'major', label: `科系${required ? '（必填）' : ''}`, selected, placeholder, hint, required });
 }
 
 function renderSearchClubPicker(selected = '') {
@@ -415,7 +415,7 @@ function authView() {
       : `<div class="verify-demo"><div class="verify-check">✉</div><div><strong>驗證連結已寄出（模擬）</strong><p>收件地址：${esc(s.pendingStudentEmail)}</p></div><button class="btn small primary" data-action="verify-student">模擬點擊連結</button></div>`;
     return `<main class="auth-wrap"><section class="auth-card verify-card"><div class="brand-mark">✦</div><p class="eyebrow">學生身分驗證</p><h1>再一步，找到校園同好</h1><p class="muted">已使用 <strong>${esc(s.googleEmail)}</strong> 登入。請輸入中央大學學生信箱${firebaseAuth.configured ? '，我們會寄送一次性驗證連結。這不會更改你的 Google 登入帳號。' : '，原型會模擬寄送驗證連結。'}</p><form id="verify-form" class="stack-form"><label for="student-email">中央大學學生信箱</label><div class="input-icon">${icon('✉')}<input id="student-email" name="studentEmail" type="email" required placeholder="name@g.ncu.edu.tw" value="${esc(s.pendingStudentEmail || '')}"></div><p class="field-note">${firebaseAuth.configured ? '只接受 @g.ncu.edu.tw；驗證信由 Firebase Authentication 寄送。' : '尚未設定 Firebase；目前不會寄送真實郵件。'}</p><button class="btn primary full" type="submit">寄送驗證連結</button></form>${pendingNotice}<button class="text-button" data-action="back-google">返回 Google 登入</button></section><p class="auth-foot">僅供互動原型體驗，非校方官方產品</p></main>`;
   }
-  return `<main class="auth-wrap"><section class="auth-card login-card"><div class="brand-mark">NCU</div><p class="eyebrow">註冊／登入</p><h1>在共同生活圈，<br>認識新朋友。</h1><p class="muted">使用 Google 帳號註冊或登入，可選擇個人 Gmail。完成學校信箱驗證後，再開始設定個人資料與虛擬頭貼。</p><div class="auth-visual"><span class="auth-plant">🌿</span><span class="auth-pet">🦊</span><span class="auth-spark">✦</span></div><button class="btn google-btn full" data-action="google-login"><span class="google-g">G</span>使用 Google 註冊／登入</button><p class="fine-print">探索與互動前，仍須先驗證中央大學學生信箱。</p><div class="login-notice">${firebaseAuth.configured ? 'Google 登入已啟用' : 'Firebase 尚未連接；目前使用模擬登入'} · 學生驗證與登入帳號分開</div></section><p class="auth-foot">友誼為主｜匿名頭貼｜由你決定分享哪些資料</p></main>`;
+  return `<main class="auth-wrap"><section class="auth-card login-card"><div class="brand-mark">NCU</div><p class="eyebrow">註冊／登入</p><h1>在共同生活圈，<br>認識新朋友。</h1><p class="muted">使用 Google 帳號註冊或登入，可選擇個人 Gmail。首次完成學校信箱驗證、頭貼與基本資料後，同一帳號就能直接進入首頁。</p><div class="auth-visual"><span class="auth-plant">🌿</span><span class="auth-pet">🦊</span><span class="auth-spark">✦</span></div><button class="btn google-btn full" data-action="google-login"><span class="google-g">G</span>使用 Google 註冊／登入</button><p class="fine-print">探索與互動前，仍須先驗證中央大學學生信箱。</p><div class="login-notice">${firebaseAuth.configured ? 'Google 登入已啟用' : 'Firebase 尚未連接；目前使用模擬登入'} · 學生驗證與登入帳號分開</div></section><p class="auth-foot">友誼為主｜匿名頭貼｜由你決定分享哪些資料</p></main>`;
 }
 
 function onboardingView() {
@@ -427,7 +427,7 @@ function onboardingView() {
   const stepContent = step.type === 'avatar' ? `<section class="onboarding-avatar"><strong>設定虛擬頭貼</strong>${avatarEditor(true)}</section>` : step.type === 'basic' ? renderOnboardingBasicPage(p) : step.type === 'tagMacro' ? renderOnboardingTagMacroPage(step, p) : step.type === 'campus' ? renderOnboardingCampusPage(p) : renderOnboardingOptionPage('語言', '可交流語言', Object.values(languageGroups).flat(), onboardingDraft.languages || p.languages || [], 'languages');
   const title = step.type === 'tagMacro' ? step.major : step.type === 'avatar' ? '頭貼' : step.type === 'basic' ? '個人資料' : step.type === 'campus' ? '校園生活' : '語言';
   const subtitle = step.type === 'tagMacro' ? step.mobileCategoryPage ? '本頁是一個小分類，可選擇多項，也可以先略過。' : '按小分類瀏覽完整選項；不確定的細項可以先略過。' : step.type === 'avatar' ? '選一個角色與一個配件，可拖曳配件調整位置。' : step.type === 'basic' ? '填完基本資料即可先進網站探索；其他內容之後再補充。' : step.type === 'campus' ? '一次設定可交流語言與正在修習的課程。' : '可複選，也能新增自訂選項。';
-  const selectionHint = step.type === 'avatar' ? '角色與配件各選一項。' : step.type === 'basic' ? '個人資料欄位皆為單選。' : step.type === 'tagMacro' ? step.mobileCategoryPage ? '每個小分類都可略過；整體興趣、個性與外表可跨類別複選。' : '小分類可留白；本頁至少選一項，可跨分類複選。' : step.type === 'campus' ? '語言可複選；修課可選一門以上。' : '可複選一項以上，也可自行新增選項。';
+  const selectionHint = step.type === 'avatar' ? '角色與配件各選一項。' : step.type === 'basic' ? '本頁所有欄位皆必填；設定後可在個人資料修改。' : step.type === 'tagMacro' ? step.mobileCategoryPage ? '每個小分類都可略過；整體興趣、個性與外表可跨類別複選。' : '小分類可留白；本頁至少選一項，可跨分類複選。' : step.type === 'campus' ? '語言可複選；修課可選一門以上。' : '可複選一項以上，也可自行新增選項。';
   return `<main class="auth-wrap"><section class="auth-card onboarding-card onboarding-wizard"><div class="brand-mark">NCU</div><p class="eyebrow">學生信箱已驗證 · ${onboardingIsOptional ? '個人資料補充' : '初次設定'}</p><h1>${title}</h1><h2 class="wizard-subtitle">${subtitle}</h2><div class="wizard-page-hints"><p class="wizard-selection-hint">${selectionHint}</p><p class="wizard-privacy-hint">資料後續可自行修改公開範圍。</p></div><form id="onboarding-form" class="stack-form"><section class="wizard-page">${stepContent}</section><div class="wizard-progress"><div><span>設定進度</span></div><progress max="${steps.length}" value="${onboardingStepIndex + 1}"></progress><span class="wizard-step-caption">${percent}%</span></div><footer class="wizard-navigation">${onboardingStepIndex ? '<button class="btn outline" type="button" data-action="onboarding-previous">上一步</button>' : '<span></span>'}${onboardingStepIndex < steps.length - 1 ? '<button class="btn primary" type="button" data-action="onboarding-next">下一步</button>' : '<button class="btn primary" type="submit">完成設定</button>'}</footer></form></section><p class="auth-foot">匿名頭貼與內容可隨時修改</p></main>`;
 }
 
@@ -548,8 +548,10 @@ function scheduleProfileReminder() {
   }, 5 * 60 * 1000);
 }
 
-function enterSiteAfterBasic() {
-  service.updateProfile({ ...(onboardingDraft.basic || {}), onboardingComplete: true, onboardingVersion: 2 });
+async function enterSiteAfterBasic() {
+  const changes = { ...(onboardingDraft.basic || {}), onboardingComplete: true, onboardingVersion: 2 };
+  if (firebaseAuth.configured) await firebaseAuth.saveOnboardingProfile({ ...service.state().profile, ...changes });
+  service.updateProfile(changes);
   onboardingStepIndex = 0;
   onboardingDraft = {};
   onboardingCustomOptions = {};
@@ -780,22 +782,22 @@ function renderPrivacyEditor(p) {
 
 function renderProfileCardEditor(p) {
   return `<form id="profile-form" class="profile-section-body profile-card-editor">
-    <p class="muted small profile-optional-note">名片資料可分區編輯；公開範圍請到「資料公開範圍」設定。</p>
+    <p class="muted small profile-optional-note">必填資料請完整填寫，儲存後可隨時修改；公開範圍請到「資料公開範圍」設定。</p>
     <nav class="profile-card-tabs" role="tablist" aria-label="名片資料類別">
       <button type="button" class="profile-card-tab is-selected" role="tab" aria-selected="true" data-action="profile-card-category" data-category="personal">個人資料</button>
       <button type="button" class="profile-card-tab" role="tab" aria-selected="false" data-action="profile-card-category" data-category="other">其他</button>
     </nav>
     <section class="profile-card-pane form-grid" role="tabpanel" data-profile-pane="personal">
-      <label class="field"><span>匿名暱稱</span><input name="nickname" value="${esc(p.nickname)}" maxlength="20"></label>
-      ${renderMajorPicker(p.major)}
-      <label class="field"><span>年級</span><select name="year"><option value="" selected>請選擇</option>${['大一','大二','大三','大四','碩士班','博士班'].map((x) => `<option ${p.year === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
-      <div class="profile-subsection-title full-field"><strong>個人背景（選填）</strong><span>公開範圍可另外設定</span></div>
-      <label class="field"><span>性別（選填）</span><select name="gender"><option value="">請選擇</option>${['女性','男性','非二元','自我描述'].map((x) => `<option value="${x}" ${p.gender === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
-      ${renderChoiceField({ id: 'zodiac-profile', kind: 'zodiac-profile', name: 'zodiac', label: '星座（選填）', selected: p.zodiac, placeholder: '選擇星座' })}
-      ${renderChoiceField({ id: 'mbti-profile', kind: 'mbti-profile', name: 'mbti', label: 'MBTI（選填）', selected: p.mbti, placeholder: '選擇 MBTI' })}
-      ${renderChoiceField({ id: 'religion-profile', kind: 'religion-profile', name: 'religion', label: '宗教信仰（選填）', selected: p.religion, placeholder: '選擇宗教信仰' })}
-      ${renderChoiceField({ id: 'education-profile', kind: 'education-profile', name: 'education', label: '學歷（選填）', selected: p.education, placeholder: '選擇學歷' })}
-      ${renderChoiceField({ id: 'hometown-profile', kind: 'hometown-profile', name: 'hometown', label: '家鄉（選填）', selected: p.hometown, placeholder: '選擇家鄉' })}
+      <label class="field"><span>匿名暱稱（必填）</span><input name="nickname" value="${esc(p.nickname)}" maxlength="20" required></label>
+      ${renderMajorPicker(p.major, '請選擇科系', 'profile', true)}
+      <label class="field"><span>年級（必填）</span><select name="year" required><option value="" ${p.year ? '' : 'selected'} disabled>請選擇</option>${['大一','大二','大三','大四','碩士班','博士班'].map((x) => `<option value="${x}" ${p.year === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <div class="profile-subsection-title full-field"><strong>個人背景（必填）</strong><span>可在資料公開範圍設定可見對象</span></div>
+      <label class="field"><span>性別（必填）</span><select name="gender" required><option value="" ${p.gender ? '' : 'selected'} disabled>請選擇</option>${['女性','男性','非二元','自我描述'].map((x) => `<option value="${x}" ${p.gender === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      ${renderChoiceField({ id: 'zodiac-profile', kind: 'zodiac-profile', name: 'zodiac', label: '星座（必填）', selected: p.zodiac, placeholder: '選擇星座', hint: '必填' })}
+      ${renderChoiceField({ id: 'mbti-profile', kind: 'mbti-profile', name: 'mbti', label: 'MBTI（必填）', selected: p.mbti, placeholder: '選擇 MBTI', hint: '必填' })}
+      ${renderChoiceField({ id: 'religion-profile', kind: 'religion-profile', name: 'religion', label: '宗教信仰（必填）', selected: p.religion, placeholder: '選擇宗教信仰', hint: '必填' })}
+      ${renderChoiceField({ id: 'education-profile', kind: 'education-profile', name: 'education', label: '學歷（必填）', selected: p.education, placeholder: '選擇學歷', hint: '必填' })}
+      ${renderChoiceField({ id: 'hometown-profile', kind: 'hometown-profile', name: 'hometown', label: '家鄉（必填）', selected: p.hometown, placeholder: '選擇家鄉', hint: '必填' })}
       ${renderLanguagePicker(p.languages)}
     </section>
     <section class="profile-card-pane" role="tabpanel" data-profile-pane="other" hidden>
@@ -1098,7 +1100,10 @@ async function handleAction(action, target) {
       case 'onboarding-next': {
         const step = getOnboardingSteps()[onboardingStepIndex];
         if (!validateOnboardingStep()) break;
-        if (step.type === 'basic' && !onboardingIsOptional) enterSiteAfterBasic();
+        if (step.type === 'basic' && !onboardingIsOptional) {
+          try { await enterSiteAfterBasic(); }
+          catch (error) { toast(error.message || '無法儲存基本資料，請稍後再試。', 'error'); }
+        }
         else { onboardingStepIndex++; render(); }
         break;
       }
@@ -1271,7 +1276,14 @@ async function handleAction(action, target) {
       case 'avatar-option': service.updateProfile({ avatar: target.dataset.value }); render(); break;
       case 'accessory-option': service.updateProfile({ accessory: target.dataset.value }); render(); break;
       case 'avatar-bg': service.updateProfile({ avatarBg: target.dataset.value }); render(); break;
-      case 'save-avatar': toast('虛擬頭貼已儲存'); break;
+      case 'save-avatar':
+        try {
+          if (firebaseAuth.configured && service.state().session?.uid) {
+            await firebaseAuth.saveOnboardingProfile(service.state().profile);
+          }
+          toast('虛擬頭貼已儲存');
+        } catch (error) { toast(error.message || '無法儲存虛擬頭貼，請稍後再試。', 'error'); }
+        break;
       case 'set-theme': service.setTheme(target.dataset.value); toast(`已套用${themes[target.dataset.value].label}主題`); render(); break;
       case 'toggle-pause': service.pauseDiscovery(!service.state().profile.paused); toast(service.state().profile.paused ? '已暫停曝光' : '已恢復曝光'); render(); break;
       case 'resume-discovery': service.pauseDiscovery(false); toast('已恢復推薦與搜尋曝光'); render(); break;
@@ -1391,7 +1403,17 @@ document.addEventListener('submit', async (event) => {
       const [macro, category] = field.dataset.tagGroup.split('::');
       tagSubcategories[macro][category] = [...field.querySelectorAll('[data-choice-values] input')].map((input) => input.value).filter(Boolean);
     });
-    service.updateProfile({ nickname: text('nickname'), major: text('major'), year: text('year'), gender: text('gender'), interests: list('interests'), languages: list('languages'), personalityTags: list('personalityTags'), appearanceTags: list('appearanceTags'), tagSubcategories, mbti: ['不知道','其他'].includes(text('mbti')) ? text('mbti') : text('mbti').toUpperCase(), zodiac: text('zodiac'), religion: text('religion'), education: text('education'), city: '', hometown: text('hometown') });
+    const changes = { nickname: text('nickname'), major: text('major'), year: text('year'), gender: text('gender'), interests: list('interests'), languages: list('languages'), personalityTags: list('personalityTags'), appearanceTags: list('appearanceTags'), tagSubcategories, mbti: ['不知道','其他'].includes(text('mbti')) ? text('mbti') : text('mbti').toUpperCase(), zodiac: text('zodiac'), religion: text('religion'), education: text('education'), city: '', hometown: text('hometown') };
+    const requiredFields = ['nickname','major','year','gender','zodiac','mbti','religion','education','hometown'];
+    if (requiredFields.some((key) => !String(changes[key] || '').trim())) {
+      toast('暱稱、科系、年級、性別、星座、MBTI、宗教信仰、學歷與家鄉皆為必填，請完成後再儲存。', 'error');
+      return;
+    }
+    if (firebaseAuth.configured && service.state().session?.uid) {
+      try { await firebaseAuth.saveOnboardingProfile({ ...service.state().profile, ...changes }); }
+      catch (error) { toast(error.message || '無法儲存基本資料，請稍後再試。', 'error'); return; }
+    }
+    service.updateProfile(changes);
     toast('個人資料已儲存'); if (form.closest('#modal-root')) closeModal(); render();
   }
   if (form.id === 'campus-profile-form') {

@@ -5,6 +5,7 @@ service cloud.firestore {
     // Assumed data model
     //
     // users/{uid}: legacy Admin-only record; the owner may read their own doc.
+    // userProfiles/{uid}: minimal onboarding profile for the verified Google owner.
     //
     // studentEmailVerificationChallenges/{uid}:
     //   uid: string, immutable Firebase Google UID (1-128 safe characters)
@@ -36,10 +37,15 @@ service cloud.firestore {
       return isGoogleUser() && request.auth.uid == uid;
     }
 
+    function isVerifiedGoogleOwner(uid) {
+      let challengePath = /databases/$(database)/documents/studentEmailVerificationChallenges/$(uid);
+      return isGoogleOwner(uid) && exists(challengePath) &&
+        get(challengePath).data.status == 'verified';
+    }
+
     function isEmailLinkUser() {
-      // Firebase uses the password provider for Email Link sign-in. The app
-      // keeps password-based sign-in disabled, so Google alone cannot verify
-      // a school address even when that Google account uses the same email.
+      // Firebase identifies Email Link with the 'password' provider. The website
+      // exposes Google for normal login and uses Email Link only for verification.
       return isSignedIn() &&
         request.auth.token.firebase.sign_in_provider == 'password';
     }
@@ -52,6 +58,41 @@ service cloud.firestore {
     function isValidStudentEmail(email) {
       return email is string && email.size() <= 254 &&
         email.matches('^[A-Za-z0-9._%+-]+@g\\.ncu\\.edu\\.tw$');
+    }
+
+    function isValidUserProfile(data) {
+      return data is map &&
+        data.keys().hasOnly([
+          'onboardingComplete', 'onboardingVersion', 'nickname', 'major', 'year',
+          'gender', 'zodiac', 'mbti', 'religion', 'education', 'hometown',
+          'avatar', 'accessory', 'accessoryPosition', 'accessorySize', 'avatarBg', 'updatedAt'
+        ]) &&
+        data.keys().hasAll([
+          'onboardingComplete', 'onboardingVersion', 'nickname', 'major', 'year',
+          'gender', 'zodiac', 'mbti', 'religion', 'education', 'hometown',
+          'avatar', 'accessory', 'accessoryPosition', 'accessorySize', 'updatedAt'
+        ]) &&
+        data.onboardingComplete == true && data.onboardingVersion == 2 &&
+        data.nickname is string && data.nickname.size() > 0 && data.nickname.size() <= 80 &&
+        data.major is string && data.major.size() > 0 && data.major.size() <= 100 &&
+        data.year in ['大一', '大二', '大三', '大四', '碩士班', '博士班'] &&
+        data.gender is string && data.gender.size() > 0 && data.gender.size() <= 20 &&
+        data.zodiac is string && data.zodiac.size() > 0 && data.zodiac.size() <= 20 &&
+        data.mbti is string && data.mbti.size() > 0 && data.mbti.size() <= 20 &&
+        data.religion is string && data.religion.size() > 0 && data.religion.size() <= 50 &&
+        data.education is string && data.education.size() > 0 && data.education.size() <= 30 &&
+        data.hometown is string && data.hometown.size() > 0 && data.hometown.size() <= 30 &&
+        data.avatar is string && data.avatar.size() > 0 && data.avatar.size() <= 64 &&
+        data.accessory is string && data.accessory.size() > 0 && data.accessory.size() <= 64 &&
+        data.accessoryPosition is map &&
+        data.accessoryPosition.keys().hasOnly(['x', 'y']) &&
+        data.accessoryPosition.keys().hasAll(['x', 'y']) &&
+        data.accessoryPosition.x is number && data.accessoryPosition.x >= 0 && data.accessoryPosition.x <= 100 &&
+        data.accessoryPosition.y is number && data.accessoryPosition.y >= 0 && data.accessoryPosition.y <= 100 &&
+        data.accessorySize is number && data.accessorySize >= 12 && data.accessorySize <= 42 &&
+        (!('avatarBg' in data) ||
+          (data.avatarBg is string && data.avatarBg.matches('^#[A-Fa-f0-9]{6}$'))) &&
+        data.updatedAt is timestamp;
     }
 
     function isVerifiedSchoolEmailUser() {
@@ -143,6 +184,14 @@ service cloud.firestore {
       // Private legacy records are readable only by their Google account owner.
       allow get: if isGoogleOwner(uid);
       allow list, create, update, delete: if false;
+    }
+
+    match /userProfiles/{uid} {
+      allow get: if isGoogleOwner(uid);
+      allow list, delete: if false;
+      allow create, update: if isVerifiedGoogleOwner(uid) &&
+        isValidUserProfile(request.resource.data) &&
+        request.resource.data.updatedAt == request.time;
     }
 
     match /studentEmailVerificationChallenges/{uid} {
