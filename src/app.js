@@ -557,7 +557,7 @@ function shell(content, active) {
   const state = service.state();
   const unread = state.friends.reduce((n, f) => n + (f.unread || 0), 0);
   const pending = state.requests.filter((r) => r.status === 'pending').length;
-  return `<div class="app-shell"><aside class="sidebar"><a class="brand" href="#" data-nav="explore"><span class="brand-icon">✦</span><span>校園交友</span></a><nav class="side-nav">${navItem('explore', '探索', '', active, pending)}${navItem('search', '搜尋', '', active)}${navItem('activities', '揪團', '♧', active)}${navItem('messages', '訊息', '▱', active, unread)}${navItem('personal', '個人', '◉', active)}</nav></aside><main class="main-area"><header class="topbar"><button class="mobile-brand" data-nav="explore"><span class="brand-icon">NCU</span>校園交友</button><div class="crumb">${active === 'requests' ? '探索 / 想認識我' : ({ explore: '探索', search: '條件搜尋', activities: '校園揪團', messages: '好友訊息', personal: '個人設定' }[active] || '探索')}</div><div class="top-actions"><button class="btn soft small topbar-invites" data-action="open-requests" aria-label="想認識我">✉${pending ? `<i>${pending}</i>` : ''}</button><span class="verified-pill">✓ 學生信箱已驗證</span><button class="topbar-profile-link" type="button" data-nav="personal" aria-label="前往個人資料" title="個人資料">${avatar(state.profile.avatar, 'mini-avatar', state.profile.accessory, state.profile.accessoryPosition, state.profile.accessorySize)}</button></div></header><section class="page-content">${content}</section><footer class="app-footer"><span>互動原型</span><span>所有人物與內容均為虛構資料</span></footer></main><nav class="mobile-nav">${navItem('explore', '探索', '⌖', active, pending)}${navItem('search', '搜尋', '⌕', active)}${navItem('activities', '揪團', '♧', active)}${navItem('messages', '訊息', '▱', active, unread)}${navItem('personal', '個人', '◉', active)}</nav><div id="modal-root"></div></div>`;
+  return `<div class="app-shell ${active === 'personal' ? 'personal-view' : ''}"><aside class="sidebar"><a class="brand" href="#" data-nav="explore"><span class="brand-icon">✦</span><span>校園交友</span></a><nav class="side-nav">${navItem('explore', '探索', '', active, pending)}${navItem('search', '搜尋', '', active)}${navItem('activities', '揪團', '♧', active)}${navItem('messages', '訊息', '▱', active, unread)}${navItem('personal', '個人', '◉', active)}</nav></aside><main class="main-area"><header class="topbar"><button class="mobile-brand" data-nav="explore"><span class="brand-icon">NCU</span>校園交友</button><div class="crumb">${active === 'requests' ? '探索 / 想認識我' : ({ explore: '探索', search: '條件搜尋', activities: '校園揪團', messages: '好友訊息', personal: '個人設定' }[active] || '探索')}</div><div class="top-actions"><button class="btn soft small topbar-invites" data-action="open-requests" aria-label="想認識我">✉${pending ? `<i>${pending}</i>` : ''}</button><span class="verified-pill">✓ 學生信箱已驗證</span><button class="topbar-profile-link" type="button" data-nav="personal" aria-label="前往個人資料" title="個人資料">${avatar(state.profile.avatar, 'mini-avatar', state.profile.accessory, state.profile.accessoryPosition, state.profile.accessorySize)}</button></div></header><section class="page-content">${content}</section><footer class="app-footer"><span>互動原型</span><span>所有人物與內容均為虛構資料</span></footer></main><nav class="mobile-nav">${navItem('explore', '探索', '⌖', active, pending)}${navItem('search', '搜尋', '⌕', active)}${navItem('activities', '揪團', '♧', active)}${navItem('messages', '訊息', '▱', active, unread)}${navItem('personal', '個人', '◉', active)}</nav><div id="modal-root"></div></div>`;
 }
 
 function isPeerFieldPublic(person, key) { return person.privacy?.[key] !== 'hidden'; }
@@ -774,7 +774,37 @@ function renderPrivacyEditor(p) {
 }
 
 function renderProfileCardEditor(p) {
-  return `<form id="profile-form" class="profile-section-body"><p class="muted small profile-optional-note">可以先修改想更新的欄位，其他資料之後再補。興趣、個性、外表標籤可跨小分類複選，也能自行新增；公開範圍請到「資料公開範圍」設定。</p><div class="form-grid"><label class="field"><span>匿名暱稱</span><input name="nickname" value="${esc(p.nickname)}" maxlength="20"></label>${renderMajorPicker(p.major)}<label class="field"><span>年級</span><select name="year"><option value="" selected>請選擇</option>${['大一','大二','大三','大四','碩士班','博士班'].map((x) => `<option ${p.year === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><div class="profile-subsection-title full-field"><strong>基本背景（選填）</strong><span>公開範圍可另外設定</span></div><label class="field"><span>性別（選填）</span><select name="gender"><option value="">請選擇</option>${['女性','男性','非二元','自我描述'].map((x) => `<option value="${x}" ${p.gender === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>${renderChoiceField({ id: 'zodiac-profile', kind: 'zodiac-profile', name: 'zodiac', label: '星座（選填）', selected: p.zodiac, placeholder: '選擇星座' })}${renderChoiceField({ id: 'mbti-profile', kind: 'mbti-profile', name: 'mbti', label: 'MBTI（選填）', selected: p.mbti, placeholder: '選擇 MBTI' })}${renderChoiceField({ id: 'religion-profile', kind: 'religion-profile', name: 'religion', label: '宗教信仰（選填）', selected: p.religion, placeholder: '選擇宗教信仰' })}${renderChoiceField({ id: 'education-profile', kind: 'education-profile', name: 'education', label: '學歷（選填）', selected: p.education, placeholder: '選擇學歷' })}${renderChoiceField({ id: 'hometown-profile', kind: 'hometown-profile', name: 'hometown', label: '家鄉（選填）', selected: p.hometown, placeholder: '選擇家鄉' })}${renderTagEditorGroup('興趣與生活', '🥤', 'interest-tag', renderInterestPicker(p.interests))}${renderLanguagePicker(p.languages)}${renderTagEditorGroup('個性與相處', '💬', 'personality-tag', renderTagGroups({ prefix: 'personality', name: 'personalityTags', groups: personalityGroups, selected: p.personalityTags || [], savedGroups: p.tagSubcategories?.personalityTags, macro: 'personalityTags' }))}${renderTagEditorGroup('外表與穿搭', '✨', 'appearance-tag', renderTagGroups({ prefix: 'appearance', name: 'appearanceTags', groups: appearanceGroups, selected: p.appearanceTags || [], savedGroups: p.tagSubcategories?.appearanceTags, macro: 'appearanceTags' }))}<div class="profile-edit-actions"><button class="btn primary" type="submit">儲存名片資料</button></div></div></form>`;
+  return `<form id="profile-form" class="profile-section-body profile-card-editor">
+    <p class="muted small profile-optional-note">名片資料可分區編輯；公開範圍請到「資料公開範圍」設定。</p>
+    <nav class="profile-card-tabs" role="tablist" aria-label="名片資料類別">
+      <button type="button" class="profile-card-tab is-selected" role="tab" aria-selected="true" data-action="profile-card-category" data-category="personal">個人資料</button>
+      <button type="button" class="profile-card-tab" role="tab" aria-selected="false" data-action="profile-card-category" data-category="other">其他</button>
+    </nav>
+    <section class="profile-card-pane form-grid" role="tabpanel" data-profile-pane="personal">
+      <label class="field"><span>匿名暱稱</span><input name="nickname" value="${esc(p.nickname)}" maxlength="20"></label>
+      ${renderMajorPicker(p.major)}
+      <label class="field"><span>年級</span><select name="year"><option value="" selected>請選擇</option>${['大一','大二','大三','大四','碩士班','博士班'].map((x) => `<option ${p.year === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <div class="profile-subsection-title full-field"><strong>個人背景（選填）</strong><span>公開範圍可另外設定</span></div>
+      <label class="field"><span>性別（選填）</span><select name="gender"><option value="">請選擇</option>${['女性','男性','非二元','自我描述'].map((x) => `<option value="${x}" ${p.gender === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      ${renderChoiceField({ id: 'zodiac-profile', kind: 'zodiac-profile', name: 'zodiac', label: '星座（選填）', selected: p.zodiac, placeholder: '選擇星座' })}
+      ${renderChoiceField({ id: 'mbti-profile', kind: 'mbti-profile', name: 'mbti', label: 'MBTI（選填）', selected: p.mbti, placeholder: '選擇 MBTI' })}
+      ${renderChoiceField({ id: 'religion-profile', kind: 'religion-profile', name: 'religion', label: '宗教信仰（選填）', selected: p.religion, placeholder: '選擇宗教信仰' })}
+      ${renderChoiceField({ id: 'education-profile', kind: 'education-profile', name: 'education', label: '學歷（選填）', selected: p.education, placeholder: '選擇學歷' })}
+      ${renderChoiceField({ id: 'hometown-profile', kind: 'hometown-profile', name: 'hometown', label: '家鄉（選填）', selected: p.hometown, placeholder: '選擇家鄉' })}
+      ${renderLanguagePicker(p.languages)}
+    </section>
+    <section class="profile-card-pane" role="tabpanel" data-profile-pane="other" hidden>
+      <nav class="profile-card-subtabs" role="tablist" aria-label="其他名片資料">
+        <button type="button" class="profile-card-subtab is-selected" role="tab" aria-selected="true" data-action="profile-card-subcategory" data-category="interests">興趣</button>
+        <button type="button" class="profile-card-subtab" role="tab" aria-selected="false" data-action="profile-card-subcategory" data-category="appearance">外貌</button>
+        <button type="button" class="profile-card-subtab" role="tab" aria-selected="false" data-action="profile-card-subcategory" data-category="personality">個性</button>
+      </nav>
+      <div class="profile-card-other-pane" data-profile-other-pane="interests">${renderTagEditorGroup('興趣', '🥤', 'interest-tag', renderInterestPicker(p.interests))}</div>
+      <div class="profile-card-other-pane" data-profile-other-pane="appearance" hidden>${renderTagEditorGroup('外貌', '✨', 'appearance-tag', renderTagGroups({ prefix: 'appearance', name: 'appearanceTags', groups: appearanceGroups, selected: p.appearanceTags || [], savedGroups: p.tagSubcategories?.appearanceTags, macro: 'appearanceTags' }))}</div>
+      <div class="profile-card-other-pane" data-profile-other-pane="personality" hidden>${renderTagEditorGroup('個性', '💬', 'personality-tag', renderTagGroups({ prefix: 'personality', name: 'personalityTags', groups: personalityGroups, selected: p.personalityTags || [], savedGroups: p.tagSubcategories?.personalityTags, macro: 'personalityTags' }))}</div>
+    </section>
+    <div class="profile-edit-actions"><button class="btn primary" type="submit">儲存名片資料</button></div>
+  </form>`;
 }
 
 function editProfileSection(section) {
@@ -1178,6 +1208,28 @@ function handleAction(action, target) {
       case 'edit-profile-section': editProfileSection(target.dataset.section); break;
       case 'open-personal-setting': personalSettingSection = target.dataset.section; render(); break;
       case 'back-personal-setting': personalSettingSection = ''; render(); break;
+      case 'profile-card-category': {
+        const form = target.closest('#profile-form');
+        const category = target.dataset.category;
+        form?.querySelectorAll('[data-action="profile-card-category"]').forEach((button) => {
+          const selected = button.dataset.category === category;
+          button.classList.toggle('is-selected', selected);
+          button.setAttribute('aria-selected', String(selected));
+        });
+        form?.querySelectorAll('[data-profile-pane]').forEach((pane) => { pane.hidden = pane.dataset.profilePane !== category; });
+        break;
+      }
+      case 'profile-card-subcategory': {
+        const form = target.closest('#profile-form');
+        const category = target.dataset.category;
+        form?.querySelectorAll('[data-action="profile-card-subcategory"]').forEach((button) => {
+          const selected = button.dataset.category === category;
+          button.classList.toggle('is-selected', selected);
+          button.setAttribute('aria-selected', String(selected));
+        });
+        form?.querySelectorAll('[data-profile-other-pane]').forEach((pane) => { pane.hidden = pane.dataset.profileOtherPane !== category; });
+        break;
+      }
       case 'view-profile': showProfile(id); break;
       case 'activity-filter': activityFilter = target.dataset.value; render(); break;
       case 'create-activity': createActivityModal(); break;

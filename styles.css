@@ -564,6 +564,15 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 .personal-setting-link>b{font-size:1.35rem;font-weight:400;color:var(--muted)}
 .personal-setting-link:hover strong{color:var(--brand)}
 .personal-setting-detail{max-width:980px;display:grid;gap:14px}
+.app-shell.personal-view>.main-area>.topbar{display:none}
+.profile-card-editor{display:grid;gap:16px}
+.profile-card-tabs,.profile-card-subtabs{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.profile-card-tab,.profile-card-subtab{padding:10px 15px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font:inherit;font-size:.84rem;font-weight:650;cursor:pointer}
+.profile-card-tab.is-selected,.profile-card-subtab.is-selected{border-bottom-color:var(--brand);color:var(--brand)}
+.profile-card-pane[hidden],.profile-card-other-pane[hidden]{display:none!important}
+.profile-card-pane[data-profile-pane="other"]{min-width:0}
+.profile-card-subtabs{margin-bottom:14px}
+.profile-card-other-pane{display:grid;gap:12px}
 .profile-edit-actions{display:flex;justify-content:flex-end;margin-top:16px}
 .back-link{margin-bottom:10px}
 .wizard-navigation{display:flex;justify-content:space-between;gap:12px;position:sticky;bottom:0;padding:12px 0 2px;background:var(--surface)}
