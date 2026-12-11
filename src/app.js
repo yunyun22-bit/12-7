@@ -411,9 +411,9 @@ function authView() {
   const s = service.state().session;
   if (s?.googleEmail && !s.verified) {
     const pendingNotice = !s.pendingStudentEmail ? '' : firebaseAuth.configured
-      ? `<div class="verify-demo"><div class="verify-check">✉</div><div><strong>驗證信已寄出</strong><p>收件地址：${esc(s.pendingStudentEmail)}；請在 30 分鐘內點擊信中連結。</p></div></div>`
+      ? `<div class="verify-demo"><div class="verify-check">✉</div><div><strong>驗證信已寄出</strong><p>收件地址：${esc(s.pendingStudentEmail)}；點擊信中連結完成驗證，再次使用 Google 登入。</p></div></div>`
       : `<div class="verify-demo"><div class="verify-check">✉</div><div><strong>驗證連結已寄出（模擬）</strong><p>收件地址：${esc(s.pendingStudentEmail)}</p></div><button class="btn small primary" data-action="verify-student">模擬點擊連結</button></div>`;
-    return `<main class="auth-wrap"><section class="auth-card verify-card"><div class="brand-mark">✦</div><p class="eyebrow">學生身分驗證</p><h1>再一步，找到校園同好</h1><p class="muted">已使用 <strong>${esc(s.googleEmail)}</strong> 登入。請輸入中央大學學生信箱${firebaseAuth.configured ? '，我們會寄送一次性驗證連結。這不會更改你的 Google 登入帳號。' : '，原型會模擬寄送驗證連結。'}</p><form id="verify-form" class="stack-form"><label for="student-email">中央大學學生信箱</label><div class="input-icon">${icon('✉')}<input id="student-email" name="studentEmail" type="email" required placeholder="name@g.ncu.edu.tw" value="${esc(s.pendingStudentEmail || '')}"></div><p class="field-note">${firebaseAuth.configured ? '目前允許的學生信箱網域由 Firebase Functions 設定。' : '尚未設定 Firebase；目前不會寄送真實郵件。'}</p><button class="btn primary full" type="submit">寄送驗證連結</button></form>${pendingNotice}<button class="text-button" data-action="back-google">返回 Google 登入</button></section><p class="auth-foot">僅供互動原型體驗，非校方官方產品</p></main>`;
+    return `<main class="auth-wrap"><section class="auth-card verify-card"><div class="brand-mark">✦</div><p class="eyebrow">學生身分驗證</p><h1>再一步，找到校園同好</h1><p class="muted">已使用 <strong>${esc(s.googleEmail)}</strong> 登入。請輸入中央大學學生信箱${firebaseAuth.configured ? '，我們會寄送一次性驗證連結。這不會更改你的 Google 登入帳號。' : '，原型會模擬寄送驗證連結。'}</p><form id="verify-form" class="stack-form"><label for="student-email">中央大學學生信箱</label><div class="input-icon">${icon('✉')}<input id="student-email" name="studentEmail" type="email" required placeholder="name@g.ncu.edu.tw" value="${esc(s.pendingStudentEmail || '')}"></div><p class="field-note">${firebaseAuth.configured ? '只接受 @g.ncu.edu.tw；驗證信由 Firebase Authentication 寄送。' : '尚未設定 Firebase；目前不會寄送真實郵件。'}</p><button class="btn primary full" type="submit">寄送驗證連結</button></form>${pendingNotice}<button class="text-button" data-action="back-google">返回 Google 登入</button></section><p class="auth-foot">僅供互動原型體驗，非校方官方產品</p></main>`;
   }
   return `<main class="auth-wrap"><section class="auth-card login-card"><div class="brand-mark">NCU</div><p class="eyebrow">註冊／登入</p><h1>在共同生活圈，<br>認識新朋友。</h1><p class="muted">使用 Google 帳號註冊或登入，可選擇個人 Gmail。完成學校信箱驗證後，再開始設定個人資料與虛擬頭貼。</p><div class="auth-visual"><span class="auth-plant">🌿</span><span class="auth-pet">🦊</span><span class="auth-spark">✦</span></div><button class="btn google-btn full" data-action="google-login"><span class="google-g">G</span>使用 Google 註冊／登入</button><p class="fine-print">探索與互動前，仍須先驗證中央大學學生信箱。</p><div class="login-notice">${firebaseAuth.configured ? 'Google 登入已啟用' : 'Firebase 尚未連接；目前使用模擬登入'} · 學生驗證與登入帳號分開</div></section><p class="auth-foot">友誼為主｜匿名頭貼｜由你決定分享哪些資料</p></main>`;
 }
@@ -1347,7 +1347,17 @@ document.addEventListener('submit', async (event) => {
         toast('模擬驗證連結已寄出');
       }
       render();
-    } catch (e) { toast(e.message || '無法寄送驗證信，請稍後再試。', 'error'); }
+      } catch (e) {
+        const code = String(e.code || '');
+        const message = code === 'auth/operation-not-allowed'
+          ? 'Firebase 尚未啟用 Email Link 登入，請確認 Authentication 設定。'
+          : code === 'auth/too-many-requests'
+            ? '寄送次數過多，請稍後再試。'
+            : code.includes('permission-denied')
+              ? 'Firebase Firestore 規則拒絕這項驗證操作，請稍後再試。'
+              : e.message || '無法寄送驗證連結，請稍後再試。';
+        toast(message, 'error');
+      }
     return;
   }
   if (form.id === 'onboarding-form') {
@@ -1479,7 +1489,7 @@ async function initializeFirebaseAuth() {
   if (!firebaseAuth.configured) return;
   try {
     const verification = await firebaseAuth.consumeStudentVerificationLink();
-    if (verification?.verified) toast('學生信箱驗證完成');
+    if (verification?.verified) toast('學校信箱已驗證，請再次使用 Google 登入');
     await firebaseAuth.subscribe((authState) => {
       if (!authState) {
         service.signOut();

@@ -1,17 +1,172 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() {
+    // ===============================================================
+    // Assumed data model
+    //
+    // users/{uid}: legacy Admin-only record; the owner may read their own doc.
+    //
+    // studentEmailVerificationChallenges/{uid}:
+    //   uid: string, immutable Firebase Google UID (1-128 safe characters)
+    //   status: 'pending' | 'verified'
+    //   pendingStudentEmail: string, @g.ncu.edu.tw, max 254 chars
+    //   createdAt, updatedAt: immutable/validated Firestore timestamps
+    //   verifiedStudentEmail: string, present only when verified
+    //   verifiedAt: timestamp, present only when verified
+    //
+    // studentEmailClaims/{email}:
+    //   uid, challengeId: same immutable Firebase Google UID
+    //   verifiedAt: server timestamp
+    //   Email is the document ID; clients can read only their own claim.
+    //
+    // All other collections, including legacy mail and token collections,
+    // remain closed to clients. Admin SDK code bypasses these rules.
+    // ===============================================================
+
+    function isSignedIn() {
       return request.auth != null;
     }
 
+    function isGoogleUser() {
+      return isSignedIn() &&
+        request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function isGoogleOwner(uid) {
+      return isGoogleUser() && request.auth.uid == uid;
+    }
+
+    function isEmailLinkUser() {
+      // Firebase uses the password provider for Email Link sign-in. The app
+      // keeps password-based sign-in disabled, so Google alone cannot verify
+      // a school address even when that Google account uses the same email.
+      return isSignedIn() &&
+        request.auth.token.firebase.sign_in_provider == 'password';
+    }
+
+    function isValidUid(uid) {
+      return uid is string && uid.size() > 0 && uid.size() <= 128 &&
+        uid.matches('^[A-Za-z0-9_-]+$');
+    }
+
+    function isValidStudentEmail(email) {
+      return email is string && email.size() <= 254 &&
+        email.matches('^[A-Za-z0-9._%+-]+@g\\.ncu\\.edu\\.tw$');
+    }
+
+    function isVerifiedSchoolEmailUser() {
+      return isEmailLinkUser() &&
+        request.auth.token.email_verified == true &&
+        isValidStudentEmail(request.auth.token.email);
+    }
+
+    // Validator called on every create and update of a challenge document.
+    function isValidChallenge(data, uid) {
+      return data is map &&
+        data.keys().hasOnly([
+          'uid', 'status', 'pendingStudentEmail', 'createdAt', 'updatedAt',
+          'verifiedStudentEmail', 'verifiedAt'
+        ]) &&
+        data.keys().hasAll([
+          'uid', 'status', 'pendingStudentEmail', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidUid(uid) && data.uid is string && data.uid == uid &&
+        data.status in ['pending', 'verified'] &&
+        isValidStudentEmail(data.pendingStudentEmail) &&
+        data.createdAt is timestamp && data.updatedAt is timestamp &&
+        (
+          (data.status == 'pending' &&
+            !('verifiedStudentEmail' in data) && !('verifiedAt' in data)) ||
+          (data.status == 'verified' &&
+            data.verifiedStudentEmail is string &&
+            data.verifiedStudentEmail == data.pendingStudentEmail &&
+            data.verifiedAt is timestamp)
+        );
+    }
+
+    function isGooglePendingResend(uid) {
+      return isGoogleOwner(uid) &&
+        resource.data.status == 'pending' &&
+        request.resource.data.status == 'pending' &&
+        isValidChallenge(request.resource.data, uid) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['pendingStudentEmail', 'updatedAt']) &&
+        request.resource.data.updatedAt == request.time &&
+        request.time > resource.data.updatedAt + duration.value(60, 's');
+    }
+
+    function hasClaimAfter(uid, email) {
+      let claimPath = /databases/$(database)/documents/studentEmailClaims/$(email);
+      return existsAfter(claimPath) &&
+        getAfter(claimPath).data.uid == uid &&
+        getAfter(claimPath).data.challengeId == uid;
+    }
+
+    function isEmailLinkCompletion(uid) {
+      return isVerifiedSchoolEmailUser() &&
+        resource.data.status == 'pending' &&
+        request.auth.token.email == resource.data.pendingStudentEmail &&
+        isValidChallenge(request.resource.data, uid) &&
+        request.resource.data.status == 'verified' &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.pendingStudentEmail == resource.data.pendingStudentEmail &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == resource.data.updatedAt &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'verifiedStudentEmail', 'verifiedAt']) &&
+        request.resource.data.verifiedStudentEmail == resource.data.pendingStudentEmail &&
+        request.resource.data.verifiedAt == request.time &&
+        hasClaimAfter(uid, resource.data.pendingStudentEmail);
+    }
+
+    // Validator for studentEmailClaims documents. Claims are immutable.
+    function isValidClaim(data, email) {
+      return data is map &&
+        data.keys().hasOnly(['uid', 'challengeId', 'verifiedAt']) &&
+        data.keys().hasAll(['uid', 'challengeId', 'verifiedAt']) &&
+        isValidUid(data.uid) && data.challengeId is string &&
+        data.challengeId == data.uid && isValidStudentEmail(email) &&
+        data.verifiedAt is timestamp;
+    }
+
+    function claimMatchesVerifiedChallenge(data, email) {
+      let challengePath = /databases/$(database)/documents/studentEmailVerificationChallenges/$(data.challengeId);
+      return existsAfter(challengePath) &&
+        getAfter(challengePath).data.uid == data.uid &&
+        getAfter(challengePath).data.status == 'verified' &&
+        getAfter(challengePath).data.verifiedStudentEmail == email;
+    }
+
     match /users/{uid} {
-      allow get: if signedIn() && request.auth.uid == uid;
+      // Private legacy records are readable only by their Google account owner.
+      allow get: if isGoogleOwner(uid);
       allow list, create, update, delete: if false;
     }
 
-    match /studentEmailClaims/{claimId} {
-      allow read, write: if false;
+    match /studentEmailVerificationChallenges/{uid} {
+      allow get: if isGoogleOwner(uid);
+      allow list, delete: if false;
+      allow create: if isGoogleOwner(uid) &&
+        isValidChallenge(request.resource.data, uid) &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isGooglePendingResend(uid) || isEmailLinkCompletion(uid);
+    }
+
+    match /studentEmailClaims/{email} {
+      allow get: if isGoogleUser() &&
+        resource.data.uid == request.auth.uid &&
+        isValidClaim(resource.data, email);
+      allow list, update, delete: if false;
+      allow create: if isVerifiedSchoolEmailUser() &&
+        request.auth.token.email == email &&
+        isValidStudentEmail(email) &&
+        isValidClaim(request.resource.data, email) &&
+        request.resource.data.verifiedAt == request.time &&
+        claimMatchesVerifiedChallenge(request.resource.data, email);
     }
 
     match /studentEmailVerificationTokens/{tokenId} {
@@ -22,7 +177,6 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // All other collections remain closed until their service rules are implemented.
     match /{document=**} {
       allow read, write: if false;
     }

@@ -12,7 +12,7 @@
 node scripts/serve.mjs
 ```
 
-再以瀏覽器開啟 `http://127.0.0.1:4173`。
+再以瀏覽器開啟 `http://localhost:4173`。
 
 ## 功能測試
 
@@ -48,29 +48,21 @@ node --test
 
 ## Firebase 後端：Google 登入與學生信箱驗證
 
-Firebase 設定檔與 Functions 已加入專案。Google 帳號是登入身分，可使用個人 Gmail；學校信箱只用來確認學生資格，不會取代 Google 登入帳號。學生驗證預設只接受 `@g.ncu.edu.tw`，由 Functions 的 `STUDENT_EMAIL_DOMAINS` 參數管理。
+Google 帳號是網站登入身分，可使用個人 Gmail。學校信箱只用來確認學生資格，不會取代 Google 登入帳號。學生驗證只接受 `@g.ncu.edu.tw`。
 
-Firebase 專案 `ncu-campus-friends-20261211` 已連接至 Web app，Google Provider 已啟用。Firestore Standard 預設資料庫已建立於 `asia-east1`，並以正式版安全規則啟動。網站的 Firebase 公開設定在 `src/firebase/firebase-config.js`，部署目標在 `.firebaserc`；這些不是伺服器密鑰，不要將 SMTP 密碼或 Admin SDK 金鑰放進前端。
+Firebase 專案 `ncu-campus-friends-20261211` 已連接至 Web app，Google Provider 已啟用。Firestore Standard 預設資料庫已建立於 `asia-east1`。網站的 Firebase 公開設定在 `src/firebase/firebase-config.js`，部署目標在 `.firebaserc`；這些不是伺服器密鑰，不要將 SMTP 密碼或 Admin SDK 金鑰放進前端。
 
-GitHub Pages 的 OAuth 授權網域 `yunyun22-bit.github.io` 已加入 Firebase **Authentication → Settings → Authorized domains**。Google 登入 provider 不限學校網域，因此可用個人 Gmail。
+GitHub Pages 的 OAuth 授權網域 `yunyun22-bit.github.io` 已加入 Firebase **Authentication → Settings → Authorized domains**；本機使用 `localhost`。
 
-學校信箱驗證的 Functions 與郵件佇列尚未部署。Firebase Functions 和 Trigger Email 擴充功能需要 Blaze 計費方案，因此 Spark 免費方案下不會寄送真實驗證信。若要部署此流程：
+學校信箱驗證使用 Firebase Authentication 的 Email Link，驗證狀態存於 Firestore。Google 使用者先建立驗證申請；學校信箱持有人點擊 Firebase 寄出的連結後，規則只允許該信箱把自己的申請標記為已驗證，並建立不可由前端修改的信箱認領紀錄。驗證階段會短暫以學校信箱登入，完成後登出；進入網站仍須使用 Google 帳號。
 
-1. 安裝 Firebase CLI、在 `functions/` 安裝相依套件，並建立 `functions/.env.<project-id>`：
-
-   ```dotenv
-   STUDENT_EMAIL_DOMAINS=g.ncu.edu.tw
-   PUBLIC_APP_URL=https://yunyun22-bit.github.io/12-7/
-   ```
-
-2. 在 Firebase Extensions 安裝 **Trigger Email from Firestore**，指定 `mail` collection 並設定 SMTP 寄件服務。SMTP 憑證留在 Extension 的 Secret Manager；Functions 只建立郵件佇列文件。
-3. 部署 Firestore rules 與 Functions：
+在 **Authentication → Sign-in method** 啟用 Email/Password 的 **Email link (passwordless sign-in)**，保持密碼登入關閉。更新 Firestore 安全規則時，部署：
 
    ```powershell
-   firebase deploy --only firestore:rules,functions
+   firebase deploy --only firestore:rules
    ```
 
-驗證連結有效 30 分鐘、每分鐘最多寄送一次、每天最多寄送五次；同一學校信箱只可綁定一個 Google 帳號。連結使用一次性隨機 token，點擊後只更新 Firebase 使用者的學生驗證狀態，不修改其 Google 主信箱。Firestore rules 會拒絕前端直接讀寫驗證 token、信箱索引及郵件佇列。
+Firestore rules 限制學生驗證信箱每分鐘最多重新寄送一次、同一信箱只能認領一個 Google UID，且預設拒絕其他所有用戶端資料讀寫。`functions/` 保留先前的伺服器寄信版本，未部署且不在目前網站流程中；Firebase Functions 需要 Blaze 帳單方案。
 
 此階段只有登入身分和學生驗證狀態接上 Firebase；個人資料、配對、訊息與活動仍是本機虛構資料。正式使用前還要遷移這些功能到 Firestore，並逐項設計存取規則。
 
