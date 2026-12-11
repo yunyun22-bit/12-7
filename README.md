@@ -50,20 +50,21 @@ node --test
 
 Firebase 設定檔與 Functions 已加入專案。Google 帳號是登入身分，可使用個人 Gmail；學校信箱只用來確認學生資格，不會取代 Google 登入帳號。學生驗證預設只接受 `@g.ncu.edu.tw`，由 Functions 的 `STUDENT_EMAIL_DOMAINS` 參數管理。
 
-目前尚未綁定 Firebase 專案。完成以下設定後，GitHub Pages 才會使用真實 Google 登入及郵件驗證：
+Firebase 專案 `ncu-campus-friends-20261211` 已連接至 Web app，Google Provider 已啟用。Firestore Standard 預設資料庫已建立於 `asia-east1`，並以正式版安全規則啟動。網站的 Firebase 公開設定在 `src/firebase/firebase-config.js`，部署目標在 `.firebaserc`；這些不是伺服器密鑰，不要將 SMTP 密碼或 Admin SDK 金鑰放進前端。
 
-1. 在 Firebase 建立專案及 Web app，把 Web app 的公開設定值填入 `src/firebase/firebase-config.js`。這些前端設定不是伺服器密鑰；不要把 SMTP 密碼或 Admin SDK 金鑰放在此檔。
-2. 在 **Authentication → Sign-in method** 啟用 Google Provider，不要限制 Google 帳號網域，才能使用個人 Gmail。於 Authentication 的授權網域加入 `yunyun22-bit.github.io` 及本機測試所用網域。
-3. 建立 Firestore 資料庫，建議位置 `asia-east1`。複製 `.firebaserc.example` 為 `.firebaserc` 並填入 Firebase Project ID。
-4. 安裝 Firebase CLI、在 `functions/` 安裝相依套件，並建立 `functions/.env.<project-id>`：
+GitHub Pages 的 OAuth 授權網域 `yunyun22-bit.github.io` 已加入 Firebase **Authentication → Settings → Authorized domains**。Google 登入 provider 不限學校網域，因此可用個人 Gmail。
+
+學校信箱驗證的 Functions 與郵件佇列尚未部署。Firebase Functions 和 Trigger Email 擴充功能需要 Blaze 計費方案，因此 Spark 免費方案下不會寄送真實驗證信。若要部署此流程：
+
+1. 安裝 Firebase CLI、在 `functions/` 安裝相依套件，並建立 `functions/.env.<project-id>`：
 
    ```dotenv
    STUDENT_EMAIL_DOMAINS=g.ncu.edu.tw
    PUBLIC_APP_URL=https://yunyun22-bit.github.io/12-7/
    ```
 
-5. 在 Firebase Extensions 安裝 **Trigger Email from Firestore**，指定 `mail` collection 並設定 SMTP 寄件服務。SMTP 憑證留在 Extension 的 Secret Manager；Functions 只建立郵件佇列文件。
-6. 部署 Firestore rules 與 Functions：
+2. 在 Firebase Extensions 安裝 **Trigger Email from Firestore**，指定 `mail` collection 並設定 SMTP 寄件服務。SMTP 憑證留在 Extension 的 Secret Manager；Functions 只建立郵件佇列文件。
+3. 部署 Firestore rules 與 Functions：
 
    ```powershell
    firebase deploy --only firestore:rules,functions
