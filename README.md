@@ -1,6 +1,6 @@
 # 中央大學校園交友平台｜前端原型
 
-本專案依據 [最終系統規格書](./最終系統規格書.md) 實作，使用原生 HTML、CSS 與 JavaScript ES Modules。介面以虛構資料呈現，不會連接 Firebase、寄送電子郵件或呼叫外部 AI API。
+本專案依據 [最終系統規格書](./最終系統規格書.md) 實作，使用原生 HTML、CSS 與 JavaScript ES Modules。一般交友功能仍以虛構資料呈現；已加入 Firebase Google 登入與獨立學校信箱驗證的後端骨架。完成 Firebase 專案設定與部署前，登入和郵件流程仍使用本機模擬，不會寄送真實郵件。
 
 ## 本機執行
 
@@ -45,6 +45,33 @@ node --test
 `main` 分支更新時，`.github/workflows/deploy-pages.yml` 會自動部署靜態前端。部署完成後網址為 `https://yunyun22-bit.github.io/12-7/`。
 
 首次部署前，請在 repository 的 **Settings → Pages → Build and deployment → Source** 選擇 **GitHub Actions**。官方部署流程需要先將 Pages 發佈來源設為 GitHub Actions。
+
+## Firebase 後端：Google 登入與學生信箱驗證
+
+Firebase 設定檔與 Functions 已加入專案。Google 帳號是登入身分，可使用個人 Gmail；學校信箱只用來確認學生資格，不會取代 Google 登入帳號。學生驗證預設只接受 `@g.ncu.edu.tw`，由 Functions 的 `STUDENT_EMAIL_DOMAINS` 參數管理。
+
+目前尚未綁定 Firebase 專案。完成以下設定後，GitHub Pages 才會使用真實 Google 登入及郵件驗證：
+
+1. 在 Firebase 建立專案及 Web app，把 Web app 的公開設定值填入 `src/firebase/firebase-config.js`。這些前端設定不是伺服器密鑰；不要把 SMTP 密碼或 Admin SDK 金鑰放在此檔。
+2. 在 **Authentication → Sign-in method** 啟用 Google Provider，不要限制 Google 帳號網域，才能使用個人 Gmail。於 Authentication 的授權網域加入 `yunyun22-bit.github.io` 及本機測試所用網域。
+3. 建立 Firestore 資料庫，建議位置 `asia-east1`。複製 `.firebaserc.example` 為 `.firebaserc` 並填入 Firebase Project ID。
+4. 安裝 Firebase CLI、在 `functions/` 安裝相依套件，並建立 `functions/.env.<project-id>`：
+
+   ```dotenv
+   STUDENT_EMAIL_DOMAINS=g.ncu.edu.tw
+   PUBLIC_APP_URL=https://yunyun22-bit.github.io/12-7/
+   ```
+
+5. 在 Firebase Extensions 安裝 **Trigger Email from Firestore**，指定 `mail` collection 並設定 SMTP 寄件服務。SMTP 憑證留在 Extension 的 Secret Manager；Functions 只建立郵件佇列文件。
+6. 部署 Firestore rules 與 Functions：
+
+   ```powershell
+   firebase deploy --only firestore:rules,functions
+   ```
+
+驗證連結有效 30 分鐘、每分鐘最多寄送一次、每天最多寄送五次；同一學校信箱只可綁定一個 Google 帳號。連結使用一次性隨機 token，點擊後只更新 Firebase 使用者的學生驗證狀態，不修改其 Google 主信箱。Firestore rules 會拒絕前端直接讀寫驗證 token、信箱索引及郵件佇列。
+
+此階段只有登入身分和學生驗證狀態接上 Firebase；個人資料、配對、訊息與活動仍是本機虛構資料。正式使用前還要遷移這些功能到 Firestore，並逐項設計存取規則。
 
 ## 檔案導覽
 

@@ -9,6 +9,21 @@ export const service = {
     repository.state.session = { googleEmail: email, verifiedStudentEmail: null, verified: false };
     repository.save();
   },
+  setFirebaseSession({ user, status = {} }) {
+    repository.state.session = {
+      uid: user.uid,
+      googleEmail: user.email || '',
+      verifiedStudentEmail: status.verifiedStudentEmail || null,
+      pendingStudentEmail: status.pendingStudentEmail || null,
+      verified: status.verified === true
+    };
+    repository.save();
+  },
+  setPendingStudentEmail(email) {
+    if (!repository.state.session) throw new Error('請先使用 Google 帳號登入。');
+    repository.state.session.pendingStudentEmail = email;
+    repository.save();
+  },
   requestStudentVerification(email) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('請輸入有效的學生信箱格式。');
     repository.state.session.pendingStudentEmail = email;

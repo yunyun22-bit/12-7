@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    match /studentEmailClaims/{claimId} {
+      allow read, write: if false;
+    }
+
+    match /studentEmailVerificationTokens/{tokenId} {
+      allow read, write: if false;
+    }
+
+    match /mail/{mailId} {
+      allow read, write: if false;
+    }
+
+    // All other collections remain closed until their service rules are implemented.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

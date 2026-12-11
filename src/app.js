@@ -3,11 +3,13 @@ import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './da
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js?v=profile-edit-partial-save-no-pagecount-20261210';
+import { createFirebaseAuthService } from './services/firebase-auth-service.js';
 
 const dormOptions = [['女14舍','女14舍'],['國際學舍','國際學舍'],['男11舍','男11舍（115學年為女宿）'],['男5舍','男5舍（研究生宿舍）'],['男6舍','男6舍'],['男7舍','男7舍'],['男13舍','男13舍'],['女1舍','女1舍'],['女3舍','女3舍'],['女2舍','女2舍'],['女4舍','女4舍'],['男3舍','男3舍（115學年為女宿）'],['男9A舍','男9A舍'],['男9B舍','男9B舍'],['男12舍','男12舍'],['曦望居','曦望居'],['中大會館','中大會館'],['外宿','外宿']];
 const dormGroups = { '中央宿舍': dormOptions.filter(([value]) => value !== '外宿').map(([value]) => value), '其他住宿': ['外宿'] };
 const app = document.querySelector('#app');
 const toastRoot = document.querySelector('#toast-root');
+const firebaseAuth = createFirebaseAuthService();
 let selectedFriendId = null;
 let requestMode = false;
 let requestTab = 'received';
@@ -408,9 +410,12 @@ function navItem(id, label, glyph, active, count = 0) {
 function authView() {
   const s = service.state().session;
   if (s?.googleEmail && !s.verified) {
-  return `<main class="auth-wrap"><section class="auth-card verify-card"><div class="brand-mark">✦</div><p class="eyebrow">學生身分驗證</p><h1>再一步，找到校園同好</h1><p class="muted">已使用 <strong>${esc(s.googleEmail)}</strong> 登入。請輸入中央大學學生信箱，我們會寄送模擬驗證連結。</p><form id="verify-form" class="stack-form"><label for="student-email">中央大學學生信箱</label><div class="input-icon">${icon('✉')}<input id="student-email" name="studentEmail" type="email" required placeholder="name@university.edu.tw" value="${esc(s.pendingStudentEmail || '')}"></div><p class="field-note">此原型不會寄送真實郵件，也不驗證實際校園網域。</p><button class="btn primary full" type="submit">寄送驗證連結</button></form>${s.pendingStudentEmail ? `<div class="verify-demo"><div class="verify-check">✉</div><div><strong>驗證連結已寄出（模擬）</strong><p>收件地址：${esc(s.pendingStudentEmail)}</p></div><button class="btn small primary" data-action="verify-student">模擬點擊連結</button></div>` : ''}<button class="text-button" data-action="back-google">返回 Google 登入</button></section><p class="auth-foot">僅供互動原型體驗，非校方官方產品</p></main>`;
+    const pendingNotice = !s.pendingStudentEmail ? '' : firebaseAuth.configured
+      ? `<div class="verify-demo"><div class="verify-check">✉</div><div><strong>驗證信已寄出</strong><p>收件地址：${esc(s.pendingStudentEmail)}；請在 30 分鐘內點擊信中連結。</p></div></div>`
+      : `<div class="verify-demo"><div class="verify-check">✉</div><div><strong>驗證連結已寄出（模擬）</strong><p>收件地址：${esc(s.pendingStudentEmail)}</p></div><button class="btn small primary" data-action="verify-student">模擬點擊連結</button></div>`;
+    return `<main class="auth-wrap"><section class="auth-card verify-card"><div class="brand-mark">✦</div><p class="eyebrow">學生身分驗證</p><h1>再一步，找到校園同好</h1><p class="muted">已使用 <strong>${esc(s.googleEmail)}</strong> 登入。請輸入中央大學學生信箱${firebaseAuth.configured ? '，我們會寄送一次性驗證連結。這不會更改你的 Google 登入帳號。' : '，原型會模擬寄送驗證連結。'}</p><form id="verify-form" class="stack-form"><label for="student-email">中央大學學生信箱</label><div class="input-icon">${icon('✉')}<input id="student-email" name="studentEmail" type="email" required placeholder="name@g.ncu.edu.tw" value="${esc(s.pendingStudentEmail || '')}"></div><p class="field-note">${firebaseAuth.configured ? '目前允許的學生信箱網域由 Firebase Functions 設定。' : '尚未設定 Firebase；目前不會寄送真實郵件。'}</p><button class="btn primary full" type="submit">寄送驗證連結</button></form>${pendingNotice}<button class="text-button" data-action="back-google">返回 Google 登入</button></section><p class="auth-foot">僅供互動原型體驗，非校方官方產品</p></main>`;
   }
-  return `<main class="auth-wrap"><section class="auth-card login-card"><div class="brand-mark">NCU</div><p class="eyebrow">註冊／登入</p><h1>在共同生活圈，<br>認識新朋友。</h1><p class="muted">第一次使用可建立帳號；已有帳號可直接登入 Gmail。完成學生信箱驗證後，再開始設定個人資料與虛擬頭貼。</p><div class="auth-visual"><span class="auth-plant">🌿</span><span class="auth-pet">🦊</span><span class="auth-spark">✦</span></div><button class="btn google-btn full" data-action="google-login"><span class="google-g">G</span>使用 Gmail 註冊／登入</button><p class="fine-print">探索與互動前，仍須先驗證中央大學學生信箱。</p><div class="login-notice">🔒　非校方官方產品・作品集互動原型</div></section><p class="auth-foot">友誼為主｜匿名頭貼｜由你決定分享哪些資料</p></main>`;
+  return `<main class="auth-wrap"><section class="auth-card login-card"><div class="brand-mark">NCU</div><p class="eyebrow">註冊／登入</p><h1>在共同生活圈，<br>認識新朋友。</h1><p class="muted">使用 Google 帳號註冊或登入，可選擇個人 Gmail。完成學校信箱驗證後，再開始設定個人資料與虛擬頭貼。</p><div class="auth-visual"><span class="auth-plant">🌿</span><span class="auth-pet">🦊</span><span class="auth-spark">✦</span></div><button class="btn google-btn full" data-action="google-login"><span class="google-g">G</span>使用 Google 註冊／登入</button><p class="fine-print">探索與互動前，仍須先驗證中央大學學生信箱。</p><div class="login-notice">${firebaseAuth.configured ? 'Google 登入已啟用' : 'Firebase 尚未連接；目前使用模擬登入'} · 學生驗證與登入帳號分開</div></section><p class="auth-foot">友誼為主｜匿名頭貼｜由你決定分享哪些資料</p></main>`;
 }
 
 function onboardingView() {
@@ -1081,11 +1086,15 @@ function confirmModal(title, message, action, value = '') {
   modal(title, `<p>${message}</p>`, `<button class="btn outline" data-action="close-modal">取消</button><button class="btn danger-btn" data-action="${action}" data-id="${value}">確認</button>`);
 }
 
-function handleAction(action, target) {
+async function handleAction(action, target) {
   const id = target.dataset.id;
   try {
     switch (action) {
-      case 'google-login': service.signInGoogle(); onboardingStepIndex = 0; onboardingDraft = {}; onboardingCustomOptions = {}; onboardingIsOptional = false; render(); break;
+      case 'google-login':
+        if (firebaseAuth.configured) await firebaseAuth.signInWithGoogle();
+        else service.signInGoogle();
+        onboardingStepIndex = 0; onboardingDraft = {}; onboardingCustomOptions = {}; onboardingIsOptional = false; render();
+        break;
       case 'onboarding-next': {
         const step = getOnboardingSteps()[onboardingStepIndex];
         if (!validateOnboardingStep()) break;
@@ -1142,7 +1151,11 @@ function handleAction(action, target) {
         render();
         break;
       }
-      case 'back-google': case 'signout': service.signOut(); render(); toast('已登出模擬帳號'); break;
+      case 'back-google': case 'signout':
+        if (firebaseAuth.configured) await firebaseAuth.signOut();
+        else service.signOut();
+        render(); toast(firebaseAuth.configured ? '已登出 Google 帳號' : '已登出模擬帳號');
+        break;
       case 'verify-student': service.verifyStudentEmail(); toast('學生信箱驗證完成（模擬）'); render(); break;
       case 'open-requests': requestMode = true; requestTab = 'received'; render(); break;
       case 'request-tab': requestTab = target.dataset.value; render(); break;
@@ -1319,11 +1332,23 @@ document.addEventListener('click', (event) => {
   if (target) handleAction(target.dataset.action, target);
 });
 
-document.addEventListener('submit', (event) => {
+document.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.target;
   if (form.id === 'verify-form') {
-    try { service.requestStudentVerification(new FormData(form).get('studentEmail')); toast('模擬驗證連結已寄出'); render(); } catch (e) { toast(e.message, 'error'); }
+    const email = String(new FormData(form).get('studentEmail') || '').trim();
+    try {
+      if (firebaseAuth.configured) {
+        const result = await firebaseAuth.requestStudentEmailVerification(email);
+        service.setPendingStudentEmail(result.pendingStudentEmail);
+        toast('驗證信已寄出，請查看學校信箱');
+      } else {
+        service.requestStudentVerification(email);
+        toast('模擬驗證連結已寄出');
+      }
+      render();
+    } catch (e) { toast(e.message || '無法寄送驗證信，請稍後再試。', 'error'); }
+    return;
   }
   if (form.id === 'onboarding-form') {
     if (validateOnboardingStep()) saveOnboardingProfile();
@@ -1449,6 +1474,27 @@ document.addEventListener('keydown', handlePickerKeydown);
 
 window.addEventListener('appstatechange', () => { applyTheme(); });
 render();
+
+async function initializeFirebaseAuth() {
+  if (!firebaseAuth.configured) return;
+  try {
+    const verification = await firebaseAuth.consumeStudentVerificationLink();
+    if (verification?.verified) toast('學生信箱驗證完成');
+    await firebaseAuth.subscribe((authState) => {
+      if (!authState) {
+        service.signOut();
+      } else {
+        service.setFirebaseSession({ user: authState.user, status: authState.status || {} });
+        if (authState.error) toast('目前無法讀取學生驗證狀態，請稍後重整。', 'error');
+      }
+      render();
+    });
+  } catch (error) {
+    toast(error.message || 'Firebase 連線失敗，請檢查專案設定。', 'error');
+  }
+}
+
+initializeFirebaseAuth();
 
 
 
