@@ -26,20 +26,17 @@ test('every rendered action has a delegated UI handler', () => {
 
 function verifiedSession() {
   service.deleteAccount();
-  service.signInGoogle('demo.personal@gmail.com');
-  service.requestStudentVerification('demo@ncu.example');
-  service.verifyStudentEmail();
+  service.signInSchoolEmail('demo@g.ncu.edu.tw');
 }
 
-test('authentication requires valid student email before verified session', () => {
+test('school email link sign-in accepts only NCU student addresses', () => {
   service.deleteAccount();
-  service.signInGoogle();
-  assert.throws(() => service.requestStudentVerification('not-an-email'), /有效的學生信箱/);
-  service.requestStudentVerification('student@ncu.example');
-  service.verifyStudentEmail();
+  assert.throws(() => service.signInSchoolEmail('not-an-email'), /@g\.ncu\.edu\.tw/);
+  assert.throws(() => service.signInSchoolEmail('student@gmail.com'), /@g\.ncu\.edu\.tw/);
+  service.signInSchoolEmail('student@g.ncu.edu.tw');
   assert.equal(service.state().session.verified, true);
-  assert.equal(service.state().session.googleEmail, 'student.demo@gmail.com');
-  assert.equal(service.state().session.verifiedStudentEmail, 'student@ncu.example');
+  assert.equal(service.state().session.email, 'student@g.ncu.edu.tw');
+  assert.equal(service.state().session.verifiedStudentEmail, 'student@g.ncu.edu.tw');
 });
 
 test('skip and invite are distinct; sent invite can be cancelled and duplicates are blocked', () => {

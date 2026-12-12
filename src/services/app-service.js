@@ -5,8 +5,10 @@ const clock = () => new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', mi
 
 export const service = {
   state: () => repository.state,
-  signInGoogle(email = 'student.demo@gmail.com') {
-    repository.state.session = { googleEmail: email, verifiedStudentEmail: null, verified: false };
+  signInSchoolEmail(email = 'student@g.ncu.edu.tw') {
+    const schoolEmail = String(email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@g\.ncu\.edu\.tw$/.test(schoolEmail)) throw new Error('請使用 @g.ncu.edu.tw 中央大學學生信箱。');
+    repository.state.session = { email: schoolEmail, verifiedStudentEmail: schoolEmail, verified: true };
     repository.save();
   },
   setFirebaseSession({ user, status = {} }) {
@@ -21,28 +23,10 @@ export const service = {
     }
     repository.state.session = {
       uid: user.uid,
-      googleEmail: user.email || '',
-      verifiedStudentEmail: status.verifiedStudentEmail || null,
-      pendingStudentEmail: status.pendingStudentEmail || null,
+      email: user.email || '',
+      verifiedStudentEmail: status.verifiedStudentEmail || user.email || null,
       verified: status.verified === true
     };
-    repository.save();
-  },
-  setPendingStudentEmail(email) {
-    if (!repository.state.session) throw new Error('請先使用 Google 帳號登入。');
-    repository.state.session.pendingStudentEmail = email;
-    repository.save();
-  },
-  requestStudentVerification(email) {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('請輸入有效的學生信箱格式。');
-    repository.state.session.pendingStudentEmail = email;
-    repository.save();
-  },
-  verifyStudentEmail() {
-    const session = repository.state.session;
-    if (!session?.pendingStudentEmail) throw new Error('請先填寫學生信箱。');
-    session.verifiedStudentEmail = session.pendingStudentEmail;
-    session.verified = true;
     repository.save();
   },
   signOut() { repository.state.session = null; repository.save(); },

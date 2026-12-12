@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
 const authSource = readFileSync(new URL('../src/services/firebase-auth-service.js', import.meta.url), 'utf8');
 const serviceSource = readFileSync(new URL('../src/services/app-service.js', import.meta.url), 'utf8');
-const { explainStudentVerificationError } = await import('../src/services/firebase-auth-service.js');
+const rulesSource = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
 
 class MemoryStorage {
   data = new Map();
@@ -31,7 +31,7 @@ test('first setup and later profile edits require every basic field', () => {
   assert.match(appSource, /const requiredFields = \['nickname','major','year','gender','zodiac','mbti','religion','education','hometown'\]/);
 });
 
-test('verified Google profile is saved to Firestore and restored on the same UID', () => {
+test('verified school email profile is saved to Firestore and restored on the same UID', () => {
   assert.match(authSource, /setDoc\(firestoreSdk\.doc\(db, 'userProfiles', user\.uid\), userProfile\)/);
   assert.match(authSource, /getDoc\(profileRef\)/);
   assert.match(serviceSource, /repository\.state\.session\?\.uid !== user\.uid/);
@@ -52,9 +52,15 @@ test('verified Google profile is saved to Firestore and restored on the same UID
   assert.equal(service.state().activeView, 'explore');
 });
 
-test('duplicate school email claim explains which Google account to use', () => {
-  const error = explainStudentVerificationError({ code: 'permission-denied' });
-  assert.match(error.message, /已綁定另一個 Google 帳號/);
-  assert.match(error.message, /使用原本的 Google 帳號登入/);
-  assert.equal(explainStudentVerificationError(new Error('network error')).message, 'network error');
+test('school email link is the direct sign-in provider', () => {
+  assert.match(authSource, /sendSignInLinkToEmail\(auth, email/);
+  assert.match(authSource, /signInWithEmailLink\(auth, email, currentUrl\)/);
+  assert.match(authSource, /function isSchoolEmailUser\(user\)/);
+  assert.doesNotMatch(authSource, /GoogleAuthProvider|studentEmailVerificationChallenges|studentEmailClaims/);
+  assert.match(appSource, /id="school-email-login-form"/);
+  assert.doesNotMatch(appSource, /data-action="google-login"|id="verify-form"/);
+  assert.match(rulesSource, /request\.auth\.token\.firebase\.sign_in_provider == 'password'/);
+  assert.match(rulesSource, /request\.auth\.token\.email_verified == true/);
+  assert.match(rulesSource, /allow create, update: if isSchoolEmailOwner\(uid\)/);
+  assert.doesNotMatch(rulesSource, /isGoogleOwner|isVerifiedGoogleOwner/);
 });
