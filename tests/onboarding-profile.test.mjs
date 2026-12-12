@@ -37,12 +37,16 @@ test('verified Google profile is saved to Firestore and restored on the same UID
   assert.match(serviceSource, /savedProfile\?\.onboardingComplete === true && savedProfile\.onboardingVersion === 2/);
 
   const defaultNickname = service.state().profile.nickname;
+  service.state().activeView = 'personal';
   service.setFirebaseSession({
     user: { uid: 'first-user', email: 'first@gmail.com' },
     status: { verified: true, onboardingProfile: { onboardingComplete: true, onboardingVersion: 2, nickname: '回訪者測試' } }
   });
   assert.equal(service.state().profile.nickname, '回訪者測試');
+  assert.equal(service.state().activeView, 'explore');
 
+  service.state().activeView = 'messages';
   service.setFirebaseSession({ user: { uid: 'second-user', email: 'second@gmail.com' }, status: { verified: true } });
   assert.equal(service.state().profile.nickname, defaultNickname);
+  assert.equal(service.state().activeView, 'explore');
 });

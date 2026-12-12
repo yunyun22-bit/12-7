@@ -10,7 +10,10 @@ export const service = {
     repository.save();
   },
   setFirebaseSession({ user, status = {} }) {
-    if (repository.state.session?.uid !== user.uid) repository.resetProfile();
+    if (repository.state.session?.uid !== user.uid) {
+      repository.resetProfile();
+      repository.state.activeView = 'explore';
+    }
     const savedProfile = status.onboardingProfile;
     if (savedProfile?.onboardingComplete === true && savedProfile.onboardingVersion === 2) {
       const { updatedAt, ...profile } = savedProfile;

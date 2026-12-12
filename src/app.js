@@ -1,4 +1,4 @@
-import { service } from './services/app-service.js?v=firebase-onboarding-persistence-20261211';
+import { service } from './services/app-service.js?v=session-default-explore-20261212';
 import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=profile-edit-partial-save-no-pagecount-20261210';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
