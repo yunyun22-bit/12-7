@@ -14,6 +14,14 @@ function normalizeStudentEmail(value) {
   return email;
 }
 
+export function explainStudentVerificationError(error) {
+  const code = String(error?.code || '');
+  if (code === 'permission-denied' || code.endsWith('/permission-denied')) {
+    return new Error('這個學校信箱已綁定另一個 Google 帳號，請使用原本的 Google 帳號登入；如要改用新帳號，需先移轉信箱綁定。');
+  }
+  return error;
+}
+
 function isGoogleUser(user) {
   return Boolean(user?.providerData?.some((provider) => provider.providerId === 'google.com'));
 }
@@ -238,7 +246,7 @@ export function createFirebaseAuthService() {
         return { verified: true, verifiedStudentEmail: email };
       } catch (error) {
         if (auth.currentUser && !isGoogleUser(auth.currentUser)) await auth.signOut();
-        throw error;
+        throw explainStudentVerificationError(error);
       }
     }
   };

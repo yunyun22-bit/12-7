@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
 const authSource = readFileSync(new URL('../src/services/firebase-auth-service.js', import.meta.url), 'utf8');
 const serviceSource = readFileSync(new URL('../src/services/app-service.js', import.meta.url), 'utf8');
+const { explainStudentVerificationError } = await import('../src/services/firebase-auth-service.js');
 
 class MemoryStorage {
   data = new Map();
@@ -49,4 +50,11 @@ test('verified Google profile is saved to Firestore and restored on the same UID
   service.setFirebaseSession({ user: { uid: 'second-user', email: 'second@gmail.com' }, status: { verified: true } });
   assert.equal(service.state().profile.nickname, defaultNickname);
   assert.equal(service.state().activeView, 'explore');
+});
+
+test('duplicate school email claim explains which Google account to use', () => {
+  const error = explainStudentVerificationError({ code: 'permission-denied' });
+  assert.match(error.message, /已綁定另一個 Google 帳號/);
+  assert.match(error.message, /使用原本的 Google 帳號登入/);
+  assert.equal(explainStudentVerificationError(new Error('network error')).message, 'network error');
 });
