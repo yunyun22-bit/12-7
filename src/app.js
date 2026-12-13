@@ -85,14 +85,11 @@ function getOnboardingSteps() {
 const esc = (v = '') => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const initials = (s) => esc(s).slice(0, 1);
 const legacyAvatarRoles = { '🐱': 'cat', '🐈': 'cat', '🦊': 'cat', '🐶': 'dog', '🐕': 'dog', '🐹': 'dog', '🐻': 'bear', '🐼': 'bear', '🐨': 'bear', '🦁': 'bear', '🐯': 'bear', '🐰': 'rabbit', '🐇': 'rabbit', '🐧': 'rabbit', '🐥': 'rabbit', '🦉': 'bat', '🦇': 'bat', '🐢': 'bat', '🐙': 'bat', '🐸': 'bat', '🦌': 'bear', '😇': 'angel', '👼': 'angel' };
-const avatarAssetUrl = (file) => new URL(`../assets/avatars/references/${file}`, import.meta.url).href;
+const avatarAssetUrl = (file) => new URL(`../assets/avatars/characters/${file}`, import.meta.url).href;
 const avatarCharacter = (symbol) => {
   const role = avatarOptions.some(({ id }) => id === symbol) ? symbol : (legacyAvatarRoles[symbol] || 'cat');
   const option = avatarOptions.find(({ id }) => id === role) || avatarOptions[0];
-  const [sourceWidth, sourceHeight] = option.imageSize;
-  const [x, y, width, height] = option.viewBox;
-  const filterId = `avatar-source-${role}`;
-  return `<svg class="avatar-character avatar-${role}" viewBox="${x} ${y} ${width} ${height}" role="img" aria-label="${option.label}" focusable="false"><defs><filter id="${filterId}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .333 .333 .333 0 -.85"/><feComponentTransfer><feFuncA type="linear" slope="10" intercept="-.5"/></feComponentTransfer></filter></defs><image href="${avatarAssetUrl(option.image)}" x="0" y="0" width="${sourceWidth}" height="${sourceHeight}" preserveAspectRatio="none" filter="url(#${filterId})"/></svg>`;
+  return `<img class="avatar-character avatar-${role}" src="${avatarAssetUrl(option.image)}" alt="${esc(option.label)}" draggable="false">`;
 };
 const avatarBackground = (value) => avatarBackgrounds.find(({ value: color }) => color === value)?.value || avatarBackgrounds[0].value;
 const avatar = (symbol, extra = '', background = '') => `<span class="avatar ${extra}" style="--avatar-bg:${avatarBackground(background)}" aria-hidden="true">${avatarCharacter(symbol)}</span>`;

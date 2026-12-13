@@ -154,6 +154,7 @@ test('course picker supports searchable local choices by college and title or co
 test('avatar editor offers eight original image roles without labels and the six approved backgrounds', () => {
   assert.equal(avatarOptions.length, 8);
   assert.equal(new Set(avatarOptions.map(({ id }) => id)).size, 8);
+  assert.deepEqual(avatarOptions.map(({ image }) => image), ['cat.jpeg', 'dog.jpeg', 'bear.jpeg', 'rabbit.jpeg', 'bat.png', 'angel.png', 'person-default.jpeg', 'person-alt.png']);
   assert.deepEqual(avatarBackgrounds.map(({ value }) => value), ['#CBE4F6', '#F7C6DF', '#F7EEAC', '#B8DC9E', '#C4C4C4', '#383838']);
 
   const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
