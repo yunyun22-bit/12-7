@@ -160,6 +160,8 @@ test('avatar editor offers eight original image roles without labels and the six
   const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
   assert.ok(appSource.includes('const avatarCharacter'));
   assert.ok(appSource.includes('const avatarAssetUrl'));
+  assert.ok(appSource.includes('avatar-gray-background-'));
+  assert.ok(appSource.includes('filter="url(#${filterId})"'));
   assert.doesNotMatch(appSource, /accessory|Emoji 單選/);
   const editor = appSource.slice(appSource.indexOf('function avatarEditor('), appSource.indexOf('function renderCampusProfile('));
   assert.match(editor, /data-action="avatar-option"/);

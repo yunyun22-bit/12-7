@@ -89,7 +89,8 @@ const avatarAssetUrl = (file) => new URL(`../assets/avatars/characters/${file}`,
 const avatarCharacter = (symbol) => {
   const role = avatarOptions.some(({ id }) => id === symbol) ? symbol : (legacyAvatarRoles[symbol] || 'cat');
   const option = avatarOptions.find(({ id }) => id === role) || avatarOptions[0];
-  return `<img class="avatar-character avatar-${role}" src="${avatarAssetUrl(option.image)}" alt="${esc(option.label)}" draggable="false">`;
+  const filterId = `avatar-gray-background-${role}`;
+  return `<svg class="avatar-character avatar-${role}" viewBox="0 0 100 100" role="img" aria-label="${esc(option.label)}" focusable="false"><defs><filter id="${filterId}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .333 .333 .333 0 -.82"/><feComponentTransfer><feFuncA type="linear" slope="5.6" intercept="0"/></feComponentTransfer></filter></defs><image href="${avatarAssetUrl(option.image)}" x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid slice" filter="url(#${filterId})"/></svg>`;
 };
 const avatarBackground = (value) => avatarBackgrounds.find(({ value: color }) => color === value)?.value || avatarBackgrounds[0].value;
 const avatar = (symbol, extra = '', background = '') => `<span class="avatar ${extra}" style="--avatar-bg:${avatarBackground(background)}" aria-hidden="true">${avatarCharacter(symbol)}</span>`;
