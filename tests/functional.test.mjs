@@ -15,7 +15,7 @@ globalThis.CustomEvent = class CustomEvent { constructor(type) { this.type = typ
 const { service } = await import('../src/services/app-service.js');
 const { majorGroups, clubGroups, catalogUpdatedAt } = await import('../src/data/campus-options.js');
 const { courseCatalog } = await import('../src/data/course-catalog.js');
-const { avatarOptions, accessoryOptions } = await import('../src/data/mock-data.js');
+const { avatarOptions, avatarBackgrounds } = await import('../src/data/mock-data.js');
 
 test('every rendered action has a delegated UI handler', () => {
   const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
@@ -77,7 +77,7 @@ test('messages send and recall only within five minutes', () => {
 
 test('profile privacy and theme update in the mock repository without local persistence', () => {
   verifiedSession();
-  service.updateProfile({ nickname: '測試小熊', avatar: '🐻', avatarBg: '#eee0ef' });
+  service.updateProfile({ nickname: '測試小熊', avatar: 'bear', avatarBg: '#F7C6DF' });
   service.updatePrivacy('dorm', 'hidden');
   service.setTheme('violet');
   assert.equal(service.state().profile.nickname, '測試小熊');
@@ -151,20 +151,17 @@ test('course picker supports searchable local choices by college and title or co
   assert.deepEqual(service.state().profile.courses, ['資料結構', '程式設計']);
 });
 
-test('avatar editor offers the full emoji catalog overlaid on the character', () => {
-  assert.equal(avatarOptions.length, 20);
-  assert.equal(new Set(avatarOptions).size, avatarOptions.length);
-  assert.equal(accessoryOptions.length, 20);
-  assert.equal(new Set(accessoryOptions).size, accessoryOptions.length);
+test('avatar editor offers eight white SVG roles and the six approved background colors', () => {
+  assert.equal(avatarOptions.length, 8);
+  assert.equal(new Set(avatarOptions.map(({ id }) => id)).size, 8);
+  assert.deepEqual(avatarBackgrounds.map(({ value }) => value), ['#CBE4F6', '#F7C6DF', '#F7EEAC', '#B8DC9E', '#C4C4C4', '#383838']);
 
   const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
   assert.ok(appSource.includes('const avatarCharacter'));
-  assert.ok(appSource.includes('class="avatar-accessory"'));
-  assert.match(appSource, /avatarCharacter\(p\.avatar, p\.accessory, p\.accessoryPosition/);
-  assert.ok(appSource.includes("['無', ...accessoryOptions]"));
+  assert.ok(appSource.includes('const avatarSvgShapes'));
+  assert.doesNotMatch(appSource, /accessory|Emoji 單選/);
   const editor = appSource.slice(appSource.indexOf('function avatarEditor('), appSource.indexOf('function renderCampusProfile('));
   assert.match(editor, /data-action="avatar-option"/);
-  assert.match(editor, /data-action="accessory-option"/);
   assert.match(editor, /data-action="avatar-bg"/);
   assert.doesNotMatch(editor, /open-choice-picker/);
   assert.match(appSource, /function renderInlineThemeOptions\(\)/);
