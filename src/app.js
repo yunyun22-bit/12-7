@@ -692,7 +692,7 @@ function shell(content, active) {
   const unread = state.friends.reduce((n, f) => n + (f.unread || 0), 0);
   const pending = state.requests.filter((r) => r.status === 'pending').length;
   const inviteButton = `<button class="topbar-invites" data-action="open-requests" aria-label="想認識我" title="想認識我">${navigationIcons.invite}${pending ? `<i class="invite-count">${pending}</i>` : ''}</button>`;
-  const topbarStart = requestMode ? `<div class="topbar-subpage"><button class="topbar-back" type="button" data-action="back-explore" aria-label="返回探索">${navigationIcons.back}</button><strong>想認識我</strong></div>` : brandLink('topbar-brand');
+  const topbarStart = requestMode ? `<div class="topbar-subpage"><button class="topbar-back" type="button" data-action="back-explore" aria-label="返回探索">${navigationIcons.back}</button><strong>想認識我</strong></div>` : '';
   return `<div class="app-shell ${active === 'personal' ? 'personal-view' : ''}"><aside class="sidebar">${brandLink('sidebar-brand')}<nav class="side-nav">${navItem('explore', '探索', 'explore', active, pending)}${navItem('search', '搜尋', 'search', active)}${navItem('activities', '揪團', 'activities', active)}${navItem('messages', '訊息', 'messages', active, unread)}${navItem('personal', '個人', 'personal', active)}</nav></aside><main class="main-area"><header class="topbar">${topbarStart}<div class="top-actions">${inviteButton}</div></header><section class="page-content">${content}</section><footer class="app-footer"><span>互動原型</span><span>所有人物與內容均為虛構資料</span></footer></main><nav class="mobile-nav">${navItem('explore', '探索', 'explore', active, pending)}${navItem('search', '搜尋', 'search', active)}${navItem('activities', '揪團', 'activities', active)}${navItem('messages', '訊息', 'messages', active, unread)}${navItem('personal', '個人', 'personal', active)}</nav><div id="modal-root"></div></div>`;
 }
 
@@ -855,7 +855,7 @@ function avatarEditor(compact = false) {
   const p = service.state().profile;
   const selectedRole = p.avatar ? (avatarOptions.find(({ id }) => id === p.avatar)?.id || legacyAvatarRoles[p.avatar] || 'cat') : '';
   const selectedBackground = avatarBackground(p.avatarBg);
-  return `<div class="avatar-editor ${compact ? 'onboarding-editor' : ''}"><div class="avatar-preview" style="--avatar-bg:${selectedBackground}">${avatarCharacter(selectedRole || 'cat')}${compact ? '' : '<small>頭貼預覽</small>'}</div><div class="editor-controls"><p class="avatar-choice-hint">選擇一種角色作為你的頭貼</p><div class="avatar-choice-grid" role="group" aria-label="選擇頭貼角色">${avatarOptions.map(({ id, label }) => `<button type="button" class="avatar-option ${selectedRole === id ? 'chosen' : ''}" data-action="avatar-option" data-value="${id}" aria-pressed="${selectedRole === id}" aria-label="選擇${label}"><span class="avatar-option-art" style="--avatar-bg:${selectedBackground}">${avatarCharacter(id)}</span></button>`).join('')}</div><div class="avatar-background-picker"><strong>背景顏色</strong><div class="avatar-background-grid" role="group" aria-label="選擇頭貼背景顏色">${avatarBackgrounds.map(({ label, value }) => `<button type="button" class="avatar-background-option ${selectedBackground === value ? 'chosen' : ''}" style="--avatar-swatch:${value}" data-action="avatar-bg" data-value="${value}" aria-pressed="${selectedBackground === value}" aria-label="${label} ${value}"><span>${label}</span></button>`).join('')}</div></div>${compact ? '' : '<button class="btn primary small" data-action="save-avatar">✓ 儲存虛擬頭貼</button>'}</div></div>`;
+  return `<div class="avatar-editor ${compact ? 'onboarding-editor' : ''}"><div class="avatar-preview" style="--avatar-bg:${selectedBackground}">${avatarCharacter(selectedRole || 'cat')}${compact ? '' : '<small>頭貼預覽</small>'}</div><div class="editor-controls"><p class="avatar-choice-hint">選擇一種角色作為你的頭貼</p><div class="avatar-choice-grid" role="group" aria-label="選擇頭貼角色">${avatarOptions.map(({ id, label }) => `<button type="button" class="avatar-option ${selectedRole === id ? 'chosen' : ''}" data-action="avatar-option" data-value="${id}" aria-pressed="${selectedRole === id}" aria-label="選擇${label}"><span class="avatar-option-art" style="--avatar-bg:${selectedBackground}">${avatarCharacter(id)}</span></button>`).join('')}</div><div class="avatar-background-picker"><strong>背景顏色</strong><div class="avatar-background-grid" role="group" aria-label="選擇頭貼背景顏色">${avatarBackgrounds.map(({ label, value }) => `<button type="button" class="avatar-background-option ${selectedBackground === value ? 'chosen' : ''}" style="--avatar-swatch:${value}" data-action="avatar-bg" data-value="${value}" aria-pressed="${selectedBackground === value}" aria-label="${label} ${value}"><span>${label}</span></button>`).join('')}</div></div></div></div>`;
 }
 
 function renderCampusProfile(p) {
@@ -1048,7 +1048,12 @@ function cancelChoicePicker() {
 function profileTagPanelMarkup() {
   const state = profileTagPanelState;
   if (!state) return;
-  const count = [...new Set(state.sections.flatMap((section) => section.selected))].length;
+  const selectedValues = [...new Set(state.sections.flatMap((section) => section.selected))];
+  const count = selectedValues.length;
+  const interestTotal = state.macro === 'interests'
+    ? new Set([...(state.interestSelectionsOutsideMajor || []), ...selectedValues]).size
+    : state.interestCount;
+  const warnings = `${count > 5 ? '<p class="profile-tag-panel-warning">這一類選超過 5 個了，人物卡會看起來很擠，建議精簡一點。</p>' : ''}${state.macro === 'interests' && interestTotal > 15 ? '<p class="profile-tag-panel-warning">興趣標籤超過 15 個了，人物卡會看起來很擠，建議精簡一點。</p>' : ''}`;
   const sections = state.sections.map((section) => `<section class="profile-tag-panel-section" data-profile-tag-section="${esc(section.key)}"><h3>${esc(section.label)}</h3><div class="profile-tag-chip-cloud">${section.options.map((value) => {
     const selected = section.selected.includes(value);
     const searchValue = `${section.label} ${value}`.toLocaleLowerCase();
@@ -1056,7 +1061,8 @@ function profileTagPanelMarkup() {
   }).join('') || '<span class="profile-tag-no-options">尚無標籤，可在下方新增。</span>'}</div></section>`).join('');
   const search = `<label class="profile-tag-panel-search"><span aria-hidden="true">⌕</span><input type="search" data-profile-tag-search value="${esc(state.query)}" placeholder="搜尋此大類標籤" autocomplete="off"><button type="button" data-action="clear-profile-tag-search" aria-label="清除搜尋" ${state.query ? '' : 'hidden'}>×</button></label>`;
   const custom = `<div class="profile-tag-panel-custom"><label for="profile-tag-custom-input">新增自訂標籤</label><div><input id="profile-tag-custom-input" data-profile-tag-custom-input maxlength="40" placeholder="輸入標籤後新增"><button type="button" class="btn soft" data-action="add-profile-tag-custom">＋ 新增</button></div></div>`;
-  modal(`選擇${state.macro === 'interests' ? '興趣' : state.macro === 'appearanceTags' ? '外貌' : '個性'}・${state.majorLabel}`, `<div class="profile-tag-sheet-handle" aria-hidden="true"><span></span></div>${search}<div class="profile-tag-panel-sections">${sections}</div>${custom}`, `<button type="button" class="btn outline" data-action="cancel-profile-tag-panel">取消</button><button type="button" class="btn primary" data-action="apply-profile-tag-panel">完成（已選 ${count}）</button>`);
+  const actions = `<div class="profile-tag-panel-footer-actions"><button type="button" class="btn outline" data-action="cancel-profile-tag-panel">取消</button><button type="button" class="btn primary" data-action="apply-profile-tag-panel">完成（已選 ${count}）</button></div>`;
+  modal(`選擇${state.macro === 'interests' ? '興趣' : state.macro === 'appearanceTags' ? '外貌' : '個性'}・${state.majorLabel}`, `<div class="profile-tag-sheet-handle" aria-hidden="true"><span></span></div>${search}${warnings ? `<div class="profile-tag-panel-warnings" aria-live="polite">${warnings}</div>` : ''}<div class="profile-tag-panel-sections">${sections}</div>`, `${custom}${actions}`);
   const panel = document.querySelector('#modal-root .modal');
   panel?.classList.add('profile-tag-panel-modal');
   const close = panel?.querySelector(':scope > header .icon-button');
@@ -1071,7 +1077,8 @@ function openProfileTagPanel(target) {
   const major = profileTagGroupsFor(macro).find((item) => item.id === majorId);
   const customOptionsField = form?.querySelector('[data-profile-tag-custom-options]');
   if (!form || !editor || !major || !customOptionsField) return;
-  profileTagParentModalHTML = captureModalHTML(document.querySelector('#modal-root'));
+  const root = document.querySelector('#modal-root');
+  profileTagParentModalHTML = root?.querySelector('.modal') ? captureModalHTML(root) : null;
   const fields = [...editor.querySelectorAll(`[data-profile-tag-major="${majorId}"]`)];
   const sections = fields.map((field) => ({
     key: field.dataset.profileTagCategory,
@@ -1080,13 +1087,21 @@ function openProfileTagPanel(target) {
     options: JSON.parse(field.dataset.profileTagOptions || '[]'),
     selected: [...field.querySelectorAll('[data-choice-values] input')].map((input) => input.value)
   }));
+  const interestEditor = form.querySelector('[data-profile-tag-editor="interests"]');
+  const interestFields = [...(interestEditor?.querySelectorAll('[data-profile-tag-major]') || [])];
+  const valuesInFields = (items) => [...new Set(items.flatMap((field) => [...field.querySelectorAll('[data-choice-values] input')].map((input) => input.value).filter(Boolean)))];
+  const interestSelectionsOutsideMajor = macro === 'interests'
+    ? valuesInFields(interestFields.filter((field) => field.dataset.profileTagMajor !== majorId))
+    : [];
   profileTagPanelState = {
     macro,
     majorId,
     majorLabel: major.label,
     sections,
     query: '',
-    customOptions: JSON.parse(customOptionsField.value || '{}')
+    customOptions: JSON.parse(customOptionsField.value || '{}'),
+    interestSelectionsOutsideMajor,
+    interestCount: valuesInFields(interestFields).length
   };
   profileTagPanelMarkup();
   document.querySelector('#modal-root [data-profile-tag-search]')?.focus();
@@ -1094,8 +1109,8 @@ function openProfileTagPanel(target) {
 
 function cancelProfileTagPanel() {
   const root = document.querySelector('#modal-root');
-  if (profileTagParentModalHTML && root) root.innerHTML = profileTagParentModalHTML;
-  else closeModal();
+  if (profileTagParentModalHTML !== null && root) root.innerHTML = profileTagParentModalHTML;
+  else root?.replaceChildren();
   profileTagParentModalHTML = null;
   profileTagPanelState = null;
 }
@@ -1103,12 +1118,15 @@ function cancelProfileTagPanel() {
 function applyProfileTagPanel() {
   const state = profileTagPanelState;
   const root = document.querySelector('#modal-root');
-  if (!state || !root || !profileTagParentModalHTML) return;
-  root.innerHTML = profileTagParentModalHTML;
+  if (!state || !root) return;
+  if (profileTagParentModalHTML !== null) root.innerHTML = profileTagParentModalHTML;
+  else root.replaceChildren();
+  const form = document.querySelector('#profile-form');
+  if (!form) { profileTagParentModalHTML = null; profileTagPanelState = null; return; }
   for (const section of state.sections) updateChoiceField(section.fieldId, section.selected);
-  const optionsField = root.querySelector('[data-profile-tag-custom-options]');
+  const optionsField = form.querySelector('[data-profile-tag-custom-options]');
   if (optionsField) optionsField.value = JSON.stringify(state.customOptions);
-  const editor = root.querySelector(`[data-profile-tag-editor="${state.macro}"]`);
+  const editor = form.querySelector(`[data-profile-tag-editor="${state.macro}"]`);
   if (editor) refreshProfileTagEditor(editor);
   profileTagParentModalHTML = null;
   profileTagPanelState = null;
