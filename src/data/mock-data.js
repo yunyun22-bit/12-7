@@ -142,14 +142,14 @@ export const themes = {
 };
 
 export const avatarOptions = [
-  { id: 'cat', label: '貓' },
-  { id: 'dog', label: '狗' },
-  { id: 'bear', label: '熊' },
-  { id: 'rabbit', label: '兔子' },
-  { id: 'bat', label: '蝙蝠' },
-  { id: 'angel', label: '天使' },
-  { id: 'person', label: '人像' },
-  { id: 'person-alt', label: '人像剪影' }
+  { id: 'cat', label: '貓', image: '64E03605-08C3-4841-B18A-DC4A3294F2B1.png', imageSize: [1206, 2622], viewBox: [40, 540, 560, 500] },
+  { id: 'dog', label: '狗', image: '64E03605-08C3-4841-B18A-DC4A3294F2B1.png', imageSize: [1206, 2622], viewBox: [606, 540, 560, 500] },
+  { id: 'bear', label: '熊', image: '64E03605-08C3-4841-B18A-DC4A3294F2B1.png', imageSize: [1206, 2622], viewBox: [40, 1040, 560, 500] },
+  { id: 'rabbit', label: '兔子', image: '64E03605-08C3-4841-B18A-DC4A3294F2B1.png', imageSize: [1206, 2622], viewBox: [606, 1040, 560, 500] },
+  { id: 'bat', label: '蝙蝠', image: 'EBA0F99C-EFB4-4BD2-953B-145B8A998B4F.png', imageSize: [1206, 2622], viewBox: [150, 650, 1020, 1020] },
+  { id: 'angel', label: '天使', image: 'D9893BAE-823E-4352-ADB2-400CC7F2D57D.jpg', imageSize: [804, 834], viewBox: [0, 0, 804, 834] },
+  { id: 'person', label: '人像', image: 'C376A05B-F23A-4E6E-9306-019AB35ACFAE.jpg', imageSize: [646, 806], viewBox: [3, 56, 585, 664] },
+  { id: 'person-alt', label: '人像剪影', image: 'C2C1B971-8989-48C5-A071-DC448645FA7C.jpg', imageSize: [1819, 1819], viewBox: [0, 0, 1819, 1819] }
 ];
 export const avatarBackgrounds = [
   { label: '藍', value: '#CBE4F6' },

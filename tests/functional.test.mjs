@@ -151,17 +151,20 @@ test('course picker supports searchable local choices by college and title or co
   assert.deepEqual(service.state().profile.courses, ['資料結構', '程式設計']);
 });
 
-test('avatar editor offers eight white SVG roles and the six approved background colors', () => {
+test('avatar editor offers eight original image roles without labels and the six approved backgrounds', () => {
   assert.equal(avatarOptions.length, 8);
   assert.equal(new Set(avatarOptions.map(({ id }) => id)).size, 8);
   assert.deepEqual(avatarBackgrounds.map(({ value }) => value), ['#CBE4F6', '#F7C6DF', '#F7EEAC', '#B8DC9E', '#C4C4C4', '#383838']);
 
   const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
   assert.ok(appSource.includes('const avatarCharacter'));
-  assert.ok(appSource.includes('const avatarSvgShapes'));
+  assert.ok(appSource.includes('const avatarAssetUrl'));
   assert.doesNotMatch(appSource, /accessory|Emoji 單選/);
   const editor = appSource.slice(appSource.indexOf('function avatarEditor('), appSource.indexOf('function renderCampusProfile('));
   assert.match(editor, /data-action="avatar-option"/);
+  const avatarChoices = editor.slice(editor.indexOf('avatarOptions.map'), editor.indexOf('avatar-background-picker'));
+  assert.doesNotMatch(avatarChoices, /<span>\$\{label\}<\/span>/);
+  assert.match(avatarChoices, /avatar-option-art/);
   assert.match(editor, /data-action="avatar-bg"/);
   assert.doesNotMatch(editor, /open-choice-picker/);
   assert.match(appSource, /function renderInlineThemeOptions\(\)/);
