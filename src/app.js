@@ -1,5 +1,5 @@
 import { service } from './services/app-service.js?v=prototype-local-session-20261213';
-import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=profile-edit-partial-save-no-pagecount-20261210';
+import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=avatar-scale-20261213';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js?v=profile-edit-partial-save-no-pagecount-20261210';
