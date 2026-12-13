@@ -106,7 +106,7 @@ test('profile campus preferences save selectable major and multiple official clu
   assert.deepEqual(service.state().profile.clubs, clubs);
 
   const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
-  assert.match(appSource, /renderMajorPicker\(p\.major\)/);
+  assert.match(appSource, /renderMajorPicker\(p\.major, '請選擇科系', 'profile', true\)/);
   assert.match(appSource, /data-action="open-choice-picker" data-choice="\$\{kind\}"/);
   assert.match(appSource, /先選學院，再選系所/);
   assert.match(appSource, /function renderChoicePicker\(\)/);
