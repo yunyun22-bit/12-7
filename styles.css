@@ -616,10 +616,10 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 
 /* Avatar redesign: white silhouettes with a separate six-color background palette. */
 .avatar{background:var(--avatar-bg,#CBE4F6);color:#fff}
-.avatar-character{display:block;width:92%;height:92%;margin:auto;flex:none}
-.avatar-preview .avatar-character{width:92%;height:92%;aspect-ratio:1}
-.featured-avatar .avatar-character{width:92%;height:92%;aspect-ratio:1}
-.summary-avatar .avatar-character,.modal-avatar .avatar-character{width:92%;height:92%;aspect-ratio:1}
+.avatar-character{display:block;width:100%;height:100%;margin:auto;flex:none}
+.avatar-preview .avatar-character{width:100%;height:100%;aspect-ratio:1}
+.featured-avatar .avatar-character{width:100%;height:100%;aspect-ratio:1}
+.summary-avatar .avatar-character,.modal-avatar .avatar-character{width:100%;height:100%;aspect-ratio:1}
 .avatar-editor{grid-template-columns:minmax(145px,190px) minmax(0,1fr);align-items:start}
 .avatar-preview{aspect-ratio:1;min-height:unset;align-content:center;background:var(--avatar-bg,#CBE4F6)}
 .avatar-preview small{bottom:10px}
@@ -640,4 +640,4 @@ html[data-theme="dark"] .searchable-panel,html[data-theme="dark"] .club-picker-p
 .onboarding-editor .avatar-preview{width:auto;height:auto;min-height:unset;aspect-ratio:1}
 .onboarding-editor .avatar-option{min-height:78px}
 @media(max-width:780px){.avatar-editor{grid-template-columns:1fr}.avatar-choice-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.avatar-preview{width:min(100%,190px);justify-self:center}.avatar-background-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}.avatar-option-art{width:54px;height:54px;display:grid;place-items:center;border-radius:14px;background:var(--avatar-bg,#CBE4F6)}
-.avatar-option-art svg{width:92%;height:92%}
+.avatar-option-art svg{width:100%;height:100%}
