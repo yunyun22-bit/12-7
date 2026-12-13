@@ -13,6 +13,9 @@ let requestMode = false;
 let requestTab = 'received';
 let choicePickerState = null;
 let choiceParentModalHTML = null;
+let profileTagPanelState = null;
+let profileTagParentModalHTML = null;
+let profileTagPanelTouchY = null;
 let searchFilters = { major: '', course: [], dorm: '', club: '', interest: [], language: [], availability: [], studentType: '' };
 let searchHasRun = false;
 let activityFilter = '全部';
@@ -124,6 +127,115 @@ function renderInterestPicker(selected = [], scope = 'profile') {
   if (scope === 'profile') return renderTagGroups({ prefix: 'interest', name: 'interests', groups: interestGroups, selected, savedGroups: service.state().profile.tagSubcategories?.interests, macro: 'interests' });
   const hint = '';
   return renderChoiceField({ id, kind: id, name: 'interests', label: scope === 'search' ? '興趣' : '興趣標籤（必填，至少一項）', selected, multiple: true, fullWidth: true, placeholder: '選擇興趣', hint });
+}
+
+const profileInterestMajors = [
+  { id: 'food', label: '吃喝', categories: ['飲品偏好','美食類型','飲食信仰'] },
+  { id: 'media', label: '影視音樂', categories: ['劇集','動畫','題材偏好','曲風類型','參與形式'] },
+  { id: 'games', label: '遊戲', categories: ['遊戲平台與類型','實體互動與閱讀'] },
+  { id: 'outdoors', label: '運動戶外', categories: ['室內與球類','戶外與旅行'] },
+  { id: 'art', label: '藝術生活', categories: ['藝術與生活','生活療癒與小癖好'] },
+  { id: 'pets', label: '毛孩', categories: ['毛孩'] },
+  { id: 'learning', label: '學習與校園', categories: ['學習','校園與知識探索','考試進修與職涯目標','語言學習與文化交流','程式、數位技能與設計','跨領域知識與學術興趣'] },
+  { id: 'network-ai', label: '網路與 AI', categories: ['社群與網路文化','AI 聊天與工具','AI 使用習慣'] }
+];
+const profileTagCustomCategory = (majorId) => `自訂標籤（${majorId}）`;
+const profileTagGroupsFor = (macro) => macro === 'interests'
+  ? profileInterestMajors
+  : macro === 'appearanceTags'
+    ? Object.entries(appearanceGroups).map(([label], index) => ({ id: `appearance-${index}`, label, categories: [label] }))
+    : Object.entries(personalityGroups).filter(([label]) => label !== 'AI 使用習慣').map(([label], index) => ({ id: `personality-${index}`, label, categories: [label] }));
+
+function profileTagEditorModel(profile) {
+  const customOptions = structuredClone(profile.customTagOptions || { interests: {}, personalityTags: {}, appearanceTags: {} });
+  customOptions.interests ||= {};
+  customOptions.personalityTags ||= {};
+  customOptions.appearanceTags ||= {};
+  const oldAiOptions = customOptions.personalityTags['AI 使用習慣'] || [];
+  customOptions.interests['AI 使用習慣'] = [...new Set([...(customOptions.interests['AI 使用習慣'] || []), ...oldAiOptions])];
+  delete customOptions.personalityTags['AI 使用習慣'];
+
+  const selectedByMacro = {
+    interests: new Set([...(profile.interests || []), ...Object.values(profile.tagSubcategories?.interests || {}).flat(), ...(profile.tagSubcategories?.personalityTags?.['AI 使用習慣'] || [])]),
+    personalityTags: new Set(profile.personalityTags || []),
+    appearanceTags: new Set(profile.appearanceTags || [])
+  };
+  const interestAiOptions = new Set([...(personalityGroups['AI 使用習慣'] || []), ...oldAiOptions]);
+  const movedAiTags = new Set([...(profile.tagSubcategories?.personalityTags?.['AI 使用習慣'] || []), ...(profile.personalityTags || []).filter((value) => interestAiOptions.has(value))]);
+  movedAiTags.forEach((value) => selectedByMacro.interests.add(value));
+  movedAiTags.forEach((value) => selectedByMacro.personalityTags.delete(value));
+
+  const models = {};
+  for (const macro of ['interests','appearanceTags','personalityTags']) {
+    const majors = profileTagGroupsFor(macro);
+    const savedGroups = profile.tagSubcategories?.[macro] || {};
+    const baseGroups = macro === 'interests' ? interestGroups : macro === 'appearanceTags' ? appearanceGroups : Object.fromEntries(Object.entries(personalityGroups).filter(([label]) => label !== 'AI 使用習慣'));
+    const seen = new Set();
+    const assigned = new Set();
+    const groupModels = majors.map((major) => {
+      const sections = major.categories.map((category) => {
+        const base = category === 'AI 使用習慣' ? (personalityGroups[category] || []) : (baseGroups[category] || []);
+        const extra = category === 'AI 使用習慣'
+          ? [...(customOptions.interests[category] || []), ...oldAiOptions]
+          : (customOptions[macro][category] || []);
+        const saved = [...(savedGroups[category] || []), ...(macro === 'interests' && category === 'AI 使用習慣' ? [...movedAiTags] : [])];
+        const candidates = [...base, ...extra, ...saved];
+        const options = candidates.filter((value) => {
+          if (!value || seen.has(value)) return false;
+          seen.add(value);
+          return true;
+        });
+        const selected = options.filter((value) => selectedByMacro[macro].has(value));
+        selected.forEach((value) => assigned.add(value));
+        const fieldKey = category;
+        const customValues = selected.filter((value) => !base.includes(value));
+        if (customValues.length) customOptions[macro][fieldKey] = [...new Set([...(customOptions[macro][fieldKey] || []), ...customValues])];
+        if (category === 'AI 使用習慣') {
+          customOptions.interests[category] = [...new Set([...(customOptions.interests[category] || []), ...oldAiOptions, ...customValues])];
+        }
+        return { key: fieldKey, label: category, options, selected };
+      });
+      const customKey = profileTagCustomCategory(major.id);
+      const customOptionsForMajor = customOptions[macro][customKey] || [];
+      const customSelected = customOptionsForMajor.filter((value) => selectedByMacro[macro].has(value));
+      customSelected.forEach((value) => assigned.add(value));
+      sections.push({ key: customKey, label: '自訂標籤', options: [...new Set(customOptionsForMajor)], selected: customSelected });
+      return { ...major, sections };
+    });
+
+    const unassigned = [...selectedByMacro[macro]].filter((value) => !assigned.has(value));
+    if (unassigned.length) {
+      const catchall = groupModels.find((group) => group.id === (macro === 'interests' ? 'art' : groupModels[0]?.id));
+      if (catchall) {
+        const section = catchall.sections.find((item) => item.key === profileTagCustomCategory(catchall.id));
+        section.options = [...new Set([...section.options, ...unassigned])];
+        section.selected = [...new Set([...section.selected, ...unassigned])];
+        customOptions[macro][section.key] = [...new Set([...(customOptions[macro][section.key] || []), ...unassigned])];
+      }
+    }
+    models[macro] = groupModels;
+  }
+  return { models, customOptions };
+}
+
+function renderProfileTagHiddenField(macro, section, major, index) {
+  const fieldId = `profile-tag-${macro}-${major.id}-${index}`;
+  const listName = macro;
+  return `<div class="choice-field profile-tag-hidden-field" data-choice-field="${fieldId}" data-choice-multiple="true" data-choice-name="${listName}" data-choice-placeholder="" data-tag-group="${macro}::${esc(section.key)}" data-profile-tag-major="${major.id}" data-profile-tag-category="${esc(section.key)}" data-profile-tag-options="${esc(JSON.stringify(section.options))}"><span data-choice-summary></span><div data-choice-values>${section.selected.map((value) => `<input type="hidden" name="${listName}" value="${esc(value)}">`).join('')}</div><div data-choice-chips></div></div>`;
+}
+
+function renderProfileTagEditor(macro, profile, model) {
+  const groups = model.models[macro];
+  const allSelected = [...new Set(groups.flatMap((group) => group.sections.flatMap((section) => section.selected)))];
+  const hint = macro === 'interests' ? '<p class="profile-tag-guidance">可複選，也可留白；範例供參考，並可自行新增。</p>' : '';
+  const summary = `<div class="profile-tag-total"><strong data-profile-tag-total-count>已選 ${allSelected.length}</strong>${macro === 'interests' ? `<span class="profile-tag-soft-warning" data-profile-tag-total-warning ${allSelected.length > 15 ? '' : 'hidden'}>選太多了，人物卡會看起來很擠，建議 15 個以內。</span>` : ''}</div>`;
+  const cards = groups.map((group) => {
+    const selected = [...new Set(group.sections.flatMap((section) => section.selected))];
+    const warning = macro === 'interests' ? `<small class="profile-tag-soft-warning" ${selected.length > 5 ? '' : 'hidden'}>這類標籤較多，人物卡可能會顯得擁擠。</small>` : '';
+    return `<button type="button" class="profile-tag-major-card" data-action="open-profile-tag-panel" data-macro="${macro}" data-major="${group.id}" aria-haspopup="dialog"><span class="profile-tag-major-head"><strong>${esc(group.label)}</strong><span class="profile-tag-count">${selected.length ? `已選 ${selected.length}` : '未選'}</span></span><span class="profile-tag-selected-chips">${selected.map((value) => `<span class="profile-tag-selected-chip">${esc(value)}</span>`).join('') || '<span class="profile-tag-empty">尚未選擇</span>'}</span>${warning}</button>`;
+  }).join('');
+  const hiddenFields = groups.flatMap((group) => group.sections.map((section, index) => renderProfileTagHiddenField(macro, section, group, index))).join('');
+  return `<section class="profile-tag-editor" data-profile-tag-editor="${macro}">${summary}${hint}<div class="profile-tag-card-grid">${cards}</div><div class="profile-tag-hidden-fields">${hiddenFields}</div></section>`;
 }
 
 function renderTagGroups({ prefix, name, groups, selected = [], savedGroups = {}, macro = name }) {
@@ -283,6 +395,7 @@ function moveActivePickerOption(picker, direction) {
 }
 
 function handlePickerKeydown(event) {
+  if (event.target.closest('.profile-tag-panel-modal') && event.key === 'Escape') { event.preventDefault(); cancelProfileTagPanel(); return; }
   if (event.target.closest('.choice-picker-modal')) {
     if (event.key === 'Escape') { event.preventDefault(); cancelChoicePicker(); return; }
     const actions = ['choose-choice-category','choose-choice-option','choose-choice-empty'];
@@ -776,6 +889,7 @@ function renderPrivacyEditor(p) {
 }
 
 function renderProfileCardEditor(p) {
+  const tagModel = profileTagEditorModel(p);
   return `<form id="profile-form" class="profile-section-body profile-card-editor">
     <p class="muted small profile-optional-note">必填資料請完整填寫，儲存後可隨時修改；公開範圍請到「資料公開範圍」設定。</p>
     <nav class="profile-card-tabs" role="tablist" aria-label="名片資料類別">
@@ -801,10 +915,11 @@ function renderProfileCardEditor(p) {
         <button type="button" class="profile-card-subtab" role="tab" aria-selected="false" data-action="profile-card-subcategory" data-category="appearance">外貌</button>
         <button type="button" class="profile-card-subtab" role="tab" aria-selected="false" data-action="profile-card-subcategory" data-category="personality">個性</button>
       </nav>
-      <div class="profile-card-other-pane" data-profile-other-pane="interests">${renderTagEditorGroup('興趣', '🥤', 'interest-tag', renderInterestPicker(p.interests))}</div>
-      <div class="profile-card-other-pane" data-profile-other-pane="appearance" hidden>${renderTagEditorGroup('外貌', '✨', 'appearance-tag', renderTagGroups({ prefix: 'appearance', name: 'appearanceTags', groups: appearanceGroups, selected: p.appearanceTags || [], savedGroups: p.tagSubcategories?.appearanceTags, macro: 'appearanceTags' }))}</div>
-      <div class="profile-card-other-pane" data-profile-other-pane="personality" hidden>${renderTagEditorGroup('個性', '💬', 'personality-tag', renderTagGroups({ prefix: 'personality', name: 'personalityTags', groups: personalityGroups, selected: p.personalityTags || [], savedGroups: p.tagSubcategories?.personalityTags, macro: 'personalityTags' }))}</div>
+      <div class="profile-card-other-pane" data-profile-other-pane="interests">${renderTagEditorGroup('興趣', '🥤', 'interest-tag', renderProfileTagEditor('interests', p, tagModel))}</div>
+      <div class="profile-card-other-pane" data-profile-other-pane="appearance" hidden>${renderTagEditorGroup('外貌', '✨', 'appearance-tag', renderProfileTagEditor('appearanceTags', p, tagModel))}</div>
+      <div class="profile-card-other-pane" data-profile-other-pane="personality" hidden>${renderTagEditorGroup('個性', '💬', 'personality-tag', renderProfileTagEditor('personalityTags', p, tagModel))}</div>
     </section>
+    <input type="hidden" data-profile-tag-custom-options value="${esc(JSON.stringify(tagModel.customOptions))}">
     <div class="profile-edit-actions"><button class="btn primary" type="submit">儲存名片資料</button></div>
   </form>`;
 }
@@ -905,7 +1020,7 @@ function modal(title, body, actions = '') {
   markRequiredLabels(root);
 }
 
-function closeModal() { document.querySelector('#modal-root')?.replaceChildren(); choiceParentModalHTML = null; }
+function closeModal() { document.querySelector('#modal-root')?.replaceChildren(); choiceParentModalHTML = null; profileTagParentModalHTML = null; profileTagPanelState = null; }
 
 function captureModalHTML(root) {
   const clone = root.cloneNode(true);
@@ -928,6 +1043,131 @@ function cancelChoicePicker() {
   else closeModal();
   choiceParentModalHTML = null;
   choicePickerState = null;
+}
+
+function profileTagPanelMarkup() {
+  const state = profileTagPanelState;
+  if (!state) return;
+  const count = [...new Set(state.sections.flatMap((section) => section.selected))].length;
+  const sections = state.sections.map((section) => `<section class="profile-tag-panel-section" data-profile-tag-section="${esc(section.key)}"><h3>${esc(section.label)}</h3><div class="profile-tag-chip-cloud">${section.options.map((value) => {
+    const selected = section.selected.includes(value);
+    const searchValue = `${section.label} ${value}`.toLocaleLowerCase();
+    return `<button type="button" class="profile-tag-option-chip ${selected ? 'is-selected' : ''}" data-action="toggle-profile-tag-option" data-section-key="${esc(section.key)}" data-value="${esc(value)}" data-profile-tag-search-value="${esc(searchValue)}" aria-pressed="${selected}">${esc(value)}</button>`;
+  }).join('') || '<span class="profile-tag-no-options">尚無標籤，可在下方新增。</span>'}</div></section>`).join('');
+  const search = `<label class="profile-tag-panel-search"><span aria-hidden="true">⌕</span><input type="search" data-profile-tag-search value="${esc(state.query)}" placeholder="搜尋此大類標籤" autocomplete="off"><button type="button" data-action="clear-profile-tag-search" aria-label="清除搜尋" ${state.query ? '' : 'hidden'}>×</button></label>`;
+  const custom = `<div class="profile-tag-panel-custom"><label for="profile-tag-custom-input">新增自訂標籤</label><div><input id="profile-tag-custom-input" data-profile-tag-custom-input maxlength="40" placeholder="輸入標籤後新增"><button type="button" class="btn soft" data-action="add-profile-tag-custom">＋ 新增</button></div></div>`;
+  modal(`選擇${state.macro === 'interests' ? '興趣' : state.macro === 'appearanceTags' ? '外貌' : '個性'}・${state.majorLabel}`, `<div class="profile-tag-sheet-handle" aria-hidden="true"><span></span></div>${search}<div class="profile-tag-panel-sections">${sections}</div>${custom}`, `<button type="button" class="btn outline" data-action="cancel-profile-tag-panel">取消</button><button type="button" class="btn primary" data-action="apply-profile-tag-panel">完成（已選 ${count}）</button>`);
+  const panel = document.querySelector('#modal-root .modal');
+  panel?.classList.add('profile-tag-panel-modal');
+  const close = panel?.querySelector(':scope > header .icon-button');
+  if (close) close.dataset.action = 'cancel-profile-tag-panel';
+}
+
+function openProfileTagPanel(target) {
+  const form = target.closest('#profile-form');
+  const editor = target.closest('[data-profile-tag-editor]');
+  const macro = target.dataset.macro;
+  const majorId = target.dataset.major;
+  const major = profileTagGroupsFor(macro).find((item) => item.id === majorId);
+  const customOptionsField = form?.querySelector('[data-profile-tag-custom-options]');
+  if (!form || !editor || !major || !customOptionsField) return;
+  profileTagParentModalHTML = captureModalHTML(document.querySelector('#modal-root'));
+  const fields = [...editor.querySelectorAll(`[data-profile-tag-major="${majorId}"]`)];
+  const sections = fields.map((field) => ({
+    key: field.dataset.profileTagCategory,
+    label: field.dataset.profileTagCategory.startsWith('自訂標籤（') ? '自訂標籤' : field.dataset.profileTagCategory,
+    fieldId: field.dataset.choiceField,
+    options: JSON.parse(field.dataset.profileTagOptions || '[]'),
+    selected: [...field.querySelectorAll('[data-choice-values] input')].map((input) => input.value)
+  }));
+  profileTagPanelState = {
+    macro,
+    majorId,
+    majorLabel: major.label,
+    sections,
+    query: '',
+    customOptions: JSON.parse(customOptionsField.value || '{}')
+  };
+  profileTagPanelMarkup();
+  document.querySelector('#modal-root [data-profile-tag-search]')?.focus();
+}
+
+function cancelProfileTagPanel() {
+  const root = document.querySelector('#modal-root');
+  if (profileTagParentModalHTML && root) root.innerHTML = profileTagParentModalHTML;
+  else closeModal();
+  profileTagParentModalHTML = null;
+  profileTagPanelState = null;
+}
+
+function applyProfileTagPanel() {
+  const state = profileTagPanelState;
+  const root = document.querySelector('#modal-root');
+  if (!state || !root || !profileTagParentModalHTML) return;
+  root.innerHTML = profileTagParentModalHTML;
+  for (const section of state.sections) updateChoiceField(section.fieldId, section.selected);
+  const optionsField = root.querySelector('[data-profile-tag-custom-options]');
+  if (optionsField) optionsField.value = JSON.stringify(state.customOptions);
+  const editor = root.querySelector(`[data-profile-tag-editor="${state.macro}"]`);
+  if (editor) refreshProfileTagEditor(editor);
+  profileTagParentModalHTML = null;
+  profileTagPanelState = null;
+}
+
+function refreshProfileTagEditor(editor) {
+  const macro = editor.dataset.profileTagEditor;
+  const groups = profileTagGroupsFor(macro);
+  let total = 0;
+  for (const group of groups) {
+    const fields = [...editor.querySelectorAll(`[data-profile-tag-major="${group.id}"]`)];
+    const selected = [...new Set(fields.flatMap((field) => [...field.querySelectorAll('[data-choice-values] input')].map((input) => input.value)))];
+    total += selected.length;
+    const card = editor.querySelector(`[data-action="open-profile-tag-panel"][data-major="${group.id}"]`);
+    if (!card) continue;
+    const count = card.querySelector('.profile-tag-count');
+    if (count) count.textContent = selected.length ? `已選 ${selected.length}` : '未選';
+    const chips = card.querySelector('.profile-tag-selected-chips');
+    if (chips) chips.innerHTML = selected.map((value) => `<span class="profile-tag-selected-chip">${esc(value)}</span>`).join('') || '<span class="profile-tag-empty">尚未選擇</span>';
+    const warning = card.querySelector('.profile-tag-soft-warning');
+    if (warning) warning.hidden = selected.length <= 5;
+  }
+  const totalCount = editor.querySelector('[data-profile-tag-total-count]');
+  if (totalCount) totalCount.textContent = `已選 ${total}`;
+  const totalWarning = editor.querySelector('[data-profile-tag-total-warning]');
+  if (totalWarning) totalWarning.hidden = total <= 15;
+}
+
+function updateProfileTagPanelSearch(input) {
+  if (!profileTagPanelState) return;
+  profileTagPanelState.query = input.value.trim().toLocaleLowerCase();
+  const query = profileTagPanelState.query;
+  document.querySelectorAll('#modal-root [data-profile-tag-search-value]').forEach((chip) => {
+    chip.hidden = !!query && !chip.dataset.profileTagSearchValue.includes(query);
+  });
+  document.querySelectorAll('#modal-root [data-profile-tag-section]').forEach((section) => {
+    section.hidden = !!query && !section.querySelector('[data-profile-tag-search-value]:not([hidden])');
+  });
+  const clear = document.querySelector('#modal-root [data-action="clear-profile-tag-search"]');
+  if (clear) clear.hidden = !query;
+}
+
+function profileTagPanelAddCustom() {
+  const state = profileTagPanelState;
+  const input = document.querySelector('#modal-root [data-profile-tag-custom-input]');
+  const value = input?.value.trim();
+  if (!state || !value) return;
+  let section = state.sections.find((item) => item.key === profileTagCustomCategory(state.majorId));
+  if (!section) return;
+  const duplicate = state.sections.find((item) => item.options.includes(value));
+  section = duplicate || section;
+  if (!section.options.includes(value)) section.options.push(value);
+  if (!section.selected.includes(value)) section.selected.push(value);
+  state.customOptions[state.macro] ||= {};
+  state.customOptions[state.macro][section.key] = [...new Set([...(state.customOptions[state.macro][section.key] || []), value])];
+  input.value = '';
+  state.query = '';
+  profileTagPanelMarkup();
+  document.querySelector('#modal-root [data-profile-tag-custom-input]')?.focus();
 }
 
 function choicePickerConfig(kind, fieldId) {
@@ -1264,6 +1504,23 @@ async function handleAction(action, target) {
         form?.querySelectorAll('[data-profile-other-pane]').forEach((pane) => { pane.hidden = pane.dataset.profileOtherPane !== category; });
         break;
       }
+      case 'open-profile-tag-panel': openProfileTagPanel(target); break;
+      case 'toggle-profile-tag-option': {
+        const section = profileTagPanelState?.sections.find((item) => item.key === target.dataset.sectionKey);
+        if (!section) break;
+        const value = target.dataset.value;
+        section.selected = section.selected.includes(value) ? section.selected.filter((item) => item !== value) : [...section.selected, value];
+        profileTagPanelMarkup();
+        break;
+      }
+      case 'add-profile-tag-custom': profileTagPanelAddCustom(); break;
+      case 'clear-profile-tag-search': {
+        const input = document.querySelector('#modal-root [data-profile-tag-search]');
+        if (input) { input.value = ''; updateProfileTagPanelSearch(input); input.focus(); }
+        break;
+      }
+      case 'cancel-profile-tag-panel': cancelProfileTagPanel(); break;
+      case 'apply-profile-tag-panel': applyProfileTagPanel(); break;
       case 'view-profile': showProfile(id); break;
       case 'activity-filter': activityFilter = target.dataset.value; render(); break;
       case 'create-activity': createActivityModal(); break;
@@ -1327,7 +1584,10 @@ document.addEventListener('toggle', (event) => {
 }, true);
 
 document.addEventListener('click', (event) => {
-  if (event.target.matches('.modal-backdrop')) { closeModal(); return; }
+  if (event.target.matches('.modal-backdrop')) {
+    if (event.target.querySelector('.profile-tag-panel-modal')) { cancelProfileTagPanel(); return; }
+    if (event.target.matches('.modal-backdrop')) { closeModal(); return; }
+  }
   const pickerTrigger = event.target.closest('[data-picker-trigger], [data-club-trigger]');
   if (pickerTrigger) {
     const picker = pickerTrigger.closest('[data-searchable-picker], [data-club-picker]');
@@ -1404,6 +1664,8 @@ document.addEventListener('submit', async (event) => {
       tagSubcategories[macro][category] = [...field.querySelectorAll('[data-choice-values] input')].map((input) => input.value).filter(Boolean);
     });
     const changes = { nickname: text('nickname'), major: text('major'), year: text('year'), gender: text('gender'), interests: list('interests'), languages: list('languages'), personalityTags: list('personalityTags'), appearanceTags: list('appearanceTags'), tagSubcategories, mbti: ['不知道','其他'].includes(text('mbti')) ? text('mbti') : text('mbti').toUpperCase(), zodiac: text('zodiac'), religion: text('religion'), education: text('education'), city: '', hometown: text('hometown') };
+    try { changes.customTagOptions = JSON.parse(form.querySelector('[data-profile-tag-custom-options]')?.value || '{}'); }
+    catch { changes.customTagOptions = service.state().profile.customTagOptions || {}; }
     const requiredFields = ['nickname','major','year','gender','zodiac','mbti','religion','education','hometown'];
     if (requiredFields.some((key) => !String(changes[key] || '').trim())) {
       toast('暱稱、科系、年級、性別、星座、MBTI、宗教信仰、學歷與家鄉皆為必填，請完成後再儲存。', 'error');
@@ -1454,12 +1716,28 @@ document.addEventListener('change', (event) => {
 
 document.addEventListener('input', (event) => {
   if (event.target.matches('#modal-root [data-choice-search]')) { updateChoiceSearch(event.target); return; }
+  if (event.target.matches('#modal-root [data-profile-tag-search]')) { updateProfileTagPanelSearch(event.target); return; }
   if (event.target.matches('#modal-root [data-course-filter="query"]')) { updateCoursePickerResults(); return; }
   const singlePickerSearch = event.target.closest('[data-picker-search]');
   if (singlePickerSearch) { filterSearchablePicker(singlePickerSearch.closest('[data-searchable-picker]')); return; }
   const clubSearch = event.target.closest('[data-club-search]');
   if (clubSearch) filterClubPicker(clubSearch.closest('[data-club-picker]'));
 });
+
+document.addEventListener('keydown', (event) => {
+  if (event.target.matches('#modal-root [data-profile-tag-custom-input]') && event.key === 'Enter') {
+    event.preventDefault();
+    profileTagPanelAddCustom();
+  }
+});
+
+document.addEventListener('pointerdown', (event) => {
+  if (event.target.closest('.profile-tag-sheet-handle')) profileTagPanelTouchY = event.clientY;
+}, { passive: true });
+document.addEventListener('pointerup', (event) => {
+  if (profileTagPanelTouchY !== null && event.clientY - profileTagPanelTouchY > 70) cancelProfileTagPanel();
+  profileTagPanelTouchY = null;
+}, { passive: true });
 
 document.addEventListener('keydown', handlePickerKeydown);
 
