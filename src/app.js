@@ -408,16 +408,29 @@ function toast(message, kind = 'success') {
   const el = document.createElement('div');
   el.className = `toast ${kind}`;
   el.textContent = message;
-  toastRoot.append(el);
-  setTimeout(() => el.remove(), 2800);
+  toastRoot.replaceChildren(el);
+  setTimeout(() => { if (el.isConnected) el.remove(); }, 2500);
 }
 
+const brandElement = () => '<span class="brand-wordmark">nicecu</span>';
+const navigationIcons = {
+  explore: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.8 10l6.7 2-6.7 2-1.8 6.5L10.2 14l-6.7-2 6.7-2L12 3.5Z"/><path d="m18.2 3 .6 2.2L21 6l-2.2.7-.6 2.1-.7-2.1-2.1-.7 2.1-.8.7-2.2Z"/></svg>',
+  search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>',
+  activities: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15.2 4 9.7a4.1 4.1 0 0 1 7.2-2.6L12 8l.8-.9A4.1 4.1 0 0 1 20 9.7C20 15.2 12 20 12 20Z"/><path d="M12 10v6m-3-3h6"/></svg>',
+  messages: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v11H9l-5 3v-14Z"/><path d="M8 10h8m-8 3h5"/></svg>',
+  personal: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.5-3.6 3.1-5.5 7-5.5s6.5 1.9 7 5.5"/></svg>',
+  invite: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4.5 7 7.5 6 7.5-6"/></svg>',
+  back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7M8 12h12"/></svg>'
+};
+const brandLink = (className = '') => `<a class="app-brand-link ${className}" href="#" data-nav="explore" aria-label="nicecu 首頁">${brandElement()}</a>`;
+const navIcon = (name) => `<span class="nav-icon-wrap">${navigationIcons[name] || ''}</span>`;
+
 function navItem(id, label, glyph, active, count = 0) {
-  return `<button class="nav-item ${active === id ? 'active' : ''}" data-nav="${id}" aria-current="${active === id ? 'page' : 'false'}">${glyph ? icon(glyph) : ''}<span>${label}</span>${count ? `<i class="nav-count">${count}</i>` : ''}</button>`;
+  return `<button class="nav-item ${active === id ? 'active' : ''}" data-nav="${id}" aria-current="${active === id ? 'page' : 'false'}">${navIcon(glyph || id)}${count ? `<i class="nav-count">${count}</i>` : ''}<span class="nav-label">${label}</span></button>`;
 }
 
 function authView() {
-  return `<main class="auth-wrap"><section class="auth-card login-card"><div class="brand-mark">NCU</div><p class="eyebrow">校園交友原型試用</p><h1>在共同生活圈，<br>認識新朋友。</h1><p class="muted">輸入中央大學學生信箱開始體驗。這是本機模擬登入，不會連接帳號服務或寄送郵件。</p><div class="auth-visual"><span class="auth-plant">🌿</span><span class="auth-pet">🦊</span><span class="auth-spark">✦</span></div><form id="school-email-login-form" class="stack-form"><label for="school-email">中央大學學生信箱</label><div class="input-icon">${icon('✉')}<input id="school-email" name="schoolEmail" type="email" required autocomplete="email" placeholder="name@g.ncu.edu.tw"></div><p class="field-note">僅接受 @g.ncu.edu.tw 格式；信箱資格不會在原型中實際驗證。</p><button class="btn primary full" type="submit">開始模擬體驗</button></form><div class="login-notice">個人資料與互動內容皆為虛構原型資料</div></section><p class="auth-foot">友誼為主｜匿名頭貼｜由你決定分享哪些資料</p></main>`;
+  return `<main class="auth-wrap"><section class="auth-card login-card"><div class="auth-brand">${brandElement()}</div><p class="eyebrow">校園交友原型試用</p><h1>在共同生活圈，<br>認識新朋友。</h1><p class="muted">輸入中央大學學生信箱開始體驗。這是本機模擬登入，不會連接帳號服務或寄送郵件。</p><div class="auth-visual"><span class="auth-plant">🌿</span><span class="auth-pet">🦊</span><span class="auth-spark">✦</span></div><form id="school-email-login-form" class="stack-form"><label for="school-email">中央大學學生信箱</label><div class="input-icon">${icon('✉')}<input id="school-email" name="schoolEmail" type="email" required autocomplete="email" placeholder="name@g.ncu.edu.tw"></div><p class="field-note">僅接受 @g.ncu.edu.tw 格式；信箱資格不會在原型中實際驗證。</p><button class="btn primary full" type="submit">開始模擬體驗</button></form><div class="login-notice">個人資料與互動內容皆為虛構原型資料</div></section><p class="auth-foot">友誼為主｜匿名頭貼｜由你決定分享哪些資料</p></main>`;
 }
 
 function onboardingView() {
@@ -430,7 +443,7 @@ function onboardingView() {
   const title = step.type === 'tagMacro' ? step.major : step.type === 'avatar' ? '頭貼' : step.type === 'basic' ? '個人資料' : step.type === 'campus' ? '校園生活' : '語言';
   const subtitle = step.type === 'tagMacro' ? step.mobileCategoryPage ? '本頁是一個小分類，可選擇多項，也可以先略過。' : '按小分類瀏覽完整選項；不確定的細項可以先略過。' : step.type === 'avatar' ? '從八種白色圖像角色中選擇一個，再挑選喜歡的背景色。' : step.type === 'basic' ? '填完基本資料即可先進網站探索；其他內容之後再補充。' : step.type === 'campus' ? '一次設定可交流語言與正在修習的課程。' : '可複選，也能新增自訂選項。';
   const selectionHint = step.type === 'avatar' ? '選擇一個你喜歡的角色。' : step.type === 'basic' ? '本頁所有欄位皆必填；設定後可在個人資料修改。' : step.type === 'tagMacro' ? step.mobileCategoryPage ? '每個小分類都可略過；整體興趣、個性與外表可跨類別複選。' : '小分類可留白；本頁至少選一項，可跨分類複選。' : step.type === 'campus' ? '語言可複選；修課可選一門以上。' : '可複選一項以上，也可自行新增選項。';
-  return `<main class="auth-wrap"><section class="auth-card onboarding-card onboarding-wizard"><div class="brand-mark">NCU</div><p class="eyebrow">模擬登入完成 · ${onboardingIsOptional ? '個人資料補充' : '初次設定'}</p><h1>${title}</h1><h2 class="wizard-subtitle">${subtitle}</h2><div class="wizard-page-hints"><p class="wizard-selection-hint">${selectionHint}</p><p class="wizard-privacy-hint">資料後續可自行修改公開範圍。</p></div><form id="onboarding-form" class="stack-form"><section class="wizard-page">${stepContent}</section><div class="wizard-progress"><div><span>設定進度</span></div><progress max="${steps.length}" value="${onboardingStepIndex + 1}"></progress><span class="wizard-step-caption">${percent}%</span></div><footer class="wizard-navigation">${onboardingStepIndex ? '<button class="btn outline" type="button" data-action="onboarding-previous">上一步</button>' : '<span></span>'}${onboardingStepIndex < steps.length - 1 ? '<button class="btn primary" type="button" data-action="onboarding-next">下一步</button>' : '<button class="btn primary" type="submit">完成設定</button>'}</footer></form></section><p class="auth-foot">匿名頭貼與內容可隨時修改</p></main>`;
+  return `<main class="auth-wrap"><section class="auth-card onboarding-card onboarding-wizard"><div class="auth-brand">${brandElement()}</div><p class="eyebrow">模擬登入完成 · ${onboardingIsOptional ? '個人資料補充' : '初次設定'}</p><h1>${title}</h1><h2 class="wizard-subtitle">${subtitle}</h2><div class="wizard-page-hints"><p class="wizard-selection-hint">${selectionHint}</p><p class="wizard-privacy-hint">資料後續可自行修改公開範圍。</p></div><form id="onboarding-form" class="stack-form"><section class="wizard-page">${stepContent}</section><div class="wizard-progress"><div><span>設定進度</span></div><progress max="${steps.length}" value="${onboardingStepIndex + 1}"></progress><span class="wizard-step-caption">${percent}%</span></div><footer class="wizard-navigation">${onboardingStepIndex ? '<button class="btn outline" type="button" data-action="onboarding-previous">上一步</button>' : '<span></span>'}${onboardingStepIndex < steps.length - 1 ? '<button class="btn primary" type="button" data-action="onboarding-next">下一步</button>' : '<button class="btn primary" type="submit">完成設定</button>'}</footer></form></section><p class="auth-foot">匿名頭貼與內容可隨時修改</p></main>`;
 }
 
 function renderWizardOptions(label, options, selected = [], name = 'wizardOption', multiple = true) {
@@ -565,7 +578,9 @@ function shell(content, active) {
   const state = service.state();
   const unread = state.friends.reduce((n, f) => n + (f.unread || 0), 0);
   const pending = state.requests.filter((r) => r.status === 'pending').length;
-  return `<div class="app-shell ${active === 'personal' ? 'personal-view' : ''}"><aside class="sidebar"><a class="brand" href="#" data-nav="explore"><span class="brand-icon">✦</span><span>校園交友</span></a><nav class="side-nav">${navItem('explore', '探索', '', active, pending)}${navItem('search', '搜尋', '', active)}${navItem('activities', '揪團', '♧', active)}${navItem('messages', '訊息', '▱', active, unread)}${navItem('personal', '個人', '◉', active)}</nav></aside><main class="main-area"><header class="topbar"><button class="mobile-brand" data-nav="explore"><span class="brand-icon">NCU</span>校園交友</button><div class="crumb">${active === 'requests' ? '探索 / 想認識我' : ({ explore: '探索', search: '條件搜尋', activities: '校園揪團', messages: '好友訊息', personal: '個人設定' }[active] || '探索')}</div><div class="top-actions"><button class="btn soft small topbar-invites" data-action="open-requests" aria-label="想認識我">✉${pending ? `<i>${pending}</i>` : ''}</button><span class="verified-pill">✓ 模擬學生帳號</span><button class="topbar-profile-link" type="button" data-nav="personal" aria-label="前往個人資料" title="個人資料">${avatar(state.profile.avatar, 'mini-avatar', state.profile.avatarBg)}</button></div></header><section class="page-content">${content}</section><footer class="app-footer"><span>互動原型</span><span>所有人物與內容均為虛構資料</span></footer></main><nav class="mobile-nav">${navItem('explore', '探索', '⌖', active, pending)}${navItem('search', '搜尋', '⌕', active)}${navItem('activities', '揪團', '♧', active)}${navItem('messages', '訊息', '▱', active, unread)}${navItem('personal', '個人', '◉', active)}</nav><div id="modal-root"></div></div>`;
+  const inviteButton = `<button class="topbar-invites" data-action="open-requests" aria-label="想認識我" title="想認識我">${navigationIcons.invite}${pending ? `<i class="invite-count">${pending}</i>` : ''}</button>`;
+  const topbarStart = requestMode ? `<div class="topbar-subpage"><button class="topbar-back" type="button" data-action="back-explore" aria-label="返回探索">${navigationIcons.back}</button><strong>想認識我</strong></div>` : brandLink('topbar-brand');
+  return `<div class="app-shell ${active === 'personal' ? 'personal-view' : ''}"><aside class="sidebar">${brandLink('sidebar-brand')}<nav class="side-nav">${navItem('explore', '探索', 'explore', active, pending)}${navItem('search', '搜尋', 'search', active)}${navItem('activities', '揪團', 'activities', active)}${navItem('messages', '訊息', 'messages', active, unread)}${navItem('personal', '個人', 'personal', active)}</nav></aside><main class="main-area"><header class="topbar">${topbarStart}<div class="top-actions">${inviteButton}</div></header><section class="page-content">${content}</section><footer class="app-footer"><span>互動原型</span><span>所有人物與內容均為虛構資料</span></footer></main><nav class="mobile-nav">${navItem('explore', '探索', 'explore', active, pending)}${navItem('search', '搜尋', 'search', active)}${navItem('activities', '揪團', 'activities', active)}${navItem('messages', '訊息', 'messages', active, unread)}${navItem('personal', '個人', 'personal', active)}</nav><div id="modal-root"></div></div>`;
 }
 
 function isPeerFieldPublic(person, key) { return person.privacy?.[key] !== 'hidden'; }
@@ -854,12 +869,40 @@ function renderInlineThemeOptions() {
   preview.outerHTML = `<div class="theme-grid">${Object.entries(themes).map(([key, item]) => `<button type="button" class="theme-card ${service.state().theme === key ? 'chosen' : ''}" data-action="set-theme" data-value="${key}" aria-pressed="${service.state().theme === key}"><span class="theme-preview" style="--preview:${item.bg};--preview-brand:${item.main}"><i></i><i></i><i></i></span><strong>${item.label}</strong>${service.state().theme === key ? '<b>✓</b>' : ''}</button>`).join('')}</div>`;
 }
 
-function render() { applyTheme(); app.innerHTML = page(); renderInlineThemeOptions(); }
+function markRequiredLabels(root = app) {
+  const mark = (label) => {
+    if (!label || label.querySelector('.required-mark')) return;
+    const holder = label.matches('.field-label') ? label : label.querySelector('.field-label') || label.querySelector(':scope > span') || [...label.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+    if (!holder) return;
+    if (holder.nodeType === Node.TEXT_NODE) {
+      const span = document.createElement('span');
+      span.className = 'field-label';
+      span.textContent = holder.textContent.trim().replace(/\s*（必填[^）]*）\s*/g, ' ');
+      holder.replaceWith(span);
+      span.insertAdjacentHTML('beforeend', '<b class="required-mark" aria-hidden="true">*</b>');
+    } else {
+      holder.textContent = holder.textContent.replace(/\s*（必填[^）]*）\s*/g, ' ').trim();
+      holder.insertAdjacentHTML('beforeend', '<b class="required-mark" aria-hidden="true">*</b>');
+    }
+  };
+  root.querySelectorAll('label:has(input[required]),label:has(select[required]),label:has(textarea[required])').forEach(mark);
+  root.querySelectorAll('input[required],select[required],textarea[required]').forEach((control) => {
+    if (!control.id) return;
+    [...root.querySelectorAll('label[for]')].filter((label) => label.htmlFor === control.id).forEach(mark);
+  });
+  root.querySelectorAll('.choice-field[data-required="true"] .field-label').forEach(mark);
+  root.querySelectorAll('.choice-field .field-label').forEach((label) => {
+    if (/必填/.test(label.textContent)) mark(label);
+  });
+}
+
+function render() { applyTheme(); app.innerHTML = page(); markRequiredLabels(); renderInlineThemeOptions(); }
 
 function modal(title, body, actions = '') {
   const root = document.querySelector('#modal-root');
   if (!root) return;
   root.innerHTML = `<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h2>${title}</h2><button class="icon-button" data-action="close-modal" aria-label="關閉">×</button></header><div class="modal-body">${body}</div>${actions ? `<footer>${actions}</footer>` : ''}</section></div>`;
+  markRequiredLabels(root);
 }
 
 function closeModal() { document.querySelector('#modal-root')?.replaceChildren(); choiceParentModalHTML = null; }
