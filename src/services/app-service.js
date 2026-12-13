@@ -1,4 +1,4 @@
-import { repository } from '../data/data-access.js?v=firebase-onboarding-persistence-20261211';
+import { repository } from '../data/data-access.js?v=prototype-local-session-20261213';
 
 const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const clock = () => new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -8,25 +8,7 @@ export const service = {
   signInSchoolEmail(email = 'student@g.ncu.edu.tw') {
     const schoolEmail = String(email || '').trim().toLowerCase();
     if (!/^[^\s@]+@g\.ncu\.edu\.tw$/.test(schoolEmail)) throw new Error('請使用 @g.ncu.edu.tw 中央大學學生信箱。');
-    repository.state.session = { email: schoolEmail, verifiedStudentEmail: schoolEmail, verified: true };
-    repository.save();
-  },
-  setFirebaseSession({ user, status = {} }) {
-    if (repository.state.session?.uid !== user.uid) {
-      repository.resetProfile();
-      repository.state.activeView = 'explore';
-    }
-    const savedProfile = status.onboardingProfile;
-    if (savedProfile?.onboardingComplete === true && savedProfile.onboardingVersion === 2) {
-      const { updatedAt, ...profile } = savedProfile;
-      Object.assign(repository.state.profile, profile);
-    }
-    repository.state.session = {
-      uid: user.uid,
-      email: user.email || '',
-      verifiedStudentEmail: status.verifiedStudentEmail || user.email || null,
-      verified: status.verified === true
-    };
+    repository.state.session = { email: schoolEmail, verified: true };
     repository.save();
   },
   signOut() { repository.state.session = null; repository.save(); },
@@ -34,7 +16,7 @@ export const service = {
   updatePrivacy(key, value) { repository.state.profile.privacy[key] = value; repository.save(); },
   setTheme(theme) { repository.state.theme = theme; repository.state.profile.theme = theme; repository.save(); },
   skipCandidate(id) {
-    if (!repository.state.session?.verified) throw new Error('請先完成學生信箱驗證。');
+    if (!repository.state.session?.verified) throw new Error('請先模擬登入。');
     if (!repository.state.dismissed.includes(id)) repository.state.dismissed.push(id);
     repository.save();
   },
@@ -44,7 +26,7 @@ export const service = {
     repository.save();
   },
   sendInvite(id) {
-    if (!repository.state.session?.verified) throw new Error('請先完成學生信箱驗證。');
+    if (!repository.state.session?.verified) throw new Error('請先模擬登入。');
     const person = repository.state.candidates.find((p) => p.id === id);
     if (!person) throw new Error('找不到這位同學。');
     if (repository.state.outgoingInvites.some((x) => x.personId === id && x.status === 'pending')) throw new Error('你已送出邀請，請等待對方回覆。');

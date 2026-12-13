@@ -1,15 +1,13 @@
-import { service } from './services/app-service.js?v=school-email-session-20261212';
+import { service } from './services/app-service.js?v=prototype-local-session-20261213';
 import { themes, avatarOptions, accessoryOptions, avatarBackgrounds } from './data/mock-data.js?v=profile-edit-partial-save-no-pagecount-20261210';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js?v=profile-edit-partial-save-no-pagecount-20261210';
-import { createFirebaseAuthService } from './services/firebase-auth-service.js?v=school-email-only-20261212';
 
 const dormOptions = [['女14舍','女14舍'],['國際學舍','國際學舍'],['男11舍','男11舍（115學年為女宿）'],['男5舍','男5舍（研究生宿舍）'],['男6舍','男6舍'],['男7舍','男7舍'],['男13舍','男13舍'],['女1舍','女1舍'],['女3舍','女3舍'],['女2舍','女2舍'],['女4舍','女4舍'],['男3舍','男3舍（115學年為女宿）'],['男9A舍','男9A舍'],['男9B舍','男9B舍'],['男12舍','男12舍'],['曦望居','曦望居'],['中大會館','中大會館'],['外宿','外宿']];
 const dormGroups = { '中央宿舍': dormOptions.filter(([value]) => value !== '外宿').map(([value]) => value), '其他住宿': ['外宿'] };
 const app = document.querySelector('#app');
 const toastRoot = document.querySelector('#toast-root');
-const firebaseAuth = createFirebaseAuthService();
 let selectedFriendId = null;
 let requestMode = false;
 let requestTab = 'received';
@@ -411,7 +409,7 @@ function navItem(id, label, glyph, active, count = 0) {
 }
 
 function authView() {
-  return `<main class="auth-wrap"><section class="auth-card login-card"><div class="brand-mark">NCU</div><p class="eyebrow">學校信箱登入</p><h1>在共同生活圈，<br>認識新朋友。</h1><p class="muted">使用中央大學學生信箱登入。首次登入請完成頭貼與基本資料；設定完成後，之後登入會直接進入「探索」。</p><div class="auth-visual"><span class="auth-plant">🌿</span><span class="auth-pet">🦊</span><span class="auth-spark">✦</span></div><form id="school-email-login-form" class="stack-form"><label for="school-email">中央大學學生信箱</label><div class="input-icon">${icon('✉')}<input id="school-email" name="schoolEmail" type="email" required autocomplete="email" placeholder="name@g.ncu.edu.tw"></div><p class="field-note">${firebaseAuth.configured ? '我們會寄送一次性登入連結；點擊連結即完成登入，不需另外驗證。' : '僅接受 @g.ncu.edu.tw；目前為模擬登入。'}</p><button class="btn primary full" type="submit">寄送登入連結</button></form><div class="login-notice">${firebaseAuth.configured ? '僅限中央大學學生信箱' : 'Firebase 尚未連接；目前使用模擬登入'}</div></section><p class="auth-foot">友誼為主｜匿名頭貼｜由你決定分享哪些資料</p></main>`;
+  return `<main class="auth-wrap"><section class="auth-card login-card"><div class="brand-mark">NCU</div><p class="eyebrow">校園交友原型試用</p><h1>在共同生活圈，<br>認識新朋友。</h1><p class="muted">輸入中央大學學生信箱開始體驗。這是本機模擬登入，不會連接帳號服務或寄送郵件。</p><div class="auth-visual"><span class="auth-plant">🌿</span><span class="auth-pet">🦊</span><span class="auth-spark">✦</span></div><form id="school-email-login-form" class="stack-form"><label for="school-email">中央大學學生信箱</label><div class="input-icon">${icon('✉')}<input id="school-email" name="schoolEmail" type="email" required autocomplete="email" placeholder="name@g.ncu.edu.tw"></div><p class="field-note">僅接受 @g.ncu.edu.tw 格式；信箱資格不會在原型中實際驗證。</p><button class="btn primary full" type="submit">開始模擬體驗</button></form><div class="login-notice">個人資料與互動內容皆為虛構原型資料</div></section><p class="auth-foot">友誼為主｜匿名頭貼｜由你決定分享哪些資料</p></main>`;
 }
 
 function onboardingView() {
@@ -424,7 +422,7 @@ function onboardingView() {
   const title = step.type === 'tagMacro' ? step.major : step.type === 'avatar' ? '頭貼' : step.type === 'basic' ? '個人資料' : step.type === 'campus' ? '校園生活' : '語言';
   const subtitle = step.type === 'tagMacro' ? step.mobileCategoryPage ? '本頁是一個小分類，可選擇多項，也可以先略過。' : '按小分類瀏覽完整選項；不確定的細項可以先略過。' : step.type === 'avatar' ? '選一個角色與一個配件，可拖曳配件調整位置。' : step.type === 'basic' ? '填完基本資料即可先進網站探索；其他內容之後再補充。' : step.type === 'campus' ? '一次設定可交流語言與正在修習的課程。' : '可複選，也能新增自訂選項。';
   const selectionHint = step.type === 'avatar' ? '角色與配件各選一項。' : step.type === 'basic' ? '本頁所有欄位皆必填；設定後可在個人資料修改。' : step.type === 'tagMacro' ? step.mobileCategoryPage ? '每個小分類都可略過；整體興趣、個性與外表可跨類別複選。' : '小分類可留白；本頁至少選一項，可跨分類複選。' : step.type === 'campus' ? '語言可複選；修課可選一門以上。' : '可複選一項以上，也可自行新增選項。';
-  return `<main class="auth-wrap"><section class="auth-card onboarding-card onboarding-wizard"><div class="brand-mark">NCU</div><p class="eyebrow">學生信箱已驗證 · ${onboardingIsOptional ? '個人資料補充' : '初次設定'}</p><h1>${title}</h1><h2 class="wizard-subtitle">${subtitle}</h2><div class="wizard-page-hints"><p class="wizard-selection-hint">${selectionHint}</p><p class="wizard-privacy-hint">資料後續可自行修改公開範圍。</p></div><form id="onboarding-form" class="stack-form"><section class="wizard-page">${stepContent}</section><div class="wizard-progress"><div><span>設定進度</span></div><progress max="${steps.length}" value="${onboardingStepIndex + 1}"></progress><span class="wizard-step-caption">${percent}%</span></div><footer class="wizard-navigation">${onboardingStepIndex ? '<button class="btn outline" type="button" data-action="onboarding-previous">上一步</button>' : '<span></span>'}${onboardingStepIndex < steps.length - 1 ? '<button class="btn primary" type="button" data-action="onboarding-next">下一步</button>' : '<button class="btn primary" type="submit">完成設定</button>'}</footer></form></section><p class="auth-foot">匿名頭貼與內容可隨時修改</p></main>`;
+  return `<main class="auth-wrap"><section class="auth-card onboarding-card onboarding-wizard"><div class="brand-mark">NCU</div><p class="eyebrow">模擬登入完成 · ${onboardingIsOptional ? '個人資料補充' : '初次設定'}</p><h1>${title}</h1><h2 class="wizard-subtitle">${subtitle}</h2><div class="wizard-page-hints"><p class="wizard-selection-hint">${selectionHint}</p><p class="wizard-privacy-hint">資料後續可自行修改公開範圍。</p></div><form id="onboarding-form" class="stack-form"><section class="wizard-page">${stepContent}</section><div class="wizard-progress"><div><span>設定進度</span></div><progress max="${steps.length}" value="${onboardingStepIndex + 1}"></progress><span class="wizard-step-caption">${percent}%</span></div><footer class="wizard-navigation">${onboardingStepIndex ? '<button class="btn outline" type="button" data-action="onboarding-previous">上一步</button>' : '<span></span>'}${onboardingStepIndex < steps.length - 1 ? '<button class="btn primary" type="button" data-action="onboarding-next">下一步</button>' : '<button class="btn primary" type="submit">完成設定</button>'}</footer></form></section><p class="auth-foot">匿名頭貼與內容可隨時修改</p></main>`;
 }
 
 function renderWizardOptions(label, options, selected = [], name = 'wizardOption', multiple = true) {
@@ -546,7 +544,6 @@ function scheduleProfileReminder() {
 
 async function enterSiteAfterBasic() {
   const changes = { ...(onboardingDraft.basic || {}), onboardingComplete: true, onboardingVersion: 2 };
-  if (firebaseAuth.configured) await firebaseAuth.saveOnboardingProfile({ ...service.state().profile, ...changes });
   service.updateProfile(changes);
   onboardingStepIndex = 0;
   onboardingDraft = {};
@@ -560,7 +557,7 @@ function shell(content, active) {
   const state = service.state();
   const unread = state.friends.reduce((n, f) => n + (f.unread || 0), 0);
   const pending = state.requests.filter((r) => r.status === 'pending').length;
-  return `<div class="app-shell ${active === 'personal' ? 'personal-view' : ''}"><aside class="sidebar"><a class="brand" href="#" data-nav="explore"><span class="brand-icon">✦</span><span>校園交友</span></a><nav class="side-nav">${navItem('explore', '探索', '', active, pending)}${navItem('search', '搜尋', '', active)}${navItem('activities', '揪團', '♧', active)}${navItem('messages', '訊息', '▱', active, unread)}${navItem('personal', '個人', '◉', active)}</nav></aside><main class="main-area"><header class="topbar"><button class="mobile-brand" data-nav="explore"><span class="brand-icon">NCU</span>校園交友</button><div class="crumb">${active === 'requests' ? '探索 / 想認識我' : ({ explore: '探索', search: '條件搜尋', activities: '校園揪團', messages: '好友訊息', personal: '個人設定' }[active] || '探索')}</div><div class="top-actions"><button class="btn soft small topbar-invites" data-action="open-requests" aria-label="想認識我">✉${pending ? `<i>${pending}</i>` : ''}</button><span class="verified-pill">✓ 學生信箱已驗證</span><button class="topbar-profile-link" type="button" data-nav="personal" aria-label="前往個人資料" title="個人資料">${avatar(state.profile.avatar, 'mini-avatar', state.profile.accessory, state.profile.accessoryPosition, state.profile.accessorySize)}</button></div></header><section class="page-content">${content}</section><footer class="app-footer"><span>互動原型</span><span>所有人物與內容均為虛構資料</span></footer></main><nav class="mobile-nav">${navItem('explore', '探索', '⌖', active, pending)}${navItem('search', '搜尋', '⌕', active)}${navItem('activities', '揪團', '♧', active)}${navItem('messages', '訊息', '▱', active, unread)}${navItem('personal', '個人', '◉', active)}</nav><div id="modal-root"></div></div>`;
+  return `<div class="app-shell ${active === 'personal' ? 'personal-view' : ''}"><aside class="sidebar"><a class="brand" href="#" data-nav="explore"><span class="brand-icon">✦</span><span>校園交友</span></a><nav class="side-nav">${navItem('explore', '探索', '', active, pending)}${navItem('search', '搜尋', '', active)}${navItem('activities', '揪團', '♧', active)}${navItem('messages', '訊息', '▱', active, unread)}${navItem('personal', '個人', '◉', active)}</nav></aside><main class="main-area"><header class="topbar"><button class="mobile-brand" data-nav="explore"><span class="brand-icon">NCU</span>校園交友</button><div class="crumb">${active === 'requests' ? '探索 / 想認識我' : ({ explore: '探索', search: '條件搜尋', activities: '校園揪團', messages: '好友訊息', personal: '個人設定' }[active] || '探索')}</div><div class="top-actions"><button class="btn soft small topbar-invites" data-action="open-requests" aria-label="想認識我">✉${pending ? `<i>${pending}</i>` : ''}</button><span class="verified-pill">✓ 模擬學生帳號</span><button class="topbar-profile-link" type="button" data-nav="personal" aria-label="前往個人資料" title="個人資料">${avatar(state.profile.avatar, 'mini-avatar', state.profile.accessory, state.profile.accessoryPosition, state.profile.accessorySize)}</button></div></header><section class="page-content">${content}</section><footer class="app-footer"><span>互動原型</span><span>所有人物與內容均為虛構資料</span></footer></main><nav class="mobile-nav">${navItem('explore', '探索', '⌖', active, pending)}${navItem('search', '搜尋', '⌕', active)}${navItem('activities', '揪團', '♧', active)}${navItem('messages', '訊息', '▱', active, unread)}${navItem('personal', '個人', '◉', active)}</nav><div id="modal-root"></div></div>`;
 }
 
 function isPeerFieldPublic(person, key) { return person.privacy?.[key] !== 'hidden'; }
@@ -726,13 +723,13 @@ function legacyAvatarEditor() {
 
 function legacyRenderCampusProfile(p) {
   const values = (key) => esc((p[key] || []).join('、'));
-  const priv = (key, label) => `<label class="field privacy-field"><span>${label}公開範圍<select data-privacy="${key}" aria-label="${label}公開範圍"><option value="hidden" ${p.privacy[key] === 'hidden' ? 'selected' : ''}>僅自己（隱藏）</option><option value="verified" ${p.privacy[key] === 'verified' ? 'selected' : ''}>已驗證學生</option><option value="friends" ${p.privacy[key] === 'friends' ? 'selected' : ''}>好友</option></select></span></label>`;
+  const priv = (key, label) => `<label class="field privacy-field"><span>${label}公開範圍<select data-privacy="${key}" aria-label="${label}公開範圍"><option value="hidden" ${p.privacy[key] === 'hidden' ? 'selected' : ''}>僅自己（隱藏）</option><option value="verified" ${p.privacy[key] === 'verified' ? 'selected' : ''}>所有原型使用者</option><option value="friends" ${p.privacy[key] === 'friends' ? 'selected' : ''}>好友</option></select></span></label>`;
   return `<form id="campus-profile-form" class="profile-section-body"><div class="section-title"><div><h2>學生資料</h2><p class="muted small">敏感欄位選填，寢室號碼與完整課表請勿填寫。</p></div><button class="btn primary small" type="submit">儲存偏好</button></div><div class="form-grid"><label class="field"><span>年齡（選填）</span><input name="age" type="number" min="16" max="99" value="${esc(p.age)}" placeholder="不填亦可"></label><label class="field"><span>性別（選填）</span><select name="gender"><option value="">不填</option>${['女性','男性','非二元','自我描述'].map((x) => `<option ${p.gender === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label class="field"><span>國家／地區（選填）</span><input name="region" value="${esc(p.region)}"></label><label class="field"><span>學生類型</span><select name="studentType"><option value="" selected>請選擇</option>${['本地生','外籍生'].map((x) => `<option ${p.studentType === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>${renderCourseField('profile', p.courses, true)}<label class="field"><span>宿舍（選填）</span><select name="dorm"><option value="">不填</option>${dormOptions.map(([value, text]) => `<option value="${value}" ${p.dorm === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label>${renderClubPicker(p.clubs)}<label class="field"><span>共同空堂（選填）</span><input name="availability" value="${values('availability')}" placeholder="例：週三下午"></label><label class="field"><span>MBTI（選填）</span><input name="mbti" maxlength="4" value="${esc(p.mbti)}" placeholder="例：INFP"></label><label class="field"><span>星座（選填）</span><select name="zodiac"><option value="">不填</option>${['牡羊','金牛','雙子','巨蟹','獅子','處女','天秤','天蠍','射手','摩羯','水瓶','雙魚'].map((x) => `<option ${p.zodiac === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label class="field"><span>交友目的</span><select name="purpose"><option value="" selected>請選擇</option>${['交朋友','讀書夥伴','運動夥伴','語言交流','興趣同好'].map((x) => `<option ${p.purpose === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div><div class="extended-privacy"><strong>敏感欄位權限</strong><div class="form-grid">${[['age','年齡'],['gender','性別'],['region','國家／地區'],['studentType','學生類型'],['courses','修課'],['dorm','宿舍'],['clubs','社團'],['availability','空堂'],['mbti','MBTI'],['zodiac','星座'],['purpose','交友目的']].map(([key,label]) => priv(key,label)).join('')}</div></div></form>`;
 }
 
 function legacyRenderPersonal() {
   const p = service.state().profile;
-  return `<div class="page-head"><div><h1>個人資料</h1><p class="muted"></p></div></div><div class="personal-layout"><section class="personal-main"><div class="profile-sections-toolbar"><button class="btn outline small" type="button" data-action="toggle-profile-sections" aria-expanded="false">全部展開</button></div><details class="settings-card profile-section" data-profile-section><summary><span class="profile-section-copy"><strong>名片資訊</strong><small>${esc(p.nickname)}・${esc(p.major)}・${esc(p.year)}</small></span><span class="btn soft small profile-section-toggle-label">展開編輯</span></summary><form id="profile-form" class="profile-section-body"><div class="section-title"><div><h2>名片資訊</h2><p class="muted small">欄位可修改；公開範圍由你決定。</p></div><button class="btn primary small" type="submit">儲存資料</button></div><div class="form-grid"><label class="field"><span>匿名暱稱</span><input name="nickname" value="${esc(p.nickname)}" maxlength="20" required></label>${renderMajorPicker(p.major)}<label class="field"><span>年級</span><select name="year"><option value="" selected>請選擇</option>${['大一','大二','大三','大四','碩士班','博士班'].map((x) => `<option ${p.year === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label class="field full-field"><span>興趣標籤（以逗號分隔）</span><input name="interests" value="${esc(p.interests.join('、'))}"></label><label class="field full-field"><span>可交流語言</span><input name="languages" value="${esc(p.languages.join('、'))}"></label></div><div class="privacy-table"><div class="privacy-head"><strong>欄位</strong><span>公開對象</span></div>${[['major','科系'],['year','年級'],['interests','興趣'],['languages','語言']].map(([key, label]) => `<div class="privacy-row"><strong>${label}</strong><select data-privacy="${key}" aria-label="${label}公開範圍"><option value="hidden" ${p.privacy[key] === 'hidden' ? 'selected' : ''}>隱藏</option><option value="verified" ${p.privacy[key] === 'verified' ? 'selected' : ''}>已驗證學生</option><option value="friends" ${p.privacy[key] === 'friends' ? 'selected' : ''}>好友</option></select><span class="privacy-current">${p.privacy[key] === 'hidden' ? '🔒' : p.privacy[key] === 'friends' ? '♡' : '✓'}</span></div>`).join('')}</div><div class="profile-actions"><button type="button" class="btn outline small" data-action="share-identity">好友後自願分享姓名／照片</button><span class="muted tiny">真實資料預設不公開；虛擬頭貼不會被照片取代。</span></div></form></details><details class="settings-card profile-section" data-profile-section><summary><span class="profile-section-copy"><strong>學生資料</strong><small>${p.dorm || "未選宿舍"}・${(p.courses || []).length} 門課程・${(p.clubs || []).length} 個社團</small></span><span class="btn soft small profile-section-toggle-label">展開編輯</span></summary>${renderCampusProfile(p)}</details>${renderPrivacyScopeSection(p)}<section class="settings-card"><div class="section-title"><div><h2>我的虛擬頭貼</h2><p class="muted small">以動物或表情角色建立匿名頭貼，不使用真人照片。</p></div></div>${avatarEditor()}</section><section class="settings-card theme-settings"><div class="section-title"><div><h2>自訂介面配色</h2><p class="muted small">只改變你看到的頁面主題，不影響頭貼背景。</p></div></div><div class="theme-grid">${Object.entries(themes).map(([key, t]) => `<button class="theme-card ${service.state().theme === key ? 'chosen' : ''}" data-action="set-theme" data-value="${key}"><span class="theme-preview" style="--preview:${t.bg};--preview-brand:${t.main}"><i></i><i></i><i></i></span><strong>${t.label}</strong>${service.state().theme === key ? '<b>✓</b>' : ''}</button>`).join('')}</div></section></section><aside class="personal-side"><div class="profile-summary"><div class="summary-avatar" style="--avatar-bg:${esc(previewBg)};--accessory-size:${Number(p.accessorySize || 20)}px">${avatarCharacter(p.avatar, p.accessory, p.accessoryPosition)}</div><h2>${esc(p.nickname)}</h2><p>${esc(p.major)}・${esc(p.year)}</p>${badge('✓ 學生信箱已驗證', 'green')}<div class="summary-note">其他人只能看到你選擇公開的資料與虛擬頭貼。</div></div><div class="settings-card safety-settings"><h3>隱私與帳號</h3><button class="setting-link" data-action="toggle-pause"><span>⏸</span><span>${p.paused ? '恢復推薦與搜尋曝光' : '暫停推薦與搜尋曝光'}</span><b>›</b></button><button class="setting-link" data-action="report-self"><span>⚑</span><span>安全與檢舉說明</span><b>›</b></button><button class="setting-link" data-action="signout"><span>↪</span><span>登出學校信箱帳號</span><b>›</b></button><button class="setting-link danger" data-action="delete-account"><span>⌫</span><span>刪除模擬帳號資料</span><b>›</b></button></div><div class="prototype-note">登入與基本資料由 Firebase 儲存；探索內容目前仍是原型資料。</div></aside></div>`;
+  return `<div class="page-head"><div><h1>個人資料</h1><p class="muted"></p></div></div><div class="personal-layout"><section class="personal-main"><div class="profile-sections-toolbar"><button class="btn outline small" type="button" data-action="toggle-profile-sections" aria-expanded="false">全部展開</button></div><details class="settings-card profile-section" data-profile-section><summary><span class="profile-section-copy"><strong>名片資訊</strong><small>${esc(p.nickname)}・${esc(p.major)}・${esc(p.year)}</small></span><span class="btn soft small profile-section-toggle-label">展開編輯</span></summary><form id="profile-form" class="profile-section-body"><div class="section-title"><div><h2>名片資訊</h2><p class="muted small">欄位可修改；公開範圍由你決定。</p></div><button class="btn primary small" type="submit">儲存資料</button></div><div class="form-grid"><label class="field"><span>匿名暱稱</span><input name="nickname" value="${esc(p.nickname)}" maxlength="20" required></label>${renderMajorPicker(p.major)}<label class="field"><span>年級</span><select name="year"><option value="" selected>請選擇</option>${['大一','大二','大三','大四','碩士班','博士班'].map((x) => `<option ${p.year === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label class="field full-field"><span>興趣標籤（以逗號分隔）</span><input name="interests" value="${esc(p.interests.join('、'))}"></label><label class="field full-field"><span>可交流語言</span><input name="languages" value="${esc(p.languages.join('、'))}"></label></div><div class="privacy-table"><div class="privacy-head"><strong>欄位</strong><span>公開對象</span></div>${[['major','科系'],['year','年級'],['interests','興趣'],['languages','語言']].map(([key, label]) => `<div class="privacy-row"><strong>${label}</strong><select data-privacy="${key}" aria-label="${label}公開範圍"><option value="hidden" ${p.privacy[key] === 'hidden' ? 'selected' : ''}>隱藏</option><option value="verified" ${p.privacy[key] === 'verified' ? 'selected' : ''}>所有原型使用者</option><option value="friends" ${p.privacy[key] === 'friends' ? 'selected' : ''}>好友</option></select><span class="privacy-current">${p.privacy[key] === 'hidden' ? '🔒' : p.privacy[key] === 'friends' ? '♡' : '✓'}</span></div>`).join('')}</div><div class="profile-actions"><button type="button" class="btn outline small" data-action="share-identity">好友後自願分享姓名／照片</button><span class="muted tiny">真實資料預設不公開；虛擬頭貼不會被照片取代。</span></div></form></details><details class="settings-card profile-section" data-profile-section><summary><span class="profile-section-copy"><strong>學生資料</strong><small>${p.dorm || "未選宿舍"}・${(p.courses || []).length} 門課程・${(p.clubs || []).length} 個社團</small></span><span class="btn soft small profile-section-toggle-label">展開編輯</span></summary>${renderCampusProfile(p)}</details>${renderPrivacyScopeSection(p)}<section class="settings-card"><div class="section-title"><div><h2>我的虛擬頭貼</h2><p class="muted small">以動物或表情角色建立匿名頭貼，不使用真人照片。</p></div></div>${avatarEditor()}</section><section class="settings-card theme-settings"><div class="section-title"><div><h2>自訂介面配色</h2><p class="muted small">只改變你看到的頁面主題，不影響頭貼背景。</p></div></div><div class="theme-grid">${Object.entries(themes).map(([key, t]) => `<button class="theme-card ${service.state().theme === key ? 'chosen' : ''}" data-action="set-theme" data-value="${key}"><span class="theme-preview" style="--preview:${t.bg};--preview-brand:${t.main}"><i></i><i></i><i></i></span><strong>${t.label}</strong>${service.state().theme === key ? '<b>✓</b>' : ''}</button>`).join('')}</div></section></section><aside class="personal-side"><div class="profile-summary"><div class="summary-avatar" style="--avatar-bg:${esc(previewBg)};--accessory-size:${Number(p.accessorySize || 20)}px">${avatarCharacter(p.avatar, p.accessory, p.accessoryPosition)}</div><h2>${esc(p.nickname)}</h2><p>${esc(p.major)}・${esc(p.year)}</p>${badge('✓ 模擬學生帳號', 'green')}<div class="summary-note">其他人只能看到你選擇公開的資料與虛擬頭貼。</div></div><div class="settings-card safety-settings"><h3>隱私與帳號</h3><button class="setting-link" data-action="toggle-pause"><span>⏸</span><span>${p.paused ? '恢復推薦與搜尋曝光' : '暫停推薦與搜尋曝光'}</span><b>›</b></button><button class="setting-link" data-action="report-self"><span>⚑</span><span>安全與檢舉說明</span><b>›</b></button><button class="setting-link" data-action="signout"><span>↪</span><span>登出模擬帳號</span><b>›</b></button><button class="setting-link danger" data-action="delete-account"><span>⌫</span><span>刪除模擬帳號資料</span><b>›</b></button></div><div class="prototype-note">資料與互動內容為虛構原型資料，不會同步到其他裝置。</div></aside></div>`;
 }
 
 // Avatar choices stay visible as compact grids so each change updates the preview directly.
@@ -757,7 +754,7 @@ function profilePreviewRow(label, value) {
 
 function renderPrivacyScopeSection(p) {
   const fields = [['studentType','學生類型'],['courses','修課'],['dorm','宿舍'],['clubs','社團'],['availability','共同空堂'],['interests','興趣'],['languages','語言'],['personalityTags','個性標籤'],['appearanceTags','外表與穿搭'],['mbti','MBTI'],['zodiac','星座'],['religion','宗教信仰'],['education','學歷'],['hometown','家鄉']];
-  const rows = fields.map(([key,label]) => profilePreviewRow(label, ({hidden:'僅自己', verified:'已驗證學生', friends:'好友'})[p.privacy[key]] || '已驗證學生')).join('');
+  const rows = fields.map(([key,label]) => profilePreviewRow(label, ({hidden:'僅自己', verified:'所有原型使用者', friends:'好友'})[p.privacy[key]] || '所有原型使用者')).join('');
   return `<section class="settings-card ig-profile-section"><header><h2>資料公開範圍</h2><button class="text-button ig-edit-button" type="button" data-action="edit-profile-section" data-section="privacy" aria-label="編輯資料公開範圍">編輯</button></header><div class="ig-profile-rows">${rows}</div></section>`;
 }
 
@@ -773,7 +770,7 @@ function renderCampusPreview(p) {
 
 function renderPrivacyEditor(p) {
   const fields = [['studentType','學生類型'],['courses','修課'],['dorm','宿舍'],['clubs','社團'],['availability','共同空堂'],['interests','興趣'],['languages','語言'],['personalityTags','個性標籤'],['appearanceTags','外表與穿搭'],['gender','性別'],['zodiac','星座'],['mbti','MBTI'],['religion','宗教信仰'],['education','學歷'],['hometown','家鄉']];
-  return `<div class="profile-section-body"><p class="muted small">選擇各項資料可見的對象；預設為公開（已驗證學生）。</p><div class="privacy-scope-list">${fields.map(([key,label]) => `<label class="privacy-scope-row"><strong>${label}</strong><select data-privacy="${key}" aria-label="${label}公開範圍"><option value="hidden" ${p.privacy[key] === 'hidden' ? 'selected' : ''}>僅自己（隱藏）</option><option value="verified" ${p.privacy[key] === 'verified' ? 'selected' : ''}>公開（已驗證學生）</option><option value="friends" ${p.privacy[key] === 'friends' ? 'selected' : ''}>好友</option></select></label>`).join('')}</div></div>`;
+  return `<div class="profile-section-body"><p class="muted small">選擇各項資料可見的對象；預設為公開（所有原型使用者）。</p><div class="privacy-scope-list">${fields.map(([key,label]) => `<label class="privacy-scope-row"><strong>${label}</strong><select data-privacy="${key}" aria-label="${label}公開範圍"><option value="hidden" ${p.privacy[key] === 'hidden' ? 'selected' : ''}>僅自己（隱藏）</option><option value="verified" ${p.privacy[key] === 'verified' ? 'selected' : ''}>公開（所有原型使用者）</option><option value="friends" ${p.privacy[key] === 'friends' ? 'selected' : ''}>好友</option></select></label>`).join('')}</div></div>`;
 }
 
 function renderProfileCardEditor(p) {
@@ -841,7 +838,7 @@ function renderPersonal() {
     ['privacy','資料公開範圍','管理其他人可查看的資料'],
     ['theme','介面配色',`目前：${currentTheme.label}`]
   ];
-  return `<div class="page-head"><div><h1>個人設定</h1><p class="muted">選擇項目以編輯細節</p></div></div><div class="personal-layout"><section class="personal-main"><div class="settings-card personal-setting-list">${entries.map(([id,label,description]) => `<button class="personal-setting-link" type="button" data-action="open-personal-setting" data-section="${id}"><span><strong>${label}</strong><small>${esc(description)}</small></span><b aria-hidden="true">›</b></button>`).join('')}</div></section><aside class="personal-side"><div class="profile-summary"><div class="summary-avatar" style="--avatar-bg:${esc(previewBg)};--accessory-size:${Number(p.accessorySize || 20)}px">${avatarCharacter(p.avatar, p.accessory, p.accessoryPosition)}</div><h2>${esc(p.nickname)}</h2><p>${esc(p.major)}・${esc(p.year)}</p>${badge('✓ 學生信箱已驗證', 'green')}<div class="summary-note">其他人只能看到你選擇公開的資料與虛擬頭貼。</div></div><div class="settings-card safety-settings"><h3>隱私與帳號</h3><button class="setting-link" data-action="toggle-pause"><span>⏸</span><span>${p.paused ? '恢復推薦與搜尋曝光' : '暫停推薦與搜尋曝光'}</span><b>›</b></button><button class="setting-link" data-action="report-self"><span>⚑</span><span>安全與檢舉說明</span><b>›</b></button><button class="setting-link" data-action="signout"><span>↪</span><span>登出學校信箱帳號</span><b>›</b></button><button class="setting-link danger" data-action="delete-account"><span>⌫</span><span>刪除模擬帳號資料</span><b>›</b></button></div></aside></div>`;
+  return `<div class="page-head"><div><h1>個人設定</h1><p class="muted">選擇項目以編輯細節</p></div></div><div class="personal-layout"><section class="personal-main"><div class="settings-card personal-setting-list">${entries.map(([id,label,description]) => `<button class="personal-setting-link" type="button" data-action="open-personal-setting" data-section="${id}"><span><strong>${label}</strong><small>${esc(description)}</small></span><b aria-hidden="true">›</b></button>`).join('')}</div></section><aside class="personal-side"><div class="profile-summary"><div class="summary-avatar" style="--avatar-bg:${esc(previewBg)};--accessory-size:${Number(p.accessorySize || 20)}px">${avatarCharacter(p.avatar, p.accessory, p.accessoryPosition)}</div><h2>${esc(p.nickname)}</h2><p>${esc(p.major)}・${esc(p.year)}</p>${badge('✓ 模擬學生帳號', 'green')}<div class="summary-note">其他人只能看到你選擇公開的資料與虛擬頭貼。</div></div><div class="settings-card safety-settings"><h3>隱私與帳號</h3><button class="setting-link" data-action="toggle-pause"><span>⏸</span><span>${p.paused ? '恢復推薦與搜尋曝光' : '暫停推薦與搜尋曝光'}</span><b>›</b></button><button class="setting-link" data-action="report-self"><span>⚑</span><span>安全與檢舉說明</span><b>›</b></button><button class="setting-link" data-action="signout"><span>↪</span><span>登出學校信箱帳號</span><b>›</b></button><button class="setting-link danger" data-action="delete-account"><span>⌫</span><span>刪除模擬帳號資料</span><b>›</b></button></div></aside></div>`;
 }
 
 function renderPersonalSettingDetail(p, currentTheme) {
@@ -1053,7 +1050,7 @@ function showProfile(id) {
   if (!p) return;
   const shared = isPeerFieldPublic(p, 'interests') ? (p.shared || []) : [];
   const courses = isPeerFieldPublic(p, 'courses') ? `<p>公開修課：${esc((p.courses || []).join('、') || '尚未填寫')}</p>` : '<p class="field-note">修課資料未公開。</p>';
-  modal('匿名名片', `<div class="profile-modal"><div class="modal-avatar" style="--avatar-bg:${esc(p.avatarBg || '#e3ead9')}">${avatarCharacter(p.avatar, p.accessory, p.accessoryPosition)}</div><div><h2>${esc(p.nickname)}</h2><p>${isPeerFieldPublic(p, 'major') ? esc(p.major) : '科系未公開'}・${isPeerFieldPublic(p, 'year') ? esc(p.year) : '年級未公開'}</p>${badge('✓ 學生信箱已驗證', 'green')}</div></div><h3>允許公開的共同點</h3><div class="chips">${shared.map((x) => badge(x, 'sage')).join('')}</div>${courses}<p class="field-note">真實姓名與照片預設不公開。</p>`, `<button class="btn outline" data-action="close-modal">關閉</button><button class="btn primary" data-action="modal-like" data-id="${id}">♡ 想認識</button>`);
+  modal('匿名名片', `<div class="profile-modal"><div class="modal-avatar" style="--avatar-bg:${esc(p.avatarBg || '#e3ead9')}">${avatarCharacter(p.avatar, p.accessory, p.accessoryPosition)}</div><div><h2>${esc(p.nickname)}</h2><p>${isPeerFieldPublic(p, 'major') ? esc(p.major) : '科系未公開'}・${isPeerFieldPublic(p, 'year') ? esc(p.year) : '年級未公開'}</p>${badge('✓ 模擬學生帳號', 'green')}</div></div><h3>允許公開的共同點</h3><div class="chips">${shared.map((x) => badge(x, 'sage')).join('')}</div>${courses}<p class="field-note">真實姓名與照片預設不公開。</p>`, `<button class="btn outline" data-action="close-modal">關閉</button><button class="btn primary" data-action="modal-like" data-id="${id}">♡ 想認識</button>`);
 }
 
 function showActivity(id) {
@@ -1148,9 +1145,8 @@ async function handleAction(action, target) {
         break;
       }
       case 'signout':
-        if (firebaseAuth.configured) await firebaseAuth.signOut();
-        else service.signOut();
-        render(); toast(firebaseAuth.configured ? '已登出學校信箱帳號' : '已登出學校信箱帳號');
+        service.signOut();
+        render(); toast('已登出模擬帳號');
         break;
       case 'open-requests': requestMode = true; requestTab = 'received'; render(); break;
       case 'request-tab': requestTab = target.dataset.value; render(); break;
@@ -1279,12 +1275,7 @@ async function handleAction(action, target) {
       case 'accessory-option': service.updateProfile({ accessory: target.dataset.value }); render(); break;
       case 'avatar-bg': service.updateProfile({ avatarBg: target.dataset.value }); render(); break;
       case 'save-avatar':
-        try {
-          if (firebaseAuth.configured && service.state().session?.uid) {
-            await firebaseAuth.saveOnboardingProfile(service.state().profile);
-          }
-          toast('虛擬頭貼已儲存');
-        } catch (error) { toast(error.message || '無法儲存虛擬頭貼，請稍後再試。', 'error'); }
+        toast('虛擬頭貼已儲存');
         break;
       case 'set-theme': service.setTheme(target.dataset.value); toast(`已套用${themes[target.dataset.value].label}主題`); render(); break;
       case 'toggle-pause': service.pauseDiscovery(!service.state().profile.paused); toast(service.state().profile.paused ? '已暫停曝光' : '已恢復曝光'); render(); break;
@@ -1352,23 +1343,15 @@ document.addEventListener('submit', async (event) => {
   if (form.id === 'school-email-login-form') {
     const email = String(new FormData(form).get('schoolEmail') || '').trim();
     try {
-      if (firebaseAuth.configured) {
-        await firebaseAuth.requestSchoolEmailSignInLink(email);
-        toast('登入連結已寄至學校信箱，點擊連結即可登入。');
-      } else {
-        service.signInSchoolEmail(email);
-        onboardingStepIndex = 0; onboardingDraft = {}; onboardingCustomOptions = {}; onboardingIsOptional = false;
-        toast('模擬學校信箱登入完成');
-      }
+      service.signInSchoolEmail(email);
+      onboardingStepIndex = 0;
+      onboardingDraft = {};
+      onboardingCustomOptions = {};
+      onboardingIsOptional = false;
+      toast('模擬登入完成');
       render();
     } catch (e) {
-      const code = String(e.code || '');
-      const message = code === 'auth/operation-not-allowed'
-        ? 'Firebase 尚未啟用 Email Link 登入，請確認 Authentication 設定。'
-        : code === 'auth/too-many-requests'
-          ? '寄送次數過多，請稍後再試。'
-          : e.message || '無法寄送登入連結，請稍後再試。';
-      toast(message, 'error');
+      toast(e.message || '無法開始模擬登入。', 'error');
     }
     return;
   }
@@ -1408,10 +1391,6 @@ document.addEventListener('submit', async (event) => {
     if (requiredFields.some((key) => !String(changes[key] || '').trim())) {
       toast('暱稱、科系、年級、性別、星座、MBTI、宗教信仰、學歷與家鄉皆為必填，請完成後再儲存。', 'error');
       return;
-    }
-    if (firebaseAuth.configured && service.state().session?.uid) {
-      try { await firebaseAuth.saveOnboardingProfile({ ...service.state().profile, ...changes }); }
-      catch (error) { toast(error.message || '無法儲存基本資料，請稍後再試。', 'error'); return; }
     }
     service.updateProfile(changes);
     toast('個人資料已儲存'); if (form.closest('#modal-root')) closeModal(); render();
@@ -1506,28 +1485,6 @@ document.addEventListener('keydown', handlePickerKeydown);
 
 window.addEventListener('appstatechange', () => { applyTheme(); });
 render();
-
-async function initializeFirebaseAuth() {
-  if (!firebaseAuth.configured) return;
-  try {
-    const login = await firebaseAuth.consumeSchoolEmailSignInLink();
-    if (login?.signedIn) toast('學校信箱登入成功');
-    await firebaseAuth.subscribe((authState) => {
-      if (!authState) {
-        service.signOut();
-      } else {
-        service.setFirebaseSession({ user: authState.user, status: authState.status || {} });
-        if (authState.error) toast('目前無法讀取學生驗證狀態，請稍後重整。', 'error');
-      }
-      render();
-    });
-  } catch (error) {
-    toast(error.message || 'Firebase 連線失敗，請檢查專案設定。', 'error');
-  }
-}
-
-initializeFirebaseAuth();
-
 
 
 

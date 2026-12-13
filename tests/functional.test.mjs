@@ -29,14 +29,13 @@ function verifiedSession() {
   service.signInSchoolEmail('demo@g.ncu.edu.tw');
 }
 
-test('school email link sign-in accepts only NCU student addresses', () => {
+test('mock school email sign-in accepts only NCU student addresses', () => {
   service.deleteAccount();
   assert.throws(() => service.signInSchoolEmail('not-an-email'), /@g\.ncu\.edu\.tw/);
   assert.throws(() => service.signInSchoolEmail('student@gmail.com'), /@g\.ncu\.edu\.tw/);
   service.signInSchoolEmail('student@g.ncu.edu.tw');
   assert.equal(service.state().session.verified, true);
   assert.equal(service.state().session.email, 'student@g.ncu.edu.tw');
-  assert.equal(service.state().session.verifiedStudentEmail, 'student@g.ncu.edu.tw');
 });
 
 test('skip and invite are distinct; sent invite can be cancelled and duplicates are blocked', () => {
