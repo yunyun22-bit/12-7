@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=profile-activity-setup-20261214-r1';
+import { initialState } from './mock-data.js?v=search-avatar-layout-20261214-r1';
 
 export class MockRepository {
   constructor() {

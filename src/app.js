@@ -1,5 +1,5 @@
-import { service } from './services/app-service.js?v=profile-activity-setup-20261214-r1';
-import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=profile-activity-setup-20261214-r1';
+import { service } from './services/app-service.js?v=search-avatar-layout-20261214-r1';
+import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=search-avatar-layout-20261214-r1';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js?v=profile-edit-partial-save-no-pagecount-20261210';
@@ -17,12 +17,12 @@ let choiceParentModalHTML = null;
 let profileTagPanelState = null;
 let profileTagParentModalHTML = null;
 let profileTagPanelTouchY = null;
-let searchFilters = { major: '', year: '', course: [], dorm: '', club: '', interest: [], language: [], availability: [], studentType: '' };
+let searchFilters = { major: '', year: '', course: [], dorm: '', club: '', interest: [], language: [], availability: [], studentType: '', zodiac: '', mbti: '' };
 let searchKeyword = '';
 let searchQuickFilters = { sameMajor: false, commonAvailability: false, commonCourse: false };
 let searchFiltersOpen = false;
 let searchSort = 'common';
-let searchSectionsOpen = { department: false, schedule: false, club: false, interest: false, connection: false };
+let searchSectionsOpen = { department: false, schedule: false, 'zodiac-mbti': false, club: false, interest: false, connection: false };
 let activityFilter = '全部';
 let activityOnlyOpenSpots = false;
 let activityOnlyMyFreeTime = false;
@@ -103,10 +103,11 @@ const esc = (v = '') => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<
 const initials = (s) => esc(s).slice(0, 1);
 const legacyAvatarRoles = { '🐱': 'cat', '🐈': 'cat', '🦊': 'cat', '🐶': 'dog', '🐕': 'dog', '🐹': 'dog', '🐻': 'bear', '🐼': 'bear', '🐨': 'bear', '🦁': 'bear', '🐯': 'bear', '🐰': 'rabbit', '🐇': 'rabbit', '🐧': 'rabbit', '🐥': 'rabbit', '🦉': 'bat', '🦇': 'bat', '🐢': 'bat', '🐙': 'bat', '🐸': 'bat', '🦌': 'bear', '😇': 'angel', '👼': 'angel' };
 const avatarAssetUrl = (file) => new URL(`../assets/avatars/characters/${file}`, import.meta.url).href;
+let avatarRenderId = 0;
 const avatarCharacter = (symbol) => {
   const role = avatarOptions.some(({ id }) => id === symbol) ? symbol : (legacyAvatarRoles[symbol] || 'cat');
   const option = avatarOptions.find(({ id }) => id === role) || avatarOptions[0];
-  const filterId = `avatar-gray-background-${role}`;
+  const filterId = `avatar-gray-background-${role}-${++avatarRenderId}`;
   return `<svg class="avatar-character avatar-${role}" viewBox="0 0 100 100" role="img" aria-label="${esc(option.label)}" focusable="false"><defs><filter id="${filterId}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .333 .333 .333 0 -.82"/><feComponentTransfer><feFuncA type="linear" slope="5.6" intercept="0"/></feComponentTransfer></filter></defs><image href="${avatarAssetUrl(option.image)}" x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid meet" filter="url(#${filterId})"/></svg>`;
 };
 const avatarBackground = (value) => avatarBackgrounds.find(({ value: color }) => color === value)?.value || avatarBackgrounds[0].value;
@@ -620,7 +621,7 @@ function toast(message, kind = 'success') {
   el.className = `toast ${kind}`;
   el.textContent = message;
   toastRoot.replaceChildren(el);
-  setTimeout(() => { if (el.isConnected) el.remove(); }, 2500);
+  setTimeout(() => { if (el.isConnected) el.remove(); }, 1800);
 }
 
 const brandElement = () => '<span class="brand-wordmark">nicecu</span>';
@@ -778,6 +779,7 @@ function saveOnboardingProfile() {
   onboardingIsOptional = false;
   toast(wasOptional ? '個人資料已更新' : '初次設定已完成');
   render();
+  scrollActivePageToTop();
   if (!wasOptional) scheduleProfileReminder();
 }
 
@@ -997,11 +999,16 @@ function renderPeerDetails(person, commonCourses = null) {
   return `<div class="peer-detail-list">${rows}</div>`;
 }
 
-const searchFilterLabels = { major: '科系', year: '年級', course: '共同課程', availability: '共同空堂', club: '社團', interest: '興趣', language: '語言', dorm: '宿舍', studentType: '學生類型' };
+const searchFilterLabels = { major: '科系', year: '年級', course: '共同課程', availability: '共同空堂', club: '社團', interest: '興趣', language: '語言', dorm: '宿舍', studentType: '學生類型', zodiac: '星座', mbti: 'MBTI' };
 const searchQuickFilterLabels = { sameMajor: '同系', commonAvailability: '共同空堂', commonCourse: '共同課程' };
 const searchFilterArrayKeys = new Set(['course', 'availability', 'interest', 'language']);
 
 function normalizeSearchValue(value) { return String(value || '').toLocaleLowerCase().trim(); }
+function normalizeZodiacValue(value) { return normalizeSearchValue(value).replace(/座$/u, ''); }
+function searchFieldValueMatches(key, value, term) {
+  const normalize = key === 'zodiac' ? normalizeZodiacValue : normalizeSearchValue;
+  return normalize(value).includes(normalize(key === 'course' ? normalizeCourseTitle(term) : term));
+}
 function isNegativePreferenceTag(value) { return /^(?:不(?:喝|吃|喜歡|愛|碰|玩|看|參加|使用)|沒(?:喝|吃|有在)|無咖啡(?:因)?)/u.test(String(value || '').trim()); }
 
 function resolveFriendPerson(friend, state = service.state()) {
@@ -1035,20 +1042,27 @@ function searchCandidateFields(person) {
     interest: isPeerFieldPublic(person, 'interests') ? (person.interests || []).filter((value) => !isNegativePreferenceTag(value)) : [],
     language: isPeerFieldPublic(person, 'languages') ? person.languages || [] : [],
     availability: isPeerFieldPublic(person, 'availability') ? person.availability || [] : [],
-    studentType: isPeerFieldPublic(person, 'studentType') ? [person.studentType || ''] : []
+    studentType: isPeerFieldPublic(person, 'studentType') ? [person.studentType || ''] : [],
+    zodiac: isPeerFieldPublic(person, 'zodiac') ? [person.zodiac || ''] : [],
+    mbti: isPeerFieldPublic(person, 'mbti') ? [person.mbti || ''] : []
   };
 }
 
 function searchCandidateKeywordValues(person) {
   const fields = ['interests', 'personalityTags', 'appearanceTags'];
-  return [person.nickname || '', ...fields.filter((key) => isPeerFieldPublic(person, key)).flatMap((key) => (person[key] || []).filter((value) => !isNegativePreferenceTag(value)))];
+  const zodiac = isPeerFieldPublic(person, 'zodiac') ? String(person.zodiac || '') : '';
+  const major = isPeerFieldPublic(person, 'major') ? String(person.major || '') : '';
+  const mbti = isPeerFieldPublic(person, 'mbti') ? String(person.mbti || '') : '';
+  return [person.nickname || '', major, mbti, zodiac, zodiac && !/座$/u.test(zodiac) ? `${zodiac}座` : ''].concat(
+    fields.filter((key) => isPeerFieldPublic(person, key)).flatMap((key) => (person[key] || []).filter((value) => !isNegativePreferenceTag(value)))
+  );
 }
 
 function candidateMatches(person, filters = searchFilters, keyword = searchKeyword, quickFilters = searchQuickFilters) {
   const fields = searchCandidateFields(person);
   const filtersMatch = Object.entries(filters).every(([key, value]) => {
     const terms = Array.isArray(value) ? value : value ? [value] : [];
-    return !terms.length || terms.some((term) => (fields[key] || []).some((entry) => normalizeSearchValue(entry).includes(normalizeSearchValue(normalizeCourseTitle(term)))));
+    return !terms.length || terms.some((term) => (fields[key] || []).some((entry) => searchFieldValueMatches(key, entry, term)));
   });
   if (!filtersMatch) return false;
   if (keyword && !searchCandidateKeywordValues(person).some((value) => normalizeSearchValue(value).includes(normalizeSearchValue(keyword)))) return false;
@@ -1122,21 +1136,33 @@ function renderSearchQuickFilters() {
 function renderSearchResultTags(person, common) {
   const keys = ['interests', 'personalityTags', 'appearanceTags'];
   const labels = { interests: '興趣', personalityTags: '個性', appearanceTags: '外表' };
-  const records = keys.filter((key) => isPeerFieldPublic(person, key)).flatMap((key) => [...new Set(person[key] || [])].map((value) => ({ key, value, common: getCommonProfileValues(person, service.state().profile, key).includes(value) })));
-  const filterTerms = [...(searchFilters.interest || [])];
-  const fieldFilterRecords = [
-    ['course', '課程', 'courses'], ['availability', '空堂', 'availability'], ['club', '社團', 'clubs'],
-    ['language', '語言', 'languages'], ['dorm', '宿舍', 'dorm'], ['major', '科系', 'major'], ['year', '年級', 'year']
-  ].filter(([filterKey, , dataKey]) => searchFilters[filterKey] && isPeerFieldPublic(person, dataKey)).flatMap(([filterKey, label, dataKey]) => {
-    const values = Array.isArray(person[dataKey]) ? person[dataKey] : [person[dataKey]];
-    const terms = Array.isArray(searchFilters[filterKey]) ? searchFilters[filterKey] : [searchFilters[filterKey]];
-    return values.filter((value) => value && terms.some((term) => normalizeSearchValue(value).includes(normalizeSearchValue(normalizeCourseTitle(term))))).map((value) => ({ key: filterKey, value, label, common: getCommonProfileValues(person, service.state().profile, dataKey).includes(value), filterMatch: true }));
-  });
+  const profile = service.state().profile;
+  const fields = searchCandidateFields(person);
+  const interestTerms = searchFilters.interest || [];
+  const records = keys.filter((key) => isPeerFieldPublic(person, key)).flatMap((key) => [...new Set(person[key] || [])].map((value) => ({
+    key, value, common: getCommonProfileValues(person, profile, key).includes(value),
+    filterMatch: Boolean((searchKeyword && searchFieldValueMatches(key, value, searchKeyword))
+      || (key === 'interests' && interestTerms.some((term) => searchFieldValueMatches(key, value, term))))
+  })));
   const sharedFacts = [
-    ...common.courses.map((value) => ({ key: 'courses', label: '共同課程', value, common: true })),
+    ...common.courses.map((value) => ({ key: 'course', label: '共同課程', value, common: true })),
     ...common.availability.map((value) => ({ key: 'availability', label: '共同空堂', value, common: true })),
-    ...common.clubs.map((value) => ({ key: 'clubs', label: '共同社團', value, common: true }))
+    ...common.clubs.map((value) => ({ key: 'club', label: '共同社團', value, common: true }))
   ];
+  const fieldLabels = {
+    major: '科系', year: '年級', course: '共同課程', availability: '共同空堂', club: '社團',
+    language: '語言', dorm: '宿舍', studentType: '學生類型', zodiac: '星座', mbti: 'MBTI'
+  };
+  const searchableFields = Object.keys(fieldLabels);
+  const fieldFilterRecords = searchableFields.flatMap((key) => {
+    const values = fields[key] || [];
+    const terms = [searchKeyword, ...(Array.isArray(searchFilters[key]) ? searchFilters[key] : [searchFilters[key]])].filter(Boolean);
+    return values.filter((value) => terms.some((term) => searchFieldValueMatches(key, value, term))).map((value) => {
+      const displayValue = key === 'zodiac' && value && !/座$/u.test(value) ? `${value}座` : value;
+      const commonKey = ({ course: 'courses', club: 'clubs', interest: 'interests', language: 'languages', availability: 'availability' })[key];
+      return { key, value: displayValue, label: fieldLabels[key], common: commonKey ? getCommonProfileValues(person, profile, commonKey).includes(value) : false, filterMatch: true };
+    });
+  });
   const unique = new Map();
   for (const record of [...records, ...fieldFilterRecords, ...sharedFacts]) {
     const key = `${record.key}:${record.label || ''}:${record.value}`;
@@ -1144,19 +1170,13 @@ function renderSearchResultTags(person, common) {
     unique.set(key, previous ? { ...previous, ...record, common: previous.common || record.common, filterMatch: previous.filterMatch || record.filterMatch } : record);
   }
   const ordered = [...unique.values()].sort((a, b) => {
-    const aMatch = Number((searchKeyword && normalizeSearchValue(a.value).includes(normalizeSearchValue(searchKeyword))) || filterTerms.some((term) => normalizeSearchValue(a.value).includes(normalizeSearchValue(term))));
-    const bMatch = Number((searchKeyword && normalizeSearchValue(b.value).includes(normalizeSearchValue(searchKeyword))) || filterTerms.some((term) => normalizeSearchValue(b.value).includes(normalizeSearchValue(term))));
-    return Number(b.filterMatch || bMatch) - Number(a.filterMatch || aMatch) || Number(b.common) - Number(a.common) || keys.indexOf(a.key) - keys.indexOf(b.key);
+    return Number(b.filterMatch) - Number(a.filterMatch) || Number(b.common) - Number(a.common) || keys.indexOf(a.key) - keys.indexOf(b.key);
   });
   const expanded = expandedSearchTagCards.has(person.id);
-  const visibleMatches = ordered.filter(({ value, filterMatch }) => filterMatch
-    || (searchKeyword && normalizeSearchValue(value).includes(normalizeSearchValue(searchKeyword)))
-    || filterTerms.some((term) => normalizeSearchValue(value).includes(normalizeSearchValue(term))));
-  const shown = expanded ? ordered : [...visibleMatches, ...ordered.filter((record) => !visibleMatches.includes(record)).slice(0, Math.max(0, 3 - visibleMatches.length))];
+  const shown = expanded ? ordered : ordered.slice(0, 3);
   const tagChips = shown.map(({ key, value, label, common: isCommon, filterMatch }) => {
-    const isMatch = Boolean((searchKeyword && normalizeSearchValue(value).includes(normalizeSearchValue(searchKeyword))) || filterTerms.some((term) => normalizeSearchValue(value).includes(normalizeSearchValue(term))));
-    const lead = filterMatch ? `符合${label}・` : isCommon ? `${label || '共同'}・` : `${labels[key]}・`;
-    return `<span class="search-result-tag ${isCommon ? 'is-common' : ''} ${isMatch || filterMatch ? 'is-match' : ''}">${esc(lead)}${highlightSearchText(value, [searchKeyword, ...filterTerms, ...(filterMatch ? [value] : [])])}</span>`;
+    const lead = filterMatch ? `符合${label}・` : isCommon ? `${label || '共同'}・` : `${labels[key] || label || '資料'}・`;
+    return `<span class="search-result-tag ${isCommon ? 'is-common' : ''} ${filterMatch ? 'is-match' : ''}">${esc(lead)}${highlightSearchText(value, [searchKeyword, ...(filterMatch ? [value] : [])])}</span>`;
   });
   const shownKeys = new Set(shown.map((record) => `${record.key}:${record.label || ''}:${record.value}`));
   const remaining = ordered.filter((record) => !shownKeys.has(`${record.key}:${record.label || ''}:${record.value}`)).length;
@@ -1251,6 +1271,7 @@ function renderSearchFilterPanel(fieldMarkup) {
   const sections = [
     ['department', '科系年級', ['major', 'year', 'studentType']],
     ['schedule', '課程空堂', ['course', 'availability']],
+    ['zodiac-mbti', '星座與 MBTI', ['zodiac', 'mbti']],
     ['club', '社團', ['club']],
     ['interest', '興趣', ['interest']],
     ['connection', '語言宿舍', ['language', 'dorm']]
@@ -1260,7 +1281,7 @@ function renderSearchFilterPanel(fieldMarkup) {
 
 function renderSearch() {
   const fields = [
-    ['major', '科系'], ['year', '年級'], ['studentType', '學生類型'], ['interest', '興趣'], ['course', '課程'], ['club', '社團'], ['dorm', '宿舍'], ['language', '語言'], ['availability', '共同空堂']
+    ['major', '科系'], ['year', '年級'], ['studentType', '學生類型'], ['interest', '興趣'], ['course', '課程'], ['club', '社團'], ['dorm', '宿舍'], ['language', '語言'], ['availability', '共同空堂'], ['zodiac', '星座'], ['mbti', 'MBTI']
   ];
   const fieldMarkup = Object.fromEntries(fields.map(([key, label]) => {
     let markup;
@@ -1273,11 +1294,13 @@ function renderSearch() {
     else if (key === 'availability') markup = renderAvailabilityPicker(searchFilters.availability, 'search');
     else if (key === 'studentType') markup = `<label class="field"><span>${label}</span><select name="studentType"><option value="">都可以</option>${['本地生','外籍生'].map((value) => `<option value="${value}" ${searchFilters.studentType === value ? 'selected' : ''}>${value}</option>`).join('')}</select></label>`;
     else if (key === 'dorm') markup = renderSearchDormPicker(searchFilters.dorm);
+    else if (key === 'zodiac') markup = renderChoiceField({ id: 'zodiac-search', kind: 'zodiac-search', name: 'zodiac', label, selected: searchFilters.zodiac, placeholder: '不限星座' });
+    else if (key === 'mbti') markup = renderChoiceField({ id: 'mbti-search', kind: 'mbti-search', name: 'mbti', label, selected: searchFilters.mbti, placeholder: '不限 MBTI' });
     else markup = `<label class="field"><span>${label}</span><input name="${key}" value="${esc(searchFilters[key])}" placeholder="例如：松苑"></label>`;
     return [key, `<div class="search-filter-item search-filter-item-${key}">${markup}</div>`];
   }));
   const count = searchFilterCount();
-  return `<div class="page-head"><div><h1>搜尋</h1><p class="muted">依暱稱、標籤與共同校園生活找到同學</p></div></div><section class="search-page-view"><form id="search-form" class="search-controls"><div class="search-toolbar"><div class="search-keyword-field"><span aria-hidden="true">⌕</span><input type="search" name="keyword" data-search-keyword value="${esc(searchKeyword)}" placeholder="搜尋暱稱或標籤" autocomplete="off" aria-label="搜尋暱稱或標籤"><button type="submit" class="search-submit-icon" aria-label="搜尋">⌕</button></div><button type="button" class="btn outline search-filter-toggle" data-action="toggle-search-filters" aria-expanded="${searchFiltersOpen}">篩選${count ? `<b>${count}</b>` : ''}</button></div>${renderSearchQuickFilters()}${renderSearchConditionChips()}${renderSearchFilterPanel(fieldMarkup)}</form><section class="search-results-view" id="search-results-region" aria-live="polite">${renderSearchResultsRegion()}</section></section>`;
+  return `<div class="page-head"><div><h1>搜尋</h1><p class="muted">依暱稱、標籤與共同校園生活找到同學</p></div></div><section class="search-page-view"><form id="search-form" class="search-controls"><div class="search-toolbar"><div class="search-keyword-field"><span aria-hidden="true">⌕</span><input type="search" name="keyword" data-search-keyword value="${esc(searchKeyword)}" placeholder="搜尋暱稱、標籤、科系、星座或 MBTI" autocomplete="off" aria-label="搜尋暱稱、標籤、科系、星座或 MBTI"><button type="submit" class="search-submit-icon" aria-label="搜尋">⌕</button></div><button type="button" class="btn outline search-filter-toggle" data-action="toggle-search-filters" aria-expanded="${searchFiltersOpen}">篩選${count ? `<b>${count}</b>` : ''}</button></div>${renderSearchQuickFilters()}${renderSearchConditionChips()}${renderSearchFilterPanel(fieldMarkup)}</form><section class="search-results-view" id="search-results-region" aria-live="polite">${renderSearchResultsRegion()}</section></section>`;
 }
 
 function syncSearchFiltersFromForm() {
@@ -1292,7 +1315,9 @@ function syncSearchFiltersFromForm() {
     language: [...new Set(data.getAll('languages').map((value) => String(value).trim()).filter(Boolean))],
     availability: [...new Set(data.getAll('availability').map((value) => String(value).trim()).filter(Boolean))],
     course: [...new Set(data.getAll('course').map((value) => String(value).trim()).filter(Boolean))],
-    studentType: String(data.get('studentType') || '').trim()
+    studentType: String(data.get('studentType') || '').trim(),
+    zodiac: String(data.get('zodiac') || '').trim(),
+    mbti: String(data.get('mbti') || '').trim()
   };
 }
 
@@ -1722,6 +1747,23 @@ function markRequiredLabels(root = app) {
   });
 }
 
+function clearSatisfiedProfileRequirement(targetOrField) {
+  const field = targetOrField?.closest?.('.profile-required-missing') || targetOrField;
+  if (!field?.classList?.contains('profile-required-missing')) return;
+  const choiceValues = field.querySelector?.('[data-choice-values]');
+  const hasValue = choiceValues
+    ? [...choiceValues.querySelectorAll('input')].some((input) => input.value.trim())
+    : [...(field.matches?.('input,select,textarea') ? [field] : field.querySelectorAll?.('input,select,textarea') || [])].some((control) => String(control.value || '').trim());
+  if (!hasValue) return;
+  field.classList.remove('profile-required-missing');
+  field.removeAttribute('aria-invalid');
+}
+
+function scrollActivePageToTop() {
+  window.scrollTo(0, 0);
+  document.querySelector('.onboarding-card, .page-content')?.scrollTo(0, 0);
+}
+
 function render() {
   applyTheme();
   app.innerHTML = page();
@@ -1941,7 +1983,9 @@ function choicePickerConfig(kind, fieldId) {
     'availability-profile': { title: '選擇方便時段', groups: availabilityGroups, multiple: true, schedule: true },
     'availability-search': { title: '選擇共同空堂', groups: availabilityGroups, multiple: true, schedule: true },
     'mbti-profile': { title: '選擇 MBTI', groups: mbtiGroups, multiple: false, searchPlaceholder: '搜尋 MBTI...' },
-    'zodiac-profile': { title: '選擇星座', groups: zodiacGroups, multiple: false, searchPlaceholder: '搜尋星座...' }
+    'mbti-search': { title: '選擇 MBTI', groups: mbtiGroups, multiple: false, searchPlaceholder: '搜尋 MBTI...' },
+    'zodiac-profile': { title: '選擇星座', groups: zodiacGroups, multiple: false, searchPlaceholder: '搜尋星座...' },
+    'zodiac-search': { title: '選擇星座', groups: Object.fromEntries(Object.entries(zodiacGroups).map(([group, values]) => [group, values.map((value) => /座$/u.test(value) ? value : `${value}座`)])), multiple: false, searchPlaceholder: '搜尋星座...' }
   };
   const config = configs[kind];
   if (!config) return null;
@@ -2027,6 +2071,7 @@ function updateChoiceField(fieldId, values) {
   field.querySelector('[data-choice-chips]').innerHTML = selected.map((value) => badge(value, 'sage')).join('');
   const clear = field.querySelector('[data-action="clear-choice"]');
   if (clear) clear.hidden = !selected.length;
+  clearSatisfiedProfileRequirement(field);
   if (field.closest('#search-form')) refreshSearchView();
 }
 
@@ -2215,6 +2260,7 @@ async function handleAction(action, target) {
         if (!validateOnboardingStep()) break;
         onboardingStepIndex++;
         render();
+        scrollActivePageToTop();
         break;
       }
       case 'begin-profile-setup': {
@@ -2228,7 +2274,7 @@ async function handleAction(action, target) {
         render();
         break;
       }
-      case 'onboarding-previous': captureOnboardingStep(); onboardingStepIndex = Math.max(0, onboardingStepIndex - 1); render(); break;
+      case 'onboarding-previous': captureOnboardingStep(); onboardingStepIndex = Math.max(0, onboardingStepIndex - 1); render(); scrollActivePageToTop(); break;
       case 'onboarding-add-option': {
         const input = document.querySelector('[data-wizard-custom-option]');
         const value = input?.value.trim();
@@ -2420,7 +2466,7 @@ async function handleAction(action, target) {
         break;
       }
       case 'clear-filters': case 'clear-all-search-filters':
-        searchFilters = { major: '', year: '', course: [], dorm: '', club: '', interest: [], language: [], availability: [], studentType: '' };
+        searchFilters = { major: '', year: '', course: [], dorm: '', club: '', interest: [], language: [], availability: [], studentType: '', zodiac: '', mbti: '' };
         searchKeyword = '';
         searchQuickFilters = { sameMajor: false, commonAvailability: false, commonCourse: false };
         searchSort = 'common';
@@ -2760,7 +2806,7 @@ document.addEventListener('submit', async (event) => {
       return;
     }
     service.updateProfile(changes);
-    toast('個人資料已儲存'); if (form.closest('#modal-root')) closeModal(); render();
+    toast('個人資料已儲存'); if (form.closest('#modal-root')) closeModal(); render(); scrollActivePageToTop();
   }
   if (form.id === 'campus-profile-form') {
     const data = new FormData(form);
@@ -2783,6 +2829,7 @@ document.addEventListener('submit', async (event) => {
 });
 
 document.addEventListener('change', (event) => {
+  clearSatisfiedProfileRequirement(event.target);
   if (event.target.matches('#search-sort')) { searchSort = event.target.value; refreshSearchView(); return; }
   if (event.target.matches('#modal-root [data-course-filter="group"], #modal-root [data-course-filter="college"], #modal-root [data-course-filter="department"], #modal-root [data-course-filter="kind"]')) { updateCoursePickerResults(); return; }
   if (event.target.matches('#modal-root input[name="course-option"]')) {
@@ -2823,6 +2870,7 @@ document.addEventListener('change', (event) => {
 });
 
 document.addEventListener('input', (event) => {
+  clearSatisfiedProfileRequirement(event.target);
   if (event.target.matches('[data-search-keyword]')) { searchKeyword = event.target.value; refreshSearchView(); return; }
   if (event.target.matches('#modal-root [data-choice-search]')) { updateChoiceSearch(event.target); return; }
   if (event.target.matches('#modal-root [data-profile-tag-search]')) { updateProfileTagPanelSearch(event.target); return; }
