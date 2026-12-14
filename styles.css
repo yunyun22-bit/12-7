@@ -989,3 +989,60 @@ textarea{resize:vertical;overflow:auto}
   .explore-tag{max-width:100%;font-size:.63rem}
   .card-actions{position:sticky;z-index:3;bottom:calc(72px + env(safe-area-inset-bottom));margin:8px -2px 0;padding:6px 2px 2px;background:var(--surface)}
 }
+
+/* Repair the compact phone headers and controls after legacy layout rules. */
+.featured-card{grid-template-rows:auto auto}
+.featured-card>.featured-art{position:relative;display:flex;align-items:center;gap:12px;height:auto!important;min-height:104px;padding:12px 62px 12px 12px;overflow:hidden!important;border-radius:14px;background:transparent!important}
+.featured-card>.featured-art .featured-avatar{position:relative!important;inset:auto!important;flex:0 0 76px;width:76px;height:76px;border-width:3px;font-size:3.5rem;filter:none}
+.featured-heading-copy{flex:1;min-width:0;padding:0}
+.featured-heading-copy .explore-name-title{display:flex;min-width:0;align-items:center;gap:7px}
+.featured-heading-copy .explore-name-title h2{flex:1;min-width:0;margin:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;overflow-wrap:normal;font-size:clamp(1rem,3.6vw,1.3rem)}
+.featured-heading-copy .explore-major-line{min-width:0;margin:5px 0 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.78rem;line-height:1.35}
+.featured-card>.featured-art .candidate-menu-button{position:absolute;top:10px;right:10px;left:auto;width:42px;height:42px;flex:none}
+.featured-card>.featured-body{min-width:0}
+.avatar-option:focus:not(:focus-visible):not(.chosen){outline:none;border-color:var(--line);background:var(--surface);box-shadow:none}
+.request-profile-details{padding-bottom:18px}
+.request-profile-details .peer-detail-row{grid-template-columns:minmax(104px,30%) minmax(0,1fr);align-items:start}
+.request-profile-details .peer-detail-row>strong{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.request-profile-details .peer-detail-row>div{min-width:0;align-items:flex-start;flex-wrap:wrap;overflow-wrap:anywhere;gap:6px;padding-bottom:4px}
+.request-profile-details .peer-detail-row .badge{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.modal-body:has(.request-profile-details){padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.chat-panel{min-height:0}
+.chat-messages{min-height:0;flex:1 1 auto;padding-bottom:calc(58px + 16px + env(safe-area-inset-bottom));scroll-padding-bottom:calc(58px + 16px + env(safe-area-inset-bottom))}
+.chat-panel>.composer,.chat-panel>.chat-footnote{flex:0 0 auto}
+@media(max-width:780px){
+  .onboarding-avatar-view{height:100dvh;min-height:100svh;box-sizing:border-box;padding:env(safe-area-inset-top) 12px max(14px,env(safe-area-inset-bottom));overflow:hidden}
+  .onboarding-avatar-view .onboarding-card{height:100%;padding:6px 12px 0;overflow:hidden}
+  .onboarding-avatar-view #onboarding-form{height:100%;min-height:0;grid-template-rows:minmax(0,1fr) auto auto;gap:5px}
+  .onboarding-avatar-view .wizard-page{height:100%;min-height:0;overflow:auto}
+  .onboarding-avatar-view .onboarding-avatar{height:auto;min-height:0;padding:0;border:0}
+  .onboarding-avatar-view .onboarding-editor{height:auto;min-height:0;grid-template-rows:auto auto;align-content:start;gap:12px}
+  .onboarding-avatar-view .onboarding-editor .avatar-preview{width:clamp(150px,23svh,190px);height:clamp(150px,23svh,190px);min-height:0;justify-self:center;align-self:center;margin:0}
+  .onboarding-avatar-view .onboarding-editor .editor-controls{display:grid;grid-template-rows:auto auto;align-content:start;justify-content:stretch;gap:12px;height:auto;min-height:0}
+  .onboarding-avatar-view .avatar-choice-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+  .onboarding-avatar-view .avatar-option{height:auto;min-height:58px;padding:4px}
+  .onboarding-avatar-view .avatar-option-art{width:42px;height:42px}
+  .onboarding-avatar-view .avatar-background-picker{display:grid;grid-template-rows:auto auto;gap:5px;margin:0}
+  .onboarding-avatar-view .avatar-background-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+  .onboarding-avatar-view .avatar-background-option{height:38px}
+  .onboarding-avatar-view .wizard-progress{position:relative;z-index:2;margin:0}
+  .onboarding-avatar-view .wizard-navigation{position:relative;z-index:2;margin:0;padding:5px 0 max(14px,env(safe-area-inset-bottom));background:var(--surface)}
+  .onboarding-avatar-view .wizard-navigation .btn{min-height:48px;width:100%}
+
+  .main-area:has(.explore-grid){height:calc(100dvh - 72px - env(safe-area-inset-bottom));min-height:0;grid-template-rows:60px minmax(0,1fr) 0}
+  .main-area:has(.explore-grid) .page-content{display:flex;flex-direction:column;justify-content:flex-start;gap:8px;height:auto;min-height:0;padding:10px 14px;overflow-x:hidden;overflow-y:auto}
+  .explore-grid{display:block;width:100%;max-width:560px;height:auto;min-height:0;margin-block:auto;overflow:visible}
+  .featured-card{height:auto;min-height:0;grid-template-rows:auto auto;padding:12px}
+  .featured-card>.featured-art{min-height:100px;padding:10px 58px 10px 10px}
+  .featured-card>.featured-art .featured-avatar{flex-basis:80px;width:80px;height:80px;font-size:3.7rem}
+  .featured-heading-copy .explore-name-title h2{font-size:clamp(1.05rem,4.2vw,1.3rem)}
+  .featured-heading-copy .explore-major-line{font-size:.76rem}
+  .featured-body{display:block;height:auto;min-height:0;overflow:visible;padding:8px 4px 4px}
+  .explore-common-points{max-height:100px}
+  .card-actions{position:sticky;z-index:4;bottom:0;margin:8px -4px 0;padding:7px 4px max(4px,env(safe-area-inset-bottom));background:var(--surface)}
+  .card-actions .btn{min-height:46px}
+  .messages-layout.mobile-conversation-open .chat-messages{padding-bottom:calc(58px + 16px + env(safe-area-inset-bottom));scroll-padding-bottom:calc(58px + 16px + env(safe-area-inset-bottom))}
+  .request-profile-details .peer-detail-row{grid-template-columns:minmax(104px,31%) minmax(0,1fr);gap:9px}
+  .modal-body:has(.request-profile-details){padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+}
+@media(hover:none){.avatar-option:not(.chosen):hover{border-color:var(--line);background:var(--surface);box-shadow:none}}

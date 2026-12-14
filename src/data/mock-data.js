@@ -66,6 +66,7 @@ const demoInterests = ['羽球','桌遊','咖啡','動漫','攝影','登山','�
 const demoAvailability = ['週一第5節','週一第A節','週二第6節','週二第B節','週三第5節','週三第A節','週四第7節','週四第C節','週五第6節','週五第B節','週六上午','週日晚上'];
 const demoLanguages = [['中文','英文'],['中文','日文'],['中文','韓文'],['英文','西班牙文'],['中文','越南文'],['中文','法文'],['英文','日文'],['中文','印尼文']];
 const demoNameParts = ['晨曦','拾光','小島','青檸','松果','晚風','月見','橘子','微雨','書桌','山嵐','星野','晴天','薄荷','烏龍','雲朵','麥芽','慢跑','路口','花火'];
+const demoNicknameEndings = ['散步','日常','咖啡','讀書','星空'];
 const usedDemoNicknames = new Set(initialState.candidates.map((person) => person.nickname));
 const addedDemoNames = [];
 for (const nickname of demoNames) {
@@ -73,13 +74,15 @@ for (const nickname of demoNames) {
   usedDemoNicknames.add(nickname);
   addedDemoNames.push(nickname);
 }
-for (let serial = 1; addedDemoNames.length < 100 - initialState.candidates.length; serial++) {
-  const root = demoNameParts[(serial - 1) % demoNameParts.length];
-  const suffix = String(Math.floor((serial - 1) / demoNameParts.length) + 1).padStart(2, '0');
-  const nickname = `${root}${suffix}`;
-  if (usedDemoNicknames.has(nickname)) continue;
-  usedDemoNicknames.add(nickname);
-  addedDemoNames.push(nickname);
+for (const ending of demoNicknameEndings) {
+  for (const root of demoNameParts) {
+    if (addedDemoNames.length >= 100 - initialState.candidates.length) break;
+    const nickname = `${root}${ending}`;
+    if (usedDemoNicknames.has(nickname)) continue;
+    usedDemoNicknames.add(nickname);
+    addedDemoNames.push(nickname);
+  }
+  if (addedDemoNames.length >= 100 - initialState.candidates.length) break;
 }
 const demoClubs = ['奇幻桌遊社 Fantasy Board Game','登山社 NCU Mountaineering Club','國際親善大使 NCU Student Ambassador','攝影社','羽球社','動畫社 NCUACG','熱舞社','志工服務社','韓國文化研究社','動物關懷社','系學會','吉他社','排球社','電影研究社'];
 const demoPersonality = ['慢熟','好相處','幽默','傾聽者','理性','好奇心強','熱情','真誠','安靜','細節控','樂觀','有同理心','隨和','有主見','慢條斯理','行動派','容易共感','喜歡規劃'];
@@ -88,6 +91,23 @@ const demoDorms = ['女14舍','國際學舍','男11舍','男5舍','男6舍','男
 const demoHometowns = ['台北市','新北市','桃園市','台中市','台南市','高雄市','基隆市','新竹市','嘉義市','新竹縣','苗栗縣','彰化縣','南投縣','屏東縣','宜蘭縣','花蓮縣','台東縣','澎湖縣','金門縣'];
 const demoAvatarRoles = ['cat','dog','bear','rabbit','bat','angel','person','person-alt'];
 const demoAvatarBackgrounds = ['#CBE4F6','#F7C6DF','#F7EEAC','#B8DC9E','#C4C4C4','#383838'];
+function makeBalancedDemoValues(values, count, seed) {
+  let state = seed >>> 0;
+  const random = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+  const result = [];
+  while (result.length < count) {
+    const batch = [...values];
+    for (let index = batch.length - 1; index > 0; index -= 1) {
+      const swap = Math.floor(random() * (index + 1));
+      [batch[index], batch[swap]] = [batch[swap], batch[index]];
+    }
+    result.push(...batch);
+  }
+  return result.slice(0, count);
+}
 const pickValues = (values, start, count, stride = 1) => [...new Set(Array.from({ length: count }, (_, index) => values[(start + index * stride) % values.length]))];
 const addedCandidates = addedDemoNames.map((nickname, i) => {
   const interests = pickValues(demoInterests, i * 3, 2 + i % 5, 7);
@@ -101,9 +121,11 @@ const addedCandidates = addedDemoNames.map((nickname, i) => {
   return { id: `p${i + initialState.candidates.length + 1}`, nickname, avatar: demoAvatarRoles[(i * 5 + Math.floor(i / 8)) % demoAvatarRoles.length], avatarBg: demoAvatarBackgrounds[(i * 5 + Math.floor(i / 3)) % demoAvatarBackgrounds.length], major: demoMajors[i % demoMajors.length], year: ['大一','大二','大三','大四','碩士班','博士班'][i % 6], interests, personalityTags, appearanceTags, courses, clubs, languages, studentType: i % 6 === 0 ? '外籍生' : '本地生', dorm: demoDorms[i % demoDorms.length], availability, shared: interests.filter((tag) => tag.length > 0), gender: ['女性','男性','非二元','自我描述'][i % 4], mbti: ['INFP','ESTJ','ENFP','ISTP','INTJ','ISFJ','ENTP','ESFP'][i % 8], zodiac: ['雙魚','獅子','天秤','水瓶','金牛','巨蟹','牡羊','射手','處女','天蠍','摩羯','雙子'][i % 12], city: demoHometowns[i % demoHometowns.length], hometown: demoHometowns[(i * 5 + 3) % demoHometowns.length], religion: ['無宗教','佛教','道教','基督宗教','伊斯蘭教','其他'][i % 6], privacy };
 });
 initialState.candidates.push(...addedCandidates);
+const variedAvatarRoles = makeBalancedDemoValues(demoAvatarRoles, initialState.candidates.length, 124781);
+const variedAvatarBackgrounds = makeBalancedDemoValues(demoAvatarBackgrounds, initialState.candidates.length, 903177);
 initialState.candidates.forEach((person, index) => {
-  person.avatar = demoAvatarRoles[(index * 5 + Math.floor(index / 8)) % demoAvatarRoles.length];
-  person.avatarBg = demoAvatarBackgrounds[(index * 5 + Math.floor(index / 3)) % demoAvatarBackgrounds.length];
+  person.avatar = variedAvatarRoles[index];
+  person.avatarBg = variedAvatarBackgrounds[index];
 });
 initialState.requests.push(...addedCandidates.slice(0, 12).map((person, i) => ({ id: `r${i + 4}`, personId: person.id, nickname: person.nickname, avatar: person.avatar, major: `${person.privacy.major === 'hidden' ? '科系未公開' : person.major}・${person.privacy.year === 'hidden' ? '年級未公開' : person.year}`, shared: person.privacy.interests === 'hidden' ? [] : person.shared, status: i < 7 ? 'pending' : i < 10 ? 'accepted' : 'declined', age: `${i + 2} 小時前` })));
 initialState.friends.push(...addedCandidates.slice(7, 17).map((person, i) => {
