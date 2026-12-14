@@ -819,8 +819,12 @@ function renderExploreBackground(person) {
 }
 
 function renderExploreCardMetadata(person) {
-  const fields = [['zodiac','星座'],['mbti','MBTI'],['religion','宗教'],['hometown','家鄉'],['dorm','宿舍']];
-  const values = fields.filter(([key]) => isExploreFieldPublic(person, key) && person[key]).map(([key, label]) => `<span aria-label="${label}：${esc(person[key])}">${esc(person[key])}</span>`);
+  const fields = [['zodiac','星座'],['mbti','MBTI'],['religion','宗教'],['hometown','家鄉'],['languages','語言'],['dorm','宿舍']];
+  const values = fields.filter(([key]) => isExploreFieldPublic(person, key) && (Array.isArray(person[key]) ? person[key].length : person[key])).map(([key, label]) => {
+    const value = Array.isArray(person[key]) ? person[key].join('、') : person[key];
+    const prefix = ['languages', 'dorm'].includes(key) ? `${label}：` : '';
+    return `<span aria-label="${label}：${esc(value)}">${prefix}${esc(value)}</span>`;
+  });
   return values.length ? `<div class="explore-backgrounds explore-metadata" aria-label="公開的基本資料">${values.join('')}</div>` : '';
 }
 
@@ -849,7 +853,7 @@ function getVisibleTagRecords(person) {
 function renderExploreTags(person, profile = service.state().profile) {
   const allTags = getVisibleTagRecords(person);
   const limits = { interests: 8, personalityTags: 5, appearanceTags: 5 };
-  return `<section class="explore-tags" aria-label="公開標籤">${exploreTagGroups.map(([key, label]) => {
+  const groups = exploreTagGroups.map(([key, label]) => {
     const commonInterests = key === 'interests' ? new Set(getCommonProfileValues(person, profile, 'interests')) : null;
     const values = allTags.filter((tag) => tag.key === key && (!commonInterests || !commonInterests.has(tag.value)));
     if (!values.length) return '';
@@ -866,7 +870,8 @@ function renderExploreTags(person, profile = service.state().profile) {
     }).join('');
     const more = remaining > 0 ? `<button class="explore-tag-more" type="button" data-action="toggle-explore-tag-group" data-id="${esc(person.id)}" data-group="${key}" aria-expanded="false">+${remaining}</button>` : expanded ? `<button class="explore-tag-more" type="button" data-action="toggle-explore-tag-group" data-id="${esc(person.id)}" data-group="${key}" aria-expanded="true">收合</button>` : '';
     return `<section class="explore-tag-group"><h3>${label}</h3><div>${chips}${more}</div></section>`;
-  }).join('')}</section>`;
+  }).join('');
+  return groups ? `<section class="explore-tags" aria-label="公開標籤">${groups}</section>` : '';
 }
 
 
