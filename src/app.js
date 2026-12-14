@@ -23,6 +23,8 @@ let messageTab = 'friends';
 let mobileChatOpen = false;
 let selectedGroupId = null;
 let currentExploreCandidateId = null;
+let lastSkippedCandidateId = null;
+let skipUndoTimeout = null;
 let onboardingStepIndex = 0;
 let onboardingDraft = {};
 let onboardingCustomOptions = {};
@@ -99,6 +101,7 @@ const avatarBackground = (value) => avatarBackgrounds.find(({ value: color }) =>
 const avatar = (symbol, extra = '', background = '') => `<span class="avatar ${extra}" style="--avatar-bg:${avatarBackground(background)}" aria-hidden="true">${avatarCharacter(symbol)}</span>`;
 const badge = (text, cls = '') => `<span class="badge ${cls}">${esc(text)}</span>`;
 const normalizeCourseTitle = (value) => String(value || '').split('｜')[0].trim();
+const localDateKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 function renderChoiceField({ id, kind, name, label, selected = [], multiple = false, placeholder = '請選擇', fullWidth = false, hint = '', tagGroup = '', required = false }) {
   const values = (Array.isArray(selected) ? selected : selected ? [selected] : []).filter(Boolean);
   const summary = multiple ? (values.length ? `已選 ${values.length} 項` : placeholder) : (values[0] || placeholder);
@@ -746,7 +749,8 @@ async function enterSiteAfterBasic() {
 function shell(content, active) {
   const state = service.state();
   const unread = state.friends.reduce((n, f) => n + (f.unread || 0), 0);
-  const pending = state.requests.filter((r) => r.status === 'pending').length;
+  const blockedIds = new Set(state.blocked || []);
+  const pending = state.requests.filter((r) => r.status === 'pending' && !blockedIds.has(r.personId)).length;
   const inviteButton = `<button class="topbar-invites" data-action="open-requests" aria-label="想認識我" title="想認識我">${navigationIcons.invite}${pending ? `<i class="invite-count">${pending}</i>` : ''}</button>`;
   const topbarStart = requestMode ? `<div class="topbar-subpage"><button class="topbar-back" type="button" data-action="back-explore" aria-label="返回探索">${navigationIcons.back}</button><strong>想認識我</strong></div>` : brandLink('topbar-brand');
   return `<div class="app-shell ${active === 'personal' ? 'personal-view' : ''}"><aside class="sidebar">${brandLink('sidebar-brand')}<nav class="side-nav">${navItem('explore', '探索', 'explore', active, pending)}${navItem('search', '搜尋', 'search', active)}${navItem('activities', '揪團', 'activities', active)}${navItem('messages', '訊息', 'messages', active, unread)}${navItem('personal', '個人', 'personal', active)}</nav></aside><main class="main-area"><header class="topbar">${topbarStart}<div class="top-actions">${inviteButton}</div></header><section class="page-content">${content}</section><footer class="app-footer"><span>互動原型</span><span>所有人物與內容均為虛構資料</span></footer></main><nav class="mobile-nav">${navItem('explore', '探索', 'explore', active, pending)}${navItem('search', '搜尋', 'search', active)}${navItem('activities', '揪團', 'activities', active)}${navItem('messages', '訊息', 'messages', active, unread)}${navItem('personal', '個人', 'personal', active)}</nav><div id="modal-root"></div></div>`;
@@ -767,17 +771,31 @@ function getCommonProfileValues(person, profile = service.state().profile, key) 
   return [...new Set(theirs.filter((value) => mineValues.has(value)))];
 }
 
+function renderExploreCommonPoints(person, profile) {
+  const groups = [
+    ['courses', '共同課程'],
+    ['availability', '共同空堂'],
+    ['clubs', '共同社團'],
+    ['interests', '共同興趣標籤']
+  ].map(([key, label]) => [label, getCommonProfileValues(person, profile, key)]).filter(([, values]) => values.length);
+  if (!groups.length) return '<section class="explore-common-points is-empty"><h3>你們的共同點</h3><p>還沒有共同點，看看他的興趣</p></section>';
+  return `<section class="explore-common-points" aria-label="你們的共同點"><h3>你們的共同點</h3><div>${groups.map(([label, values]) => `<div class="explore-common-row"><strong>${label}</strong><span>${values.map((value) => badge(value, 'green')).join('')}</span></div>`).join('')}</div></section>`;
+}
+
 function renderExplore() {
   const s = service.state();
+  const undoNotice = lastSkippedCandidateId ? `<div class="skip-undo-banner" role="status"><span>已略過</span><button type="button" data-action="undo-skip">復原</button></div>` : '';
   const pendingInviteIds = new Set((s.outgoingInvites || []).filter((invite) => invite.status === 'pending').map((invite) => invite.personId));
-  const availableCandidates = s.candidates.filter((person) => !s.dismissed.includes(person.id) && !pendingInviteIds.has(person.id));
+  const todayNotInterested = new Set((s.notInterested || []).filter((entry) => entry.date === localDateKey()).map((entry) => entry.id));
+  const blockedIds = new Set(s.blocked || []);
+  const availableCandidates = s.candidates.filter((person) => !s.dismissed.includes(person.id) && !pendingInviteIds.has(person.id) && !blockedIds.has(person.id) && !todayNotInterested.has(person.id));
   let candidate = availableCandidates.find((person) => person.id === currentExploreCandidateId);
   if (!candidate) {
     candidate = availableCandidates[Math.floor(Math.random() * availableCandidates.length)];
     currentExploreCandidateId = candidate?.id || null;
   }
-  if (!candidate) return `<section class="explore-empty-state"><div class="explore-empty-icon" aria-hidden="true">⌖</div><h2>目前沒有可探索的同學</h2><p>你已看完目前推薦。可以重新看看略過的同學，或改用搜尋尋找符合條件的人。</p><div class="explore-empty-actions"><button class="btn primary" data-action="reset-explore-queue">重新探索</button><button class="btn outline" data-nav="search">前往搜尋</button></div></section>`;
-  return `${s.profile.paused ? `<div class="notice-banner">⏸ 你已暫停出現在推薦與搜尋中。<button class="text-button" data-action="resume-discovery">恢復曝光</button></div>` : ''}<div class="explore-grid"><article class="profile-card featured-card"><div class="featured-art" style="--avatar-bg:${avatarBackground(candidate.avatarBg)}"><span class="featured-avatar">${avatarCharacter(candidate.avatar)}</span></div><div class="featured-body"><div class="name-line"><div><h2>${esc(candidate.nickname)}</h2><p>${isPeerFieldPublic(candidate, 'major') ? esc(candidate.major) : '科系未公開'}・${isPeerFieldPublic(candidate, 'year') ? esc(candidate.year) : '年級未公開'}${renderExploreGender(candidate)}</p>${renderExploreBackground(candidate)}</div></div>${renderExploreTags(candidate, s.profile)}<div class="card-actions"><button class="btn outline" data-action="skip" data-id="${candidate.id}">略過</button><button class="btn primary" data-action="like" data-id="${candidate.id}">♡　想認識</button></div></div></article></div>`;
+  if (!candidate) return `<section class="explore-empty-state"><div class="explore-empty-icon" aria-hidden="true">⌖</div><h2>目前沒有可探索的同學</h2><p>你已看完目前推薦。可以重新看看略過的同學，或改用搜尋尋找符合條件的人。</p><div class="explore-empty-actions"><button class="btn primary" data-action="reset-explore-queue">重新探索</button><button class="btn outline" data-nav="search">前往搜尋</button></div></section>${undoNotice}`;
+  return `${s.profile.paused ? `<div class="notice-banner">⏸ 你已暫停出現在推薦與搜尋中。<button class="text-button" data-action="resume-discovery">恢復曝光</button></div>` : ''}<div class="explore-grid"><article class="profile-card featured-card"><div class="featured-art" style="--avatar-bg:${avatarBackground(candidate.avatarBg)}"><span class="featured-avatar">${avatarCharacter(candidate.avatar)}</span><button type="button" class="candidate-menu-button" data-action="candidate-safety-menu" data-id="${esc(candidate.id)}" aria-label="人物卡選單" title="人物卡選單">⋯</button></div><div class="featured-body"><div class="featured-intro"><div class="name-line"><div><h2>${esc(candidate.nickname)}</h2><p>${isPeerFieldPublic(candidate, 'major') ? esc(candidate.major) : '科系未公開'}・${isPeerFieldPublic(candidate, 'year') ? esc(candidate.year) : '年級未公開'}${renderExploreGender(candidate)}</p>${renderExploreBackground(candidate)}</div></div>${renderExploreCommonPoints(candidate, s.profile)}</div>${renderExploreTags(candidate, s.profile)}<div class="card-actions"><button class="btn outline" data-action="skip" data-id="${candidate.id}">略過</button><button class="btn primary" data-action="like" data-id="${candidate.id}">♡　想認識</button></div></div></article></div>${undoNotice}`;
 }
 
 function renderExploreGender(person) {
@@ -816,7 +834,8 @@ function renderExploreTags(person, profile = service.state().profile) {
   const allTags = getVisibleTagRecords(person);
   const limits = { interests: 8, personalityTags: 5, appearanceTags: 5 };
   return `<section class="explore-tags" aria-label="公開標籤">${exploreTagGroups.map(([key, label]) => {
-    const values = allTags.filter((tag) => tag.key === key);
+    const commonInterests = key === 'interests' ? new Set(getCommonProfileValues(person, profile, 'interests')) : null;
+    const values = allTags.filter((tag) => tag.key === key && (!commonInterests || !commonInterests.has(tag.value)));
     if (!values.length) return '';
     const common = new Set(getCommonProfileValues(person, profile, key));
     const ordered = [...values].sort((a, b) => Number(common.has(b.value)) - Number(common.has(a.value)));
@@ -837,9 +856,10 @@ function renderExploreTags(person, profile = service.state().profile) {
 
 function renderRequests() {
   const state = service.state();
-  const reqs = state.requests;
+  const blockedIds = new Set(state.blocked || []);
+  const reqs = state.requests.filter((request) => !blockedIds.has(request.personId));
   const pending = reqs.filter((r) => r.status === 'pending');
-  const sent = state.outgoingInvites || [];
+  const sent = (state.outgoingInvites || []).filter((invite) => !blockedIds.has(invite.personId));
   const list = requestTab === 'received' ? reqs : sent;
   const body = list.map((r) => {
     const accepted = r.status === 'accepted';
@@ -903,7 +923,8 @@ function candidateMatches(p) {
 
 function renderSearch() {
   const s = service.state();
-  const results = s.candidates.filter(candidateMatches);
+  const blockedIds = new Set(s.blocked || []);
+  const results = s.candidates.filter((candidate) => !blockedIds.has(candidate.id) && candidateMatches(candidate));
   const fields = [
     ['major', '科系'], ['interest', '興趣'], ['course', '課程'], ['club', '社團'], ['dorm', '宿舍'], ['language', '語言'], ['availability', '共同空堂'], ['studentType', '身分']
   ];
@@ -1487,6 +1508,42 @@ function confirmModal(title, message, action, value = '') {
   modal(title, `<p>${message}</p>`, `<button class="btn outline" data-action="close-modal">取消</button><button class="btn danger-btn" data-action="${action}" data-id="${value}">確認</button>`);
 }
 
+function clearSkipUndo() {
+  if (skipUndoTimeout) clearTimeout(skipUndoTimeout);
+  skipUndoTimeout = null;
+  lastSkippedCandidateId = null;
+}
+
+function skipCandidateWithUndo(id) {
+  service.skipCandidate(id);
+  lastSkippedCandidateId = id;
+  if (skipUndoTimeout) clearTimeout(skipUndoTimeout);
+  skipUndoTimeout = setTimeout(() => {
+    lastSkippedCandidateId = null;
+    skipUndoTimeout = null;
+    if (service.state().activeView === 'explore') render();
+  }, 5000);
+  currentExploreCandidateId = null;
+  render();
+}
+
+function undoLastSkip() {
+  if (!lastSkippedCandidateId) return;
+  const id = lastSkippedCandidateId;
+  clearSkipUndo();
+  service.undoSkipCandidate(id);
+  currentExploreCandidateId = id;
+  render();
+}
+
+function movePastCandidate(id, { blocked = false, notInterested = false } = {}) {
+  if (blocked) service.block(id);
+  else if (notInterested) service.markNotInterested(id);
+  else service.skipCandidate(id);
+  currentExploreCandidateId = null;
+  render();
+}
+
 async function handleAction(action, target) {
   const id = target.dataset.id;
   try {
@@ -1583,7 +1640,14 @@ async function handleAction(action, target) {
       case 'cancel-invite': closeModal(); service.cancelInvite(id); toast('已撤回邀請'); render(); break;
       case 'back-explore': requestMode = false; render(); break;
       case 'reset-explore-queue': service.resetExploreQueue(); currentExploreCandidateId = null; render(); break;
-      case 'skip': service.skipCandidate(id); render(); break;
+      case 'skip': skipCandidateWithUndo(id); break;
+      case 'undo-skip': undoLastSkip(); break;
+      case 'candidate-safety-menu': modal('人物卡選項', `<div class="candidate-safety-options"><button type="button" class="setting-link" data-action="open-candidate-report" data-id="${esc(id)}"><span>⚑</span><span>檢舉</span><b>›</b></button><button type="button" class="setting-link danger" data-action="confirm-candidate-block" data-id="${esc(id)}"><span>⊘</span><span>封鎖</span><b>›</b></button><button type="button" class="setting-link" data-action="not-interested" data-id="${esc(id)}"><span>−</span><span>不感興趣</span><b>›</b></button></div>`, '<button class="btn outline" data-action="close-modal">取消</button>'); break;
+      case 'open-candidate-report': modal('檢舉使用者', '<p>請選擇檢舉原因。</p><div class="candidate-report-reasons">' + ['騷擾','假帳號','不當內容','其他'].map((reason) => `<button type="button" class="setting-link" data-action="submit-candidate-report" data-id="${esc(id)}" data-reason="${esc(reason)}"><span>${esc(reason)}</span><b>›</b></button>`).join('') + '</div>', '<button class="btn outline" data-action="close-modal">取消</button>'); break;
+      case 'submit-candidate-report': service.report(id, target.dataset.reason || '其他'); movePastCandidate(id); closeModal(); toast('已收到你的檢舉'); break;
+      case 'confirm-candidate-block': confirmModal('封鎖使用者', '封鎖後對方不會再出現在探索與搜尋。', 'block-candidate', id); break;
+      case 'block-candidate': movePastCandidate(id, { blocked: true }); closeModal(); toast('已封鎖，對方不會再出現在探索與搜尋'); break;
+      case 'not-interested': movePastCandidate(id, { notInterested: true }); closeModal(); toast('今天不會再看到這位同學'); break;
       case 'like': case 'modal-like': service.sendInvite(id); closeModal(); toast('已送出想認識邀請'); render(); break;
       case 'accept-request': closeModal(); service.respondToRequest(id, true); toast('已同意邀請，現在可以開始聊天'); render(); break;
       case 'decline-request': closeModal(); service.respondToRequest(id, false); toast('已略過邀請'); render(); break;

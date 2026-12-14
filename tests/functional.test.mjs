@@ -49,6 +49,26 @@ test('skip and invite are distinct; sent invite can be cancelled and duplicates 
   assert.equal(service.state().outgoingInvites[0].status, 'cancelled');
 });
 
+test('explore skip can be undone and safety actions record daily hides, blocks, and report reasons', () => {
+  verifiedSession();
+  service.skipCandidate('p1');
+  assert.ok(service.state().dismissed.includes('p1'));
+  service.undoSkipCandidate('p1');
+  assert.ok(!service.state().dismissed.includes('p1'));
+
+  service.markNotInterested('p2');
+  const today = new Date();
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  assert.deepEqual(service.state().notInterested, [{ id: 'p2', date: todayKey }]);
+
+  service.block('p3');
+  service.block('p3');
+  assert.deepEqual(service.state().blocked, ['p3']);
+  service.report('p4', '假帳號');
+  assert.equal(service.state().lastReport.target, 'p4');
+  assert.equal(service.state().lastReport.reason, '假帳號');
+});
+
 test('incoming accept creates a friend; decline does not', () => {
   verifiedSession();
   const before = service.state().friends.length;

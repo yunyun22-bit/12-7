@@ -20,6 +20,17 @@ export const service = {
     if (!repository.state.dismissed.includes(id)) repository.state.dismissed.push(id);
     repository.save();
   },
+  undoSkipCandidate(id) {
+    repository.state.dismissed = repository.state.dismissed.filter((dismissedId) => dismissedId !== id);
+    repository.save();
+  },
+  markNotInterested(id) {
+    const today = new Date();
+    const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    repository.state.notInterested = (repository.state.notInterested || []).filter((entry) => entry.date === date && entry.id !== id);
+    repository.state.notInterested.push({ id, date });
+    repository.save();
+  },
   resetExploreQueue() {
     const pendingInvites = new Set(repository.state.outgoingInvites.filter((invite) => invite.status === 'pending').map((invite) => invite.personId));
     repository.state.dismissed = repository.state.dismissed.filter((id) => pendingInvites.has(id));
@@ -112,8 +123,8 @@ export const service = {
     repository.state.activities.unshift({ id: makeId('a'), ...data, limit, members: 1, joined: true, joinRequests: [], messages: [], status: 'open', host: repository.state.profile.nickname });
     repository.save();
   },
-  report(target) { repository.state.lastReport = { target, createdAt: new Date().toISOString(), status: 'mock-received' }; repository.save(); },
-  block(id) { repository.state.blocked = [...(repository.state.blocked || []), id]; repository.save(); },
+  report(target, reason = '') { repository.state.lastReport = { target, reason, createdAt: new Date().toISOString(), status: 'mock-received' }; repository.save(); },
+  block(id) { repository.state.blocked = [...new Set([...(repository.state.blocked || []), id])]; repository.save(); },
   pauseDiscovery(value) { repository.state.profile.paused = value; repository.save(); },
   deleteAccount() { repository.reset(); }
 };
