@@ -52,9 +52,10 @@ test('skip and invite are distinct; sent invite can be cancelled and duplicates 
 test('explore skip can be undone and safety actions record daily hides, blocks, and report reasons', () => {
   verifiedSession();
   service.skipCandidate('p1');
-  assert.ok(service.state().dismissed.includes('p1'));
-  service.undoSkipCandidate('p1');
+  assert.deepEqual(service.state().skippedToday.map(({ id }) => id), ['p1']);
   assert.ok(!service.state().dismissed.includes('p1'));
+  service.undoSkipCandidate('p1');
+  assert.deepEqual(service.state().skippedToday, []);
 
   service.markNotInterested('p2');
   const today = new Date();
@@ -67,6 +68,34 @@ test('explore skip can be undone and safety actions record daily hides, blocks, 
   service.report('p4', '假帳號');
   assert.equal(service.state().lastReport.target, 'p4');
   assert.equal(service.state().lastReport.reason, '假帳號');
+
+  service.respondToRequest('r1', true);
+  service.markMatchedCandidate('p1');
+  assert.equal(service.state().requests.find((request) => request.id === 'r1').status, 'accepted');
+  assert.ok(service.state().friends.some((friend) => friend.nickname === '兔小方'));
+  assert.ok(service.state().dismissed.includes('p1'));
+
+  const invite = service.sendInvite('p5');
+  assert.ok(service.state().dismissed.includes('p5'));
+  service.withdrawInvite(invite.id);
+  assert.ok(!service.state().dismissed.includes('p5'));
+  assert.equal(service.state().outgoingInvites[0].status, 'cancelled');
+});
+
+test('explore card order, private metadata, 5-second invite feedback, match path, and end-state labels are present', () => {
+  const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  const exploreMarkup = appSource.slice(appSource.indexOf('function renderExplore()'), appSource.indexOf('function renderExploreGender'));
+  const orderedMarkers = ['explore-name-title', 'renderExploreCommonPoints', 'renderExploreTags', 'renderExploreCardMetadata', 'class="card-actions"'];
+  assert.deepEqual([...orderedMarkers].sort((a, b) => exploreMarkup.indexOf(a) - exploreMarkup.indexOf(b)), orderedMarkers);
+  assert.match(exploreMarkup, /今天先看到這裡/);
+  assert.match(exploreMarkup, /去搜尋找人/);
+  assert.match(exploreMarkup, /去揪團看活動/);
+  assert.match(appSource, /function renderExploreCardGender\(person\) \{\s*return isExploreFieldPublic\(person, 'gender'\)/);
+  assert.match(appSource, /function renderExploreCardMetadata\(person\) \{\s*const fields = \[\['zodiac','星座'\].*\['hometown','家鄉'\].*\['dorm','宿舍'\]/);
+  assert.match(appSource, /已用學校信箱驗證，是中央大學學生/);
+  assert.match(appSource, /}, 5000\)/);
+  assert.match(appSource, /match-start-chat/);
+  assert.match(appSource, /withdraw-invite-feedback/);
 });
 
 test('incoming accept creates a friend; decline does not', () => {

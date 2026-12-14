@@ -2,6 +2,7 @@ import { repository } from '../data/data-access.js?v=prototype-local-session-202
 
 const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const clock = () => new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
+const localDateKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 export const service = {
   state: () => repository.state,
@@ -17,11 +18,13 @@ export const service = {
   setTheme(theme) { repository.state.theme = theme; repository.state.profile.theme = theme; repository.save(); },
   skipCandidate(id) {
     if (!repository.state.session?.verified) throw new Error('請先模擬登入。');
-    if (!repository.state.dismissed.includes(id)) repository.state.dismissed.push(id);
+    const date = localDateKey();
+    repository.state.skippedToday = (repository.state.skippedToday || []).filter((entry) => entry.date === date && entry.id !== id);
+    repository.state.skippedToday.push({ id, date });
     repository.save();
   },
   undoSkipCandidate(id) {
-    repository.state.dismissed = repository.state.dismissed.filter((dismissedId) => dismissedId !== id);
+    repository.state.skippedToday = (repository.state.skippedToday || []).filter((entry) => entry.id !== id);
     repository.save();
   },
   markNotInterested(id) {
@@ -44,11 +47,25 @@ export const service = {
     const major = person.privacy?.major === 'hidden' ? '科系未公開' : person.major;
     const year = person.privacy?.year === 'hidden' ? '年級未公開' : person.year;
     const shared = person.privacy?.interests === 'hidden' ? [] : [...new Set((person.interests || []).filter((tag) => (repository.state.profile.interests || []).includes(tag)))];
-    repository.state.outgoingInvites.unshift({ id: makeId('i'), personId: id, nickname: person.nickname, avatar: person.avatar, major: `${major}・${year}`, shared, sentAt: Date.now(), status: 'pending' });
+    const invite = { id: makeId('i'), personId: id, nickname: person.nickname, avatar: person.avatar, major: `${major}・${year}`, shared, sentAt: Date.now(), status: 'pending' };
+    repository.state.outgoingInvites.unshift(invite);
+    if (!repository.state.dismissed.includes(id)) repository.state.dismissed.push(id);
+    repository.save();
+    return invite;
+  },
+  cancelInvite(id) { const x = repository.state.outgoingInvites.find((r) => r.id === id); if (x?.status === 'pending') x.status = 'cancelled'; repository.save(); },
+  withdrawInvite(id) {
+    const x = repository.state.outgoingInvites.find((r) => r.id === id);
+    if (x?.status === 'pending') {
+      x.status = 'cancelled';
+      repository.state.dismissed = repository.state.dismissed.filter((dismissedId) => dismissedId !== x.personId);
+    }
+    repository.save();
+  },
+  markMatchedCandidate(id) {
     if (!repository.state.dismissed.includes(id)) repository.state.dismissed.push(id);
     repository.save();
   },
-  cancelInvite(id) { const x = repository.state.outgoingInvites.find((r) => r.id === id); if (x?.status === 'pending') x.status = 'cancelled'; repository.save(); },
   respondToRequest(id, accept) {
     const req = repository.state.requests.find((item) => item.id === id);
     if (!req || req.status !== 'pending') return;

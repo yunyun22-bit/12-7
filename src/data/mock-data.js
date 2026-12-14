@@ -53,6 +53,7 @@ export const initialState = {
   ],
   filters: { major: '', course: '', club: '', interest: '', language: '', studentType: '' },
   dismissed: [],
+  skippedToday: [],
   blocked: [],
   notInterested: [],
   theme: 'forest'
