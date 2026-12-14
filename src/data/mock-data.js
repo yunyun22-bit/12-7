@@ -198,6 +198,7 @@ const sampleTagProfiles = [
   { interests:['排球','Switch','無糖茶派'], personalityTags:['理性','好相處','早起困難'], appearanceTags:['短髮','運動風'] }
 ];
 initialState.candidates.forEach((person, index) => {
+  person.lastActiveAt ||= new Date(Date.now() - (((index * 37) % 14) * 24 + (index * 13) % 24) * 60 * 60 * 1000).toISOString();
   const tags = index >= 16 ? person : sampleTagProfiles[index % sampleTagProfiles.length];
   const genders = ['女性','男性','非二元','女性','男性','自我描述','女性','男性'];
   const religions = ['無宗教','佛教','基督宗教','道教','無宗教','其他'];
