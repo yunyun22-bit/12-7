@@ -1,5 +1,5 @@
-import { service } from './services/app-service.js?v=activity-groups-20261214';
-import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=activity-groups-20261214';
+import { service } from './services/app-service.js?v=schedule-identity-20261214';
+import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=schedule-identity-20261214';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js?v=profile-edit-partial-save-no-pagecount-20261210';
@@ -43,6 +43,7 @@ let profileReminderTimer = null;
 let profileReminderShown = false;
 let personalSettingSection = '';
 const expandedExploreTagGroups = new Set();
+const expandedSearchTagCards = new Set();
 const courseCatalogPromise = loadCourseCatalog();
 
 const profileBackgroundOptions = {
@@ -678,7 +679,10 @@ function captureOnboardingStep() {
   if (!form) return;
   const step = getOnboardingSteps()[onboardingStepIndex];
   const data = new FormData(form);
-  if (step.type === 'basic') onboardingDraft.basic = Object.fromEntries(['nickname','major','year','gender','zodiac','mbti','religion','hometown'].map((key) => [key, String(data.get(key) || '').trim()]));
+  if (step.type === 'basic') onboardingDraft.basic = Object.fromEntries(['nickname','major','year','gender','zodiac','mbti','religion','hometown'].map((key) => {
+    const selectedRadio = form.querySelector(`input[type="radio"][name="${key}"]:checked`)?.value;
+    return [key, String(selectedRadio ?? data.get(key) ?? '').trim()];
+  }));
   if (step.type === 'languages' || step.type === 'campus') onboardingDraft.languages = [...new Set(data.getAll('languages').map(String))];
   if (step.type === 'tagMacro') onboardingDraft[step.id] = { ...(onboardingDraft[step.id] || {}), ...Object.fromEntries(step.categories.map((category, index) => [category, [...new Set(data.getAll(`wizardTag${index}`).map(String))]])) };
   if (step.type === 'courses' || step.type === 'campus') onboardingDraft.courses = [...new Set([...data.getAll('courses'), ...data.getAll('wizardCourse')].map(String))];
@@ -699,6 +703,8 @@ function validateOnboardingStep() {
   }
   if (step.type === 'basic') {
     const fields = onboardingDraft.basic || {};
+    const selectedMbti = document.querySelector('#onboarding-form input[type="radio"][name="mbti"]:checked')?.value;
+    if (selectedMbti) fields.mbti = selectedMbti.toUpperCase();
     const missing = ['nickname','major','year','gender','zodiac','mbti','religion','hometown'].filter((key) => !fields[key]);
     if (missing.length) { toast('請完成本頁所有個人資料選項。', 'error'); return false; }
   }
@@ -728,7 +734,13 @@ function saveOnboardingProfile() {
     customTagOptions[macro] ||= {};
     for (const [category, values] of Object.entries(groups)) customTagOptions[macro][category] = [...new Set([...(customTagOptions[macro][category] || []), ...values])];
   }
-  service.updateProfile({ ...(onboardingDraft.basic || {}), education: '', city: '', interests: [...new Set(tags.interests)], personalityTags: [...new Set(tags.personalityTags)], appearanceTags: [...new Set(tags.appearanceTags)], languages: onboardingDraft.languages || profile.languages || [], courses: onboardingDraft.courses || profile.courses || [], tagSubcategories, customTagOptions, customLanguageOptions: [...new Set([...(profile.customLanguageOptions || []), ...(onboardingCustomOptions.languages || [])])], onboardingComplete: true, onboardingVersion: 2 });
+  const basic = { ...(onboardingDraft.basic || {}) };
+  const validMbti = new Set(Object.values(mbtiGroups).flat());
+  if (basic.mbti) {
+    const normalizedMbti = basic.mbti.toUpperCase();
+    basic.mbti = validMbti.has(normalizedMbti) ? normalizedMbti : basic.mbti;
+  }
+  service.updateProfile({ ...basic, education: '', city: '', interests: [...new Set(tags.interests)], personalityTags: [...new Set(tags.personalityTags)], appearanceTags: [...new Set(tags.appearanceTags)], languages: onboardingDraft.languages || profile.languages || [], courses: onboardingDraft.courses || profile.courses || [], tagSubcategories, customTagOptions, customLanguageOptions: [...new Set([...(profile.customLanguageOptions || []), ...(onboardingCustomOptions.languages || [])])], onboardingComplete: true, onboardingVersion: 2 });
   onboardingStepIndex = 0;
   onboardingDraft = {};
   onboardingCustomOptions = {};
@@ -778,8 +790,8 @@ function getCommonProfileValues(person, profile = service.state().profile, key) 
   const mine = profile[key] || [];
   if (!Array.isArray(theirs) || !Array.isArray(mine)) return [];
   if (key === 'courses') {
-    const mineTitles = new Set(mine.map(normalizeCourseTitle));
-    return theirs.filter((course) => mineTitles.has(normalizeCourseTitle(course)));
+    const mineTitles = new Set(mine.map(normalizeCourseTitle).filter(Boolean));
+    return [...new Set(theirs.map(normalizeCourseTitle).filter((course) => mineTitles.has(course)))];
   }
   const mineValues = new Set(mine);
   return [...new Set(theirs.filter((value) => mineValues.has(value)))];
@@ -821,7 +833,7 @@ function renderExplore() {
 }
 
 function renderExploreGender(person) {
-  return person.privacy?.gender !== 'hidden' && person.gender ? `<span class="explore-gender" aria-label="性別：${esc(person.gender)}">・${esc(person.gender)}</span>` : '';
+  return renderExploreCardGender(person);
 }
 
 function renderExploreCardGender(person) {
@@ -947,6 +959,7 @@ const searchQuickFilterLabels = { sameMajor: '同系', commonAvailability: '共�
 const searchFilterArrayKeys = new Set(['course', 'availability', 'interest', 'language']);
 
 function normalizeSearchValue(value) { return String(value || '').toLocaleLowerCase().trim(); }
+function isNegativePreferenceTag(value) { return /^(?:不(?:喝|吃|喜歡|愛|碰|玩|看|參加|使用)|沒(?:喝|吃|有在)|無咖啡(?:因)?)/u.test(String(value || '').trim()); }
 
 function searchCandidateFields(person) {
   return {
@@ -955,7 +968,7 @@ function searchCandidateFields(person) {
     course: isPeerFieldPublic(person, 'courses') ? (person.courses || []).map(normalizeCourseTitle) : [],
     dorm: isPeerFieldPublic(person, 'dorm') ? [person.dorm || ''] : [],
     club: isPeerFieldPublic(person, 'clubs') ? person.clubs || [] : [],
-    interest: isPeerFieldPublic(person, 'interests') ? person.interests || [] : [],
+    interest: isPeerFieldPublic(person, 'interests') ? (person.interests || []).filter((value) => !isNegativePreferenceTag(value)) : [],
     language: isPeerFieldPublic(person, 'languages') ? person.languages || [] : [],
     availability: isPeerFieldPublic(person, 'availability') ? person.availability || [] : [],
     studentType: isPeerFieldPublic(person, 'studentType') ? [person.studentType || ''] : []
@@ -964,7 +977,7 @@ function searchCandidateFields(person) {
 
 function searchCandidateKeywordValues(person) {
   const fields = ['interests', 'personalityTags', 'appearanceTags'];
-  return [person.nickname || '', ...fields.filter((key) => isPeerFieldPublic(person, key)).flatMap((key) => person[key] || [])];
+  return [person.nickname || '', ...fields.filter((key) => isPeerFieldPublic(person, key)).flatMap((key) => (person[key] || []).filter((value) => !isNegativePreferenceTag(value)))];
 }
 
 function candidateMatches(person, filters = searchFilters, keyword = searchKeyword, quickFilters = searchQuickFilters) {
@@ -1059,17 +1072,36 @@ function renderSearchResultTags(person, common) {
     ...common.availability.map((value) => ({ key: 'availability', label: '共同空堂', value, common: true })),
     ...common.clubs.map((value) => ({ key: 'clubs', label: '共同社團', value, common: true }))
   ];
-  const ordered = [...records, ...fieldFilterRecords, ...sharedFacts].sort((a, b) => {
+  const unique = new Map();
+  for (const record of [...records, ...fieldFilterRecords, ...sharedFacts]) {
+    const key = `${record.key}:${record.label || ''}:${record.value}`;
+    const previous = unique.get(key);
+    unique.set(key, previous ? { ...previous, ...record, common: previous.common || record.common, filterMatch: previous.filterMatch || record.filterMatch } : record);
+  }
+  const ordered = [...unique.values()].sort((a, b) => {
     const aMatch = Number((searchKeyword && normalizeSearchValue(a.value).includes(normalizeSearchValue(searchKeyword))) || filterTerms.some((term) => normalizeSearchValue(a.value).includes(normalizeSearchValue(term))));
     const bMatch = Number((searchKeyword && normalizeSearchValue(b.value).includes(normalizeSearchValue(searchKeyword))) || filterTerms.some((term) => normalizeSearchValue(b.value).includes(normalizeSearchValue(term))));
     return Number(b.filterMatch || bMatch) - Number(a.filterMatch || aMatch) || Number(b.common) - Number(a.common) || keys.indexOf(a.key) - keys.indexOf(b.key);
-  }).slice(0, 3);
-  const tagChips = ordered.map(({ key, value, label, common: isCommon, filterMatch }) => {
+  });
+  const expanded = expandedSearchTagCards.has(person.id);
+  const shown = expanded ? ordered : ordered.slice(0, 3);
+  const tagChips = shown.map(({ key, value, label, common: isCommon, filterMatch }) => {
     const isMatch = Boolean((searchKeyword && normalizeSearchValue(value).includes(normalizeSearchValue(searchKeyword))) || filterTerms.some((term) => normalizeSearchValue(value).includes(normalizeSearchValue(term))));
     const lead = filterMatch ? `符合${label}・` : isCommon ? `${label || '共同'}・` : `${labels[key]}・`;
     return `<span class="search-result-tag ${isCommon ? 'is-common' : ''} ${isMatch || filterMatch ? 'is-match' : ''}">${esc(lead)}${highlightSearchText(value, [searchKeyword, ...filterTerms, ...(filterMatch ? [value] : [])])}</span>`;
   });
-  return tagChips.join('') || '<span class="muted tiny">尚未分享標籤</span>';
+  const remaining = Math.max(0, ordered.length - shown.length);
+  const more = remaining ? `<button type="button" class="search-result-more" data-action="toggle-search-result-tags" data-id="${esc(person.id)}" aria-expanded="false">+${remaining}</button>` : expanded ? `<button type="button" class="search-result-more" data-action="toggle-search-result-tags" data-id="${esc(person.id)}" aria-expanded="true">收合</button>` : '';
+  return `${tagChips.join('') || '<span class="muted tiny">尚未分享標籤</span>'}${more}`;
+}
+
+function formatActiveTimeAgo(timestamp) {
+  if (!timestamp) return '活躍時間未提供';
+  const elapsed = Math.max(0, Date.now() - timestamp);
+  if (elapsed < 60_000) return '剛剛活躍';
+  if (elapsed < 60 * 60_000) return `${Math.floor(elapsed / 60_000)} 分鐘前活躍`;
+  if (elapsed < 24 * 60 * 60_000) return `${Math.floor(elapsed / (60 * 60_000))} 小時前活躍`;
+  return `${Math.floor(elapsed / (24 * 60 * 60_000))} 天前活躍`;
 }
 
 function renderSearchResultCard(person) {
@@ -1081,7 +1113,8 @@ function renderSearchResultCard(person) {
   const matchingName = highlightSearchText(person.nickname, [searchKeyword]);
   const majorMarkup = highlightSearchText(major, [searchFilters.major]);
   const yearMarkup = highlightSearchText(year, [searchFilters.year]);
-  return `<article class="result-card" data-peer-card data-peer-id="${esc(person.id)}"><button type="button" class="search-result-open" data-action="search-profile" data-id="${esc(person.id)}">${avatar(person.avatar, 'result-avatar', person.avatarBg)}<span class="result-info"><strong class="result-name">${matchingName} ${badge('✓ 認證', 'light')}</strong><span class="result-major">${majorMarkup}・${yearMarkup}${renderExploreGender(person)}</span><span class="search-common-summary"><span>共同課程 ${common.courses.length}</span><span>共同空堂 ${common.availability.length}</span><span>共同社團 ${common.clubs.length}</span><span>共同興趣 ${common.interests.length}</span></span><span class="search-result-tags">${renderSearchResultTags(person, common)}</span><span class="search-open-hint">查看完整名片　›</span></span></button><div class="result-card-actions"><button class="btn primary small" data-action="search-like" data-id="${esc(person.id)}" ${outgoing ? 'disabled aria-label="已送出邀請"' : ''}>${outgoing ? '已送出' : '♡　想認識'}</button></div></article>`;
+  const activeTime = formatActiveTimeAgo(searchActivityTime(person));
+  return `<article class="result-card" data-peer-card data-peer-id="${esc(person.id)}"><button type="button" class="search-result-open" data-action="search-profile" data-id="${esc(person.id)}">${avatar(person.avatar, 'result-avatar', person.avatarBg)}<span class="result-info"><strong class="result-name">${matchingName} ${badge('✓ 認證', 'light')}</strong><span class="result-major">${majorMarkup}・${yearMarkup}${renderExploreCardGender(person)}</span><span class="search-active-time">${esc(activeTime)}</span><span class="search-common-summary"><span>共同課程 ${common.courses.length}</span><span>共同空堂 ${common.availability.length}</span><span>共同社團 ${common.clubs.length}</span><span>共同興趣 ${common.interests.length}</span></span><span class="search-open-hint">查看完整名片　›</span></span></button><div class="search-result-tags">${renderSearchResultTags(person, common)}</div><div class="result-card-actions"><button class="btn primary small" data-action="search-like" data-id="${esc(person.id)}" ${outgoing ? 'disabled aria-label="已送出邀請"' : ''}>${outgoing ? '已送出' : '♡　想認識'}</button></div></article>`;
 }
 
 function highlightSearchText(value, terms = []) {
@@ -1264,7 +1297,10 @@ function activityActionMarkup(activity, compact = false) {
   if (state.type === 'joined') return `<button class="btn soft${size}" data-action="join-activity" data-id="${id}">退出活動</button>`;
   if (state.type === 'pending') return `<span class="activity-status pending">審核中</span><button class="btn outline${size}" data-action="join-activity" data-id="${id}">取消申請</button>`;
   if (state.type === 'waitlisted') return `<span class="activity-status waitlisted">候補第 ${state.position} 位</span><button class="btn outline${size}" data-action="waitlist-activity" data-id="${id}">取消候補</button>`;
-  if (state.type === 'full') return `<button class="btn outline${size}" disabled>已額滿</button><button class="btn primary${size}" data-action="waitlist-activity" data-id="${id}">候補</button>`;
+  if (state.type === 'full') {
+    const notified = (activity.availabilityNotifications || []).includes('me');
+    return `<button class="btn outline${size}" disabled>已額滿</button><button class="btn primary${size}" data-action="waitlist-activity" data-id="${id}">候補</button><button class="btn soft${size}" data-action="notify-activity-availability" data-id="${id}">${notified ? '取消空位通知' : '有空位通知我'}</button>`;
+  }
   return `<button class="btn primary${size}" data-action="join-activity" data-id="${id}">${state.type === 'open' ? '直接加入' : '申請加入'}</button>`;
 }
 
@@ -1276,7 +1312,11 @@ function renderActivityCard(activity, state, ended = false) {
   const joinMode = activity.joinMode === '自由加入' ? '自由加入' : '需審核';
   const hostAvatar = state.candidates.find((person) => person.nickname === activity.host)?.avatar || '🐰';
   const hostAvatarValue = activity.host === state.profile.nickname ? state.profile.avatar : hostAvatar;
-  return `<article class="activity-card ${ended ? 'activity-card-ended' : ''}"><div class="activity-illustration ${categoryStyle}"><span>${esc(activity.emoji || activityCategoryOptions[category]?.emoji || '🎓')}</span><span class="category-label">${esc(category)}</span><button class="bookmark" data-action="save-activity" data-id="${esc(activity.id)}" aria-label="收藏活動">♡</button></div><div class="activity-body"><div class="activity-card-topline"><span class="activity-kicker">${esc(joinMode)}</span>${ended ? '<span class="activity-status ended">已結束</span>' : ''}</div><h2>${esc(activity.title)}</h2><p>${esc(activity.description)}</p><div class="activity-meta"><span>▦ ${esc(formatActivityDate(activity))}</span><span>⌖ ${esc(activity.place)}</span><span>♧ 參加人數 ${Number(activity.members) || 0} / ${Number(activity.limit) || 0}</span></div><div class="activity-participants"><span class="activity-participant-avatars">${memberAvatars}</span><span>${participants.length ? `參加者 ${participants.length} 位` : '尚無參加者'}</span></div><div class="activity-footer"><span class="host-avatar">${avatar(hostAvatarValue, 'tiny-avatar', activity.host === state.profile.nickname ? state.profile.avatarBg : undefined)} 發起人 ${esc(activity.host)}</span><div class="activity-actions"><button class="btn outline small" data-action="activity-detail" data-id="${esc(activity.id)}">查看詳情</button>${!ended && activity.joined ? `<button class="btn soft small" data-action="group-chat" data-id="${esc(activity.id)}">群聊</button>` : ''}${ended ? '' : activityActionMarkup(activity, true)}</div></div></div></article>`;
+  const isFull = !ended && Number(activity.members) >= Number(activity.limit);
+  const activityStatus = ended ? '<span class="activity-status ended">已結束</span>' : isFull ? '<span class="activity-status full">已額滿</span>' : '';
+  const vacancyNotice = activity.availabilityNotice === 'me' ? '<span class="activity-status notified">有空位通知已送達</span>' : '';
+  const emoji = category === '桌遊' ? '🎲' : activity.emoji || activityCategoryOptions[category]?.emoji || '🎓';
+  return `<article class="activity-card ${ended ? 'activity-card-ended' : ''}"><div class="activity-illustration ${categoryStyle}"><span>${esc(emoji)}</span><span class="category-label">${esc(category)}</span><button class="bookmark" data-action="save-activity" data-id="${esc(activity.id)}" aria-label="收藏活動">♡</button></div><div class="activity-body"><div class="activity-card-topline"><span class="activity-kicker">${esc(joinMode)}</span>${activityStatus}</div><h2>${esc(activity.title)}</h2><p>${esc(activity.description)}</p>${vacancyNotice}<div class="activity-meta"><span>▦ ${esc(formatActivityDate(activity))}</span><span>⌖ ${esc(activity.place)}</span><span>♧ 參加人數 ${Number(activity.members) || 0} / ${Number(activity.limit) || 0}</span></div><div class="activity-participants"><span class="activity-participant-avatars">${memberAvatars}</span><span>${participants.length ? `參加者 ${participants.length} 位` : '尚無參加者'}</span></div><div class="activity-footer"><span class="host-avatar">${avatar(hostAvatarValue, 'tiny-avatar', activity.host === state.profile.nickname ? state.profile.avatarBg : undefined)} 發起人 ${esc(activity.host)}</span><div class="activity-actions"><button class="btn outline small" data-action="activity-detail" data-id="${esc(activity.id)}">查看詳情</button>${!ended && activity.joined ? `<button class="btn soft small" data-action="group-chat" data-id="${esc(activity.id)}">群聊</button>` : ''}${ended ? '' : activityActionMarkup(activity, true)}</div></div></div></article>`;
 }
 
 function renderActivities() {
@@ -1300,7 +1340,7 @@ function renderActivities() {
   const relaxTip = activityOnlyMyFreeTime && !(state.profile.availability || []).length ? '先在個人資料設定空堂，才能比對活動時間。' : activeCriteria.length ? `目前條件：${activeCriteria.join('、')}。可以先放寬其中一項。` : '目前沒有進行中的活動，稍後再來看看。';
   const list = activities.length ? activities.map((activity) => renderActivityCard(activity, state)).join('') : `<div class="activity-empty-state"><strong>沒有符合的活動</strong><p>${esc(relaxTip)}</p>${hasFilters ? '<button class="btn outline small" data-action="clear-activity-filters">清除篩選</button>' : ''}</div>`;
   const endedList = ended.length ? `<details class="activity-ended-list"><summary>已結束活動（${ended.length}）</summary><div class="activity-grid">${ended.map((activity) => renderActivityCard(activity, state, true)).join('')}</div></details>` : '';
-  return `<div class="activity-toolbar"><div class="activity-category-pills">${cats.map((category) => `<button class="pill ${activityFilter === category ? 'selected' : ''}" data-action="activity-filter" data-value="${category}">${category}</button>`).join('')}</div><span class="muted small">📍 校園公共場所</span></div><div class="activity-filter-toggles"><button class="activity-filter-toggle ${activityOnlyOpenSpots ? 'selected' : ''}" data-action="toggle-activity-open" aria-pressed="${activityOnlyOpenSpots}">◯ 只看有空位</button><button class="activity-filter-toggle ${activityOnlyMyFreeTime ? 'selected' : ''}" data-action="toggle-activity-availability" aria-pressed="${activityOnlyMyFreeTime}">◷ 只看我有空堂的時間</button><span class="activity-result-count">${activities.length} 個活動</span></div><div class="activity-grid">${list}</div>${endedList}<button class="btn primary activity-create-fab" data-action="create-activity">＋ 發起活動</button>`;
+  return `<div class="activity-toolbar"><div class="activity-category-pills">${cats.map((category) => `<button class="pill ${activityFilter === category ? 'selected' : ''}" data-action="activity-filter" data-value="${category}">${category}</button>`).join('')}</div><div class="activity-top-actions"><span class="muted small">📍 校園公共場所</span><button class="btn primary activity-create-fab" data-action="create-activity">＋ 發起活動</button></div></div><div class="activity-filter-toggles"><button class="activity-filter-toggle ${activityOnlyOpenSpots ? 'selected' : ''}" data-action="toggle-activity-open" aria-pressed="${activityOnlyOpenSpots}">◯ 只看有空位</button><button class="activity-filter-toggle ${activityOnlyMyFreeTime ? 'selected' : ''}" data-action="toggle-activity-availability" aria-pressed="${activityOnlyMyFreeTime}">◷ 只看我有空堂的時間</button><span class="activity-result-count">${activities.length} 個活動</span></div><div class="activity-grid">${list}</div>${endedList}`;
 }
 
 function renderMessages() {
@@ -1863,7 +1903,7 @@ function showActivity(id) {
   if (!a) return;
   const isHost = a.host === state.profile.nickname;
   const requests = isHost ? (a.joinRequests || []).filter((r) => r.status === 'pending') : [];
-  const status = a.status === 'cancelled' ? '<p class="cancelled-note">活動已取消</p>' : activityIsEnded(a) ? '<p class="activity-status ended">活動已結束</p>' : '';
+  const status = a.status === 'cancelled' ? '<p class="cancelled-note">活動已取消</p>' : activityIsEnded(a) ? '<p class="activity-status ended">活動已結束</p>' : Number(a.members) >= Number(a.limit) ? '<p class="activity-status full">已額滿</p>' : '';
   const manage = requests.length ? `<section class="applicant-review"><h3>待審核申請</h3><p class="muted small">以下資料僅提供活動發起人審核申請。</p>${requests.map((r) => {
     const candidate = r.userId === 'me' ? state.profile : state.candidates.find((person) => person.id === r.userId);
     const applicant = { ...(candidate || {}), ...(r.applicantProfile || {}) };
@@ -1876,13 +1916,21 @@ function showActivity(id) {
   const end = activityDateValue(a, 'endsAt');
   const participants = (a.participants || []).map((person) => `<span class="activity-member-chip">${avatar(person.avatar || 'cat', 'tiny-avatar', person.avatarBg)} ${esc(person.nickname || '同學')}</span>`).join('');
   const actions = a.status !== 'open' || activityIsEnded(a) ? '<button class="btn primary" data-action="close-modal">完成</button>' : isHost ? `<button class="btn outline" data-action="close-modal">關閉</button><button class="btn danger-btn" data-action="cancel-activity" data-id="${id}">取消活動</button>` : `<button class="btn outline" data-action="close-modal">關閉</button>${activityActionMarkup(a)}`;
-  modal('活動詳情', `${status}<div class="activity-modal-art">${esc(a.emoji || activityCategoryOptions[normalizedActivityCategory(a)]?.emoji || '🎓')}</div><h2>${esc(a.title)}</h2><p>${esc(a.description)}</p><div class="modal-facts"><p>▦ ${esc(formatActivityDate(a))}${end ? `－${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}` : ''}</p><p>⌖ ${esc(a.place)}</p><p>♧ 參加人數 ${Number(a.members) || 0} 人／上限 ${Number(a.limit) || 0} 人・${esc(a.joinMode === '自由加入' ? '自由加入' : '需審核')}</p><p>由 ${esc(a.host)} 發起</p></div>${participants ? `<section class="activity-member-list"><h3>參加者</h3><div>${participants}</div></section>` : ''}${a.waitlist?.length ? `<p class="muted small">候補 ${a.waitlist.length} 人，依加入順序遞補。</p>` : ''}${manage}<div class="privacy-callout">活動以校園公共場所為主；請勿分享私人住址或即時位置。</div>`, actions);
+  modal('活動詳情', `${status}<div class="activity-modal-art">${esc(normalizedActivityCategory(a) === '桌遊' ? '🎲' : a.emoji || activityCategoryOptions[normalizedActivityCategory(a)]?.emoji || '🎓')}</div><h2>${esc(a.title)}</h2><p>${esc(a.description)}</p><div class="modal-facts"><p>▦ ${esc(formatActivityDate(a))}${end ? `－${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}` : ''}</p><p>⌖ ${esc(a.place)}</p><p>♧ 參加人數 ${Number(a.members) || 0} 人／上限 ${Number(a.limit) || 0} 人・${esc(a.joinMode === '自由加入' ? '自由加入' : '需審核')}${Number(a.members) >= Number(a.limit) ? '・已額滿' : ''}</p><p>由 ${esc(a.host)} 發起</p></div>${participants ? `<section class="activity-member-list"><h3>參加者</h3><div>${participants}</div></section>` : ''}${a.waitlist?.length ? `<p class="muted small">候補 ${a.waitlist.length} 人，依加入順序遞補。</p>` : ''}${manage}<div class="privacy-callout">活動以校園公共場所為主；請勿分享私人住址或即時位置。</div>`, actions);
 }
 
 function createActivityModal() {
-  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
-  const defaultDate = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
-  modal('發起校園活動', `<form id="activity-form" class="stack-form"><label>活動名稱<input name="title" required maxlength="40" placeholder="例：期中讀書團"></label><label>活動類別<select name="category">${Object.keys(activityCategoryOptions).map((category) => `<option>${esc(category)}</option>`).join('')}</select></label><fieldset class="activity-time-fields"><legend>活動時間</legend><label>日期<input name="startDate" type="date" min="${defaultDate}" value="${defaultDate}" required></label><div><label>開始時間<input name="startTime" type="time" value="14:00" required></label><label>結束時間<input name="endTime" type="time" value="16:00" required></label></div></fieldset><label>校園公共地點<input name="place" required placeholder="請勿填寫私人住址"></label><label>活動說明<textarea name="description" rows="3" maxlength="180" placeholder="一起做什麼？"></textarea></label><label>參加人數上限（自行設定）<input name="limit" type="number" min="2" step="1" value="8" required><small class="field-hint">請依活動安排填寫上限。</small></label><label>加入方式<select name="joinMode"><option value="自由加入">自由加入</option><option value="審核加入">需審核</option></select></label></form><p class="field-note">活動資料僅存在本機原型。</p>`, '<button class="btn outline" data-action="close-modal">取消</button><button class="btn primary" data-action="submit-activity">建立活動</button>');
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  let startDefault = new Date(now.getTime() + 60 * 60 * 1000);
+  startDefault.setMinutes(0, 0, 0);
+  if (startDefault <= now) startDefault.setHours(startDefault.getHours() + 1);
+  let endDefault = new Date(startDefault.getTime() + 2 * 60 * 60 * 1000);
+  if (endDefault.getDate() !== startDefault.getDate()) { startDefault.setDate(startDefault.getDate() + 1); startDefault.setHours(14, 0, 0, 0); endDefault = new Date(startDefault.getTime() + 2 * 60 * 60 * 1000); }
+  const dateValue = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const timeValue = (date) => `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  const defaultDate = dateValue(startDefault);
+  modal('發起校園活動', `<form id="activity-form" class="stack-form"><label>活動名稱<input name="title" required maxlength="40" placeholder="例：期中讀書團"></label><label>活動類別<select name="category">${Object.keys(activityCategoryOptions).map((category) => `<option>${esc(category)}</option>`).join('')}</select></label><fieldset class="activity-time-fields"><legend>活動時間</legend><label>日期<input name="startDate" type="date" min="${today}" value="${defaultDate}" required></label><div><label>開始時間<input name="startTime" type="time" value="${timeValue(startDefault)}" required></label><label>結束時間<input name="endTime" type="time" value="${timeValue(endDefault)}" required></label></div></fieldset><label>校園公共地點<input name="place" required placeholder="請勿填寫私人住址"></label><label>活動說明<textarea name="description" rows="3" maxlength="180" placeholder="一起做什麼？"></textarea></label><label>參加人數上限（自行設定）<input name="limit" type="number" min="2" step="1" value="8" required><small class="field-hint">請依活動安排填寫上限。</small></label><label>加入方式<select name="joinMode"><option value="自由加入">自由加入</option><option value="審核加入">需審核</option></select></label></form><p class="field-note">活動資料僅存在本機原型。</p>`, '<button class="btn outline" data-action="close-modal">取消</button><button class="btn primary" data-action="submit-activity">建立活動</button>');
 }
 
 function confirmModal(title, message, action, value = '') {
@@ -2133,6 +2181,11 @@ async function handleAction(action, target) {
         render();
         break;
       }
+      case 'toggle-search-result-tags': {
+        if (expandedSearchTagCards.has(id)) expandedSearchTagCards.delete(id); else expandedSearchTagCards.add(id);
+        refreshSearchView();
+        break;
+      }
       case 'toggle-search-filters': searchFiltersOpen = !searchFiltersOpen; render(); break;
       case 'toggle-search-quick': {
         const key = target.dataset.value;
@@ -2252,7 +2305,7 @@ async function handleAction(action, target) {
       case 'join-activity': {
         try {
           const result = service.joinActivity(id);
-          const messages = { joined: '已直接加入活動', 'application-pending': '已送出申請，等待發起人審核', 'application-cancelled': '已取消加入申請', 'waitlist-cancelled': '已取消候補', left: '已退出活動', promoted: '退出完成；你已依候補順序遞補加入' };
+          const messages = { joined: '已直接加入活動', 'application-pending': '已送出申請，等待發起人審核', 'application-cancelled': '已取消加入申請', 'waitlist-cancelled': '已取消候補', left: '已退出活動', promoted: '退出完成；你已依候補順序遞補加入', notified: '已退出活動；有空位時會通知你' };
           closeModal(); toast(messages[result] || '活動狀態已更新'); render();
         } catch (error) { toast(error.message || '活動狀態更新失敗', 'error'); }
         break;
@@ -2262,6 +2315,13 @@ async function handleAction(action, target) {
           const result = service.joinActivityWaitlist(id);
           closeModal(); toast(result === 'waitlisted' ? '已加入候補名單，空位將依序遞補' : result === 'waitlist-cancelled' ? '已取消候補' : '活動狀態已更新'); render();
         } catch (error) { toast(error.message || '候補狀態更新失敗', 'error'); }
+        break;
+      }
+      case 'notify-activity-availability': {
+        try {
+          const result = service.toggleActivityAvailabilityNotification(id);
+          closeModal(); toast(result === 'notification-enabled' ? '有空位時會通知你' : '已取消空位通知'); render();
+        } catch (error) { toast(error.message || '空位通知設定失敗', 'error'); }
         break;
       }
       case 'approve-join': service.respondActivityRequest(target.dataset.activity, id, true); toast('已核准加入申請'); showActivity(target.dataset.activity); break;
@@ -2427,6 +2487,7 @@ document.addEventListener('submit', async (event) => {
     const cat = String(d.get('category'));
     const startsAt = `${String(d.get('startDate'))}T${String(d.get('startTime'))}`;
     const endsAt = `${String(d.get('startDate'))}T${String(d.get('endTime'))}`;
+    if (new Date(startsAt) <= new Date()) { toast('活動開始時間需晚於現在；今天尚未過去的時段仍可建立。', 'error'); return; }
     if (new Date(endsAt) <= new Date(startsAt)) { toast('結束時間需晚於開始時間。', 'error'); return; }
     const activityStart = new Date(startsAt);
     const formattedDate = `${activityStart.getMonth() + 1}/${activityStart.getDate()}（${activityWeekdayShort[activityStart.getDay()]}）${String(activityStart.getHours()).padStart(2, '0')}:${String(activityStart.getMinutes()).padStart(2, '0')}`;

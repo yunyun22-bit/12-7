@@ -1,4 +1,4 @@
-import { repository } from '../data/data-access.js?v=activity-groups-20261214';
+import { repository } from '../data/data-access.js?v=schedule-identity-20261214';
 
 const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const clock = () => new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -8,6 +8,7 @@ function ensureActivityCollections(activity) {
   activity.joinRequests ||= [];
   activity.participants ||= [];
   activity.waitlist ||= [];
+  activity.availabilityNotifications ||= [];
   activity.members = Math.max(0, Number(activity.members) || 0);
   const me = repository.state.profile;
   if (activity.joined && !activity.participants.some((person) => person.userId === 'me')) {
@@ -29,14 +30,49 @@ function promoteActivityWaitlist(activity) {
     activity.members += 1;
     activity.lastPromoted = next.userId;
   }
+  if (activity.members < activity.limit && activity.availabilityNotifications.includes('me')) {
+    activity.availabilityNotice = 'me';
+    activity.availabilityNotifications = activity.availabilityNotifications.filter((userId) => userId !== 'me');
+  }
 }
 
-function leaveActivity(activity) {
-  activity.participants = activity.participants.filter((person) => person.userId !== 'me');
-  activity.joined = false;
+function leaveActivity(activity, userId = 'me') {
+  activity.participants = activity.participants.filter((person) => person.userId !== userId);
+  if (userId === 'me') activity.joined = false;
   activity.members = Math.max(0, activity.members - 1);
   promoteActivityWaitlist(activity);
   return activity.lastPromoted === 'me' ? 'promoted' : 'left';
+}
+
+function syncDemoScheduleMatches(state, keys) {
+  const normalizeCourse = (value) => String(value || '').split('｜')[0].trim();
+  for (const key of keys) {
+    for (const person of state.candidates) {
+      const generated = person.demoGeneratedMatchValues?.[key] || [];
+      person[key] = (person[key] || []).filter((value) => !generated.includes(value));
+      person.demoGeneratedMatchValues ||= {};
+      person.demoGeneratedMatchValues[key] = [];
+    }
+    const profileValues = [...new Set((state.profile[key] || []).filter(Boolean))];
+    const privacyKey = key;
+    const eligible = state.candidates.filter((person) => person.privacy?.[privacyKey] !== 'hidden');
+    if (!eligible.length) continue;
+    profileValues.forEach((value, valueIndex) => {
+      const matches = (candidate) => key === 'courses'
+        ? (candidate.courses || []).some((item) => normalizeCourse(item) === normalizeCourse(value))
+        : (candidate.availability || []).includes(value);
+      let count = eligible.filter(matches).length;
+      const target = Math.min(eligible.length, Math.max(5, Math.ceil(eligible.length * 0.15)));
+      for (let offset = 0; offset < eligible.length && count < target; offset += 1) {
+        const person = eligible[(valueIndex * 13 + offset * 7) % eligible.length];
+        if (matches(person)) continue;
+        person[key] ||= [];
+        person[key].push(value);
+        person.demoGeneratedMatchValues[key].push(value);
+        count += 1;
+      }
+    });
+  }
 }
 
 export const service = {
@@ -48,7 +84,12 @@ export const service = {
     repository.save();
   },
   signOut() { repository.state.session = null; repository.save(); },
-  updateProfile(changes) { Object.assign(repository.state.profile, changes); repository.save(); },
+  updateProfile(changes) {
+    Object.assign(repository.state.profile, changes);
+    const scheduleKeys = ['courses', 'availability'].filter((key) => Array.isArray(changes[key]));
+    if (scheduleKeys.length) syncDemoScheduleMatches(repository.state, scheduleKeys);
+    repository.save();
+  },
   updatePrivacy(key, value) { repository.state.profile.privacy[key] = value; repository.save(); },
   setTheme(theme) { repository.state.theme = theme; repository.state.profile.theme = theme; repository.save(); },
   skipCandidate(id) {
@@ -146,9 +187,7 @@ export const service = {
     if (!activity || activity.status !== 'open') throw new Error('活動目前無法加入。');
     ensureActivityCollections(activity);
     if (activity.joined) {
-      const result = leaveActivity(activity);
-      repository.save();
-      return result;
+      return this.leaveActivityMember(id, 'me');
     }
     const request = activity.joinRequests.find((r) => r.userId === 'me' && r.status === 'pending');
     if (request) {
@@ -175,6 +214,7 @@ export const service = {
       const profile = repository.state.profile;
       activity.joined = true;
       activity.members += 1;
+      activity.availabilityNotice = null;
       activity.participants.push({ userId: 'me', nickname: profile.nickname || '我', avatar: profile.avatar || 'cat', avatarBg: profile.avatarBg });
       repository.save();
       return 'joined';
@@ -195,6 +235,26 @@ export const service = {
     activity.waitlist.push({ userId: 'me', nickname: profile.nickname || '我', avatar: profile.avatar || 'cat', avatarBg: profile.avatarBg, joinedAt: new Date().toISOString() });
     repository.save();
     return 'waitlisted';
+  },
+  toggleActivityAvailabilityNotification(id) {
+    const activity = repository.state.activities.find((item) => item.id === id);
+    if (!activity || activity.status !== 'open') throw new Error('活動目前無法設定空位通知。');
+    ensureActivityCollections(activity);
+    if (activity.members < activity.limit) throw new Error('目前已有空位，可以直接加入。');
+    const enabled = activity.availabilityNotifications.includes('me');
+    if (enabled) activity.availabilityNotifications = activity.availabilityNotifications.filter((userId) => userId !== 'me');
+    else activity.availabilityNotifications.push('me');
+    repository.save();
+    return enabled ? 'notification-cancelled' : 'notification-enabled';
+  },
+  leaveActivityMember(id, userId = 'me') {
+    const activity = repository.state.activities.find((item) => item.id === id);
+    if (!activity || activity.status !== 'open') throw new Error('活動目前無法退出。');
+    ensureActivityCollections(activity);
+    if (!activity.participants.some((person) => person.userId === userId)) throw new Error('找不到這位活動參加者。');
+    const result = leaveActivity(activity, userId);
+    repository.save();
+    return activity.availabilityNotice === 'me' ? 'notified' : result;
   },
   respondActivityRequest(activityId, requestId, accept) {
     const activity = repository.state.activities.find((item) => item.id === activityId);

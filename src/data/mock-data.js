@@ -63,7 +63,7 @@ const demoNames = ['晨光🌤️','海鹽拿鐵','小松鼠','慢慢來','阿�
 const demoMajors = ['資訊工程學系','英美語文學系','機械工程學系','生命科學系','企業管理學系','數學系','中國文學系','化學學系','物理學系','經濟學系','資訊管理學系','地球科學學系','電機工程學系','法國語文學系','財務金融學系','藝術學研究所'];
 const demoCourses = ['資料結構','程式設計','資料庫系統','計算機概論','工程數學','英文會話','普通生物學','微積分','線性代數','普通物理','普通化學','統計學','經濟學原理','管理學','大一國文','地球科學概論','天文學導論','日文（一）'];
 const demoInterests = ['羽球','桌遊','咖啡','動漫','攝影','登山','音樂','烘焙','慢跑','電影','語言交換','植物','閱讀','籃球','旅行','手作','志工服務','瑜伽','Kpop','貓咪'];
-const demoAvailability = ['週一第5節','週一第A節','週二第6節','週二第B節','週三第5節','週三第A節','週四第7節','週四第C節','週五第6節','週五第B節','週六上午','週日晚上'];
+const demoAvailability = [...['週一','週二','週三','週四','週五'].flatMap((day) => ['第1節','第2節','第3節','第4節','第5節','第6節','第7節','第8節','第9節','第A節','第B節','第C節','第D節'].map((period) => `${day}${period}`)), '週六', '週日'];
 const demoLanguages = [['中文','英文'],['中文','日文'],['中文','韓文'],['英文','西班牙文'],['中文','越南文'],['中文','法文'],['英文','日文'],['中文','印尼文']];
 const demoAdditionalNames = ['予安','沐晴','芷妍','俊宇','宥廷','思妤','品妤','子謙','宇辰','昀蓁','詠晴','哲宇','宥安','庭瑄','皓翔','宜庭','語彤','立軒','采薇','柏叡','佳穎','冠廷','思涵','怡君','子晴','承翰','明哲','若琳','亭妤','妍希','冠宇','子瑜','小安','阿哲','蓁蓁','栗子','魚丸','阿澄','芋圓','小麥','Nina','Milo','Yuki','Alex','Emma','Ethan','Luna','Mia','Kevin','Iris','樂樂','暖暖','大福','小夏','予希','欣怡','家豪','宥蓁','依庭','以柔','欣妍','柏勳','承佑','昕妤','彥廷','佳恩','羽柔','晨宇','以諾','向陽'];
 const usedDemoNicknames = new Set(initialState.candidates.map((person) => person.nickname));
@@ -197,6 +197,8 @@ function formatSeedActivityDate(date) {
 initialState.activities.forEach((activity, index) => {
   const originalCategory = activity.category;
   activity.category = originalCategory === '興趣交流' && /桌遊/.test(activity.title) ? '桌遊' : activityCategoryAliases[originalCategory] || originalCategory;
+  if (activity.category === '桌遊') activity.emoji = '🎲';
+  else if (originalCategory === '興趣交流') activity.emoji = '🎓';
   const start = new Date();
   start.setDate(start.getDate() + 2 + index * 2);
   const [hour, minute] = activityStartTimes[index % activityStartTimes.length].split(':').map(Number);
@@ -248,6 +250,12 @@ initialState.candidates.forEach((person, index) => {
   person.city = person.city === '桃園' ? '桃園市' : person.city || cities[index % cities.length];
   person.hometown = person.hometown || demoHometowns[(index * 3 + 7) % demoHometowns.length];
   person.dorm = person.dorm || demoDorms[(index * 5 + 2) % demoDorms.length];
+  const femaleDorms = ['女14舍','女1舍','女2舍','女3舍','女4舍'];
+  const maleDorms = ['男5舍','男6舍','男7舍','男13舍','男3舍','男9A舍','男9B舍','男12舍'];
+  const genderNeutralDorms = ['國際學舍','外宿','中大會館'];
+  if (person.gender === '女性' && person.dorm.startsWith('男')) person.dorm = femaleDorms[index % femaleDorms.length];
+  else if (person.gender === '男性' && (person.dorm.startsWith('女') || person.dorm === '男11舍')) person.dorm = maleDorms[index % maleDorms.length];
+  else if (!['女性','男性'].includes(person.gender) && (person.dorm.startsWith('男') || person.dorm.startsWith('女'))) person.dorm = genderNeutralDorms[index % genderNeutralDorms.length];
   person.privacy = { ...person.privacy, gender: person.privacy?.gender || 'verified', mbti: person.privacy?.mbti || 'verified', zodiac: person.privacy?.zodiac || 'verified', religion: person.privacy?.religion || 'verified', city: person.privacy?.city || 'verified' };
   const completeGroups = (definitions, initialTags) => {
     const selections = Object.fromEntries(Object.entries(definitions).map(([category, options], categoryIndex) => {
