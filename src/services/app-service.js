@@ -146,6 +146,11 @@ export const service = {
     const req = repository.state.requests.find((item) => item.id === id);
     if (!req || req.status !== 'pending') return;
     req.status = accept ? 'accepted' : 'declined';
+    req.read = true;
+    if (accept) {
+      const outgoing = repository.state.outgoingInvites.find((invite) => invite.personId === req.personId && invite.status === 'pending');
+      if (outgoing) outgoing.status = 'accepted';
+    }
     if (accept && !repository.state.friends.some((friend) => friend.nickname === req.nickname)) {
       repository.state.friends.unshift({ id: makeId('f'), nickname: req.nickname, avatar: req.avatar, last: '你們已成為好友，打聲招呼吧！', time: '剛剛', unread: 0, messages: [] });
     }
@@ -181,6 +186,13 @@ export const service = {
   markRead(friendId) {
     const friend = repository.state.friends.find((item) => item.id === friendId);
     if (friend) { friend.unread = 0; repository.save(); }
+  },
+  markRequestsRead() {
+    let changed = false;
+    for (const request of repository.state.requests) {
+      if (request.status === 'pending' && !request.read) { request.read = true; changed = true; }
+    }
+    if (changed) repository.save();
   },
   joinActivity(id) {
     const activity = repository.state.activities.find((item) => item.id === id);

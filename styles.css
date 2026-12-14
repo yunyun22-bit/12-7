@@ -1182,3 +1182,15 @@ html[data-theme="dark"] .search-match-highlight{background:#74602c;color:#fff1b7
   .result-card-actions .btn{min-height:36px;padding:7px 10px;font-size:.68rem}
   .search-empty-state{padding:26px 14px}
 }
+
+/* Messages and invitations */
+.chat-panel{position:relative}
+.emoji-picker{position:absolute;z-index:8;right:14px;bottom:68px;display:grid;grid-template-columns:repeat(5,38px);gap:5px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.emoji-picker[hidden]{display:none}
+.emoji-picker button{width:38px;height:38px;padding:0;border:0;border-radius:10px;background:transparent;font-size:1.35rem}
+.emoji-picker button:hover{background:var(--brand-soft)}
+.empty-state-icon{display:block;margin:0 auto 7px;color:var(--brand);font-size:1.8rem;line-height:1.2}
+.empty-state>strong{display:block;color:var(--ink);font-size:.95rem;margin-bottom:5px}
+.empty-state>p{margin:0 0 12px}
+.sent-invite-tabs{display:flex;gap:5px;overflow-x:auto;margin:10px 0 14px;padding:4px}
+.sent-invite-tabs button{flex:1 0 auto;font-size:.76rem;padding:8px 10px}

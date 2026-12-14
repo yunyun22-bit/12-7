@@ -1,4 +1,4 @@
-import { service } from './services/app-service.js?v=schedule-identity-20261214';
+import { service } from './services/app-service.js?v=messages-invites-20261214';
 import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=schedule-identity-20261214';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
@@ -11,6 +11,7 @@ const toastRoot = document.querySelector('#toast-root');
 let selectedFriendId = null;
 let requestMode = false;
 let requestTab = 'received';
+let sentInviteStatus = 'pending';
 let choicePickerState = null;
 let choiceParentModalHTML = null;
 let profileTagPanelState = null;
@@ -775,10 +776,10 @@ function shell(content, active) {
   const state = service.state();
   const unread = state.friends.reduce((n, f) => n + (f.unread || 0), 0);
   const blockedIds = new Set(state.blocked || []);
-  const pending = state.requests.filter((r) => r.status === 'pending' && !blockedIds.has(r.personId)).length;
-  const inviteButton = `<button class="topbar-invites" data-action="open-requests" aria-label="想認識我" title="想認識我">${navigationIcons.invite}${pending ? `<i class="invite-count">${pending}</i>` : ''}</button>`;
+  const unreadInvites = state.requests.filter((r) => r.status === 'pending' && !r.read && !blockedIds.has(r.personId)).length;
+  const inviteButton = `<button class="topbar-invites" data-action="open-requests" aria-label="想認識我" title="想認識我">${navigationIcons.invite}${unreadInvites ? `<i class="invite-count">${unreadInvites}</i>` : ''}</button>`;
   const topbarStart = requestMode ? `<div class="topbar-subpage"><button class="topbar-back" type="button" data-action="back-explore" aria-label="返回探索">${navigationIcons.back}</button><strong>想認識我</strong></div>` : brandLink('topbar-brand');
-  return `<div class="app-shell ${active === 'personal' ? 'personal-view' : ''}"><aside class="sidebar">${brandLink('sidebar-brand')}<nav class="side-nav">${navItem('explore', '探索', 'explore', active, pending)}${navItem('search', '搜尋', 'search', active)}${navItem('activities', '揪團', 'activities', active)}${navItem('messages', '訊息', 'messages', active, unread)}${navItem('personal', '個人', 'personal', active)}</nav></aside><main class="main-area"><header class="topbar">${topbarStart}<div class="top-actions">${inviteButton}</div></header><section class="page-content">${content}</section><footer class="app-footer"><span>互動原型</span><span>所有人物與內容均為虛構資料</span></footer></main><nav class="mobile-nav">${navItem('explore', '探索', 'explore', active, pending)}${navItem('search', '搜尋', 'search', active)}${navItem('activities', '揪團', 'activities', active)}${navItem('messages', '訊息', 'messages', active, unread)}${navItem('personal', '個人', 'personal', active)}</nav><div id="modal-root"></div></div>`;
+  return `<div class="app-shell ${active === 'personal' ? 'personal-view' : ''}"><aside class="sidebar">${brandLink('sidebar-brand')}<nav class="side-nav">${navItem('explore', '探索', 'explore', active, unreadInvites)}${navItem('search', '搜尋', 'search', active)}${navItem('activities', '揪團', 'activities', active)}${navItem('messages', '訊息', 'messages', active, unread)}${navItem('personal', '個人', 'personal', active)}</nav></aside><main class="main-area"><header class="topbar">${topbarStart}<div class="top-actions">${inviteButton}</div></header><section class="page-content">${content}</section><footer class="app-footer"><span>互動原型</span><span>所有人物與內容均為虛構資料</span></footer></main><nav class="mobile-nav">${navItem('explore', '探索', 'explore', active, unreadInvites)}${navItem('search', '搜尋', 'search', active)}${navItem('activities', '揪團', 'activities', active)}${navItem('messages', '訊息', 'messages', active, unread)}${navItem('personal', '個人', 'personal', active)}</nav><div id="modal-root"></div></div>`;
 }
 
 function isPeerFieldPublic(person, key) { return person.privacy?.[key] !== 'hidden'; }
@@ -906,20 +907,28 @@ function renderExploreTags(person, profile = service.state().profile) {
 function renderRequests() {
   const state = service.state();
   const blockedIds = new Set(state.blocked || []);
-  const reqs = state.requests.filter((request) => !blockedIds.has(request.personId));
+  const reqs = state.requests.filter((request) => request.status !== 'declined' && !blockedIds.has(request.personId));
   const pending = reqs.filter((r) => r.status === 'pending');
   const sent = (state.outgoingInvites || []).filter((invite) => !blockedIds.has(invite.personId));
-  const list = requestTab === 'received' ? reqs : sent;
+  const sentStatusOf = (invite) => invite.status === 'cancelled' ? 'cancelled' : invite.status === 'accepted' || state.friends.some((friend) => friend.nickname === invite.nickname) ? 'accepted' : 'pending';
+  const sentCounts = { pending: 0, accepted: 0, cancelled: 0 };
+  sent.forEach((invite) => { sentCounts[sentStatusOf(invite)] += 1; });
+  const list = requestTab === 'received' ? reqs : sent.filter((invite) => sentStatusOf(invite) === sentInviteStatus);
   const body = list.map((r) => {
-    const accepted = r.status === 'accepted';
-    const status = r.status === 'pending' ? (requestTab === 'received' ? (r.age || '待回覆') : '等待回覆') : accepted ? '已同意' : r.status === 'cancelled' ? '已撤回' : '已略過';
-    const actions = requestTab === 'received' && r.status === 'pending' ? `<button class="btn primary small" data-action="accept-request" data-id="${r.id}">✓ 同意</button><button class="btn outline small" data-action="decline-request" data-id="${r.id}">略過</button>` : requestTab === 'received' && accepted ? '<button class="btn soft small" data-nav="messages">前往聊天</button>' : requestTab === 'sent' && r.status === 'pending' ? `<button class="btn outline small" data-action="cancel-invite" data-id="${r.id}">撤回邀請</button>` : `<span class="muted small">${status}</span>`;
+    const accepted = requestTab === 'received' ? r.status === 'accepted' : sentStatusOf(r) === 'accepted';
+    const itemStatus = requestTab === 'received' ? r.status : sentStatusOf(r);
+    const status = itemStatus === 'pending' ? (requestTab === 'received' ? (r.age || '待回覆') : '待回覆') : accepted ? '已同意' : '已撤回';
+    const actions = requestTab === 'received' && r.status === 'pending' ? `<button class="btn primary small" data-action="accept-request" data-id="${r.id}">✓ 同意</button><button class="btn outline small" data-action="decline-request" data-id="${r.id}">略過</button>` : requestTab === 'received' && accepted ? '<button class="btn soft small" data-nav="messages">前往聊天</button>' : requestTab === 'sent' && itemStatus === 'pending' ? `<button class="btn outline small" data-action="cancel-invite" data-id="${r.id}">撤回邀請</button>` : `<span class="muted small">${status}</span>`;
     const person = state.candidates.find((candidate) => candidate.id === r.personId) || state.candidates.find((candidate) => candidate.nickname === r.nickname);
     const shared = person ? [...new Set(['interests','courses','clubs','languages'].flatMap((key) => getCommonProfileValues(person, state.profile, key)))].slice(0, 3) : (r.shared || []);
     const profileId = person?.id || '';
-    return `<article class="request-card"><button class="request-card-open" type="button" data-action="request-profile" data-id="${esc(r.id)}" data-peer-id="${esc(profileId)}" data-source="${requestTab}" aria-label="查看${esc(r.nickname)}的名片">${avatar(person?.avatar || r.avatar, 'request-avatar', person?.avatarBg || '')}<span class="request-main"><span class="name-line"><strong class="request-name">${esc(r.nickname)}</strong>${badge(status, accepted ? 'green' : 'light')}</span><span class="request-major">${esc(r.major)}</span><span class="chips">${shared.map((x) => badge(`共同：${x}`, 'sage')).join('')}</span><small class="request-card-hint">查看完整名片</small></span></button><div class="request-actions">${actions}</div></article>`;
+    return `<article class="request-card"><button class="request-card-open" type="button" data-action="request-profile" data-id="${esc(r.id)}" data-peer-id="${esc(profileId)}" data-source="${requestTab}" aria-label="查看${esc(r.nickname)}的名片">${avatar(person?.avatar || r.avatar, 'request-avatar', person?.avatarBg || '')}<span class="request-main"><span class="name-line"><strong class="request-name">${esc(r.nickname)}</strong>${badge(status, accepted ? 'green' : itemStatus === 'cancelled' ? 'sand' : 'light')}</span><span class="request-major">${esc(r.major)}</span><span class="chips">${shared.map((x) => badge(`共同：${x}`, 'sage')).join('')}</span><small class="request-card-hint">查看完整名片</small></span></button><div class="request-actions">${actions}</div></article>`;
   }).join('');
-  return `<p class="request-intro muted">同意後即可開始一對一聊天。</p><div class="request-toolbar"><div class="segmented"><button class="${requestTab === 'received' ? 'selected' : ''}" data-action="request-tab" data-value="received">收到的邀請 <b>${pending.length}</b></button><button class="${requestTab === 'sent' ? 'selected' : ''}" data-action="request-tab" data-value="sent">我送出的邀請</button></div></div><div class="request-grid">${body || `<div class="empty-state">${requestTab === 'received' ? '目前沒有想認識你的邀請。' : '你還沒有送出邀請。'}</div>`}</div><div class="privacy-callout">💡 同意後會成為好友並開啟私訊；略過不會建立好友關係，也不會開啟聊天。</div>`;
+  const sentTabs = requestTab === 'sent' ? `<div class="segmented sent-invite-tabs" aria-label="送出邀請狀態">${[['pending','待回覆'],['accepted','已同意'],['cancelled','已撤回']].map(([value,label]) => `<button class="${sentInviteStatus === value ? 'selected' : ''}" data-action="sent-invite-status" data-value="${value}">${label} <b>${sentCounts[value]}</b></button>`).join('')}</div>` : '';
+  const empty = requestTab === 'received'
+    ? `<div class="empty-state"><span class="empty-state-icon" aria-hidden="true">♡</span><strong>目前沒有待回覆的邀請</strong><p>去探索看看，認識更多同學。</p><button class="btn primary small" data-nav="explore">前往探索</button></div>`
+    : `<div class="empty-state"><span class="empty-state-icon" aria-hidden="true">✉</span><strong>${sentInviteStatus === 'pending' ? '還沒有待回覆的邀請' : sentInviteStatus === 'accepted' ? '還沒有已同意的邀請' : '還沒有撤回的邀請'}</strong><p>${sentInviteStatus === 'pending' ? '去探索看看，送出一份認識邀請。' : '你可以回到探索繼續認識新同學。'}</p><button class="btn primary small" data-nav="explore">前往探索</button></div>`;
+  return `<p class="request-intro muted">同意後即可開始一對一聊天。</p><div class="request-toolbar"><div class="segmented"><button class="${requestTab === 'received' ? 'selected' : ''}" data-action="request-tab" data-value="received">收到的邀請 <b>${pending.length}</b></button><button class="${requestTab === 'sent' ? 'selected' : ''}" data-action="request-tab" data-value="sent">我送出的邀請 <b>${sent.length}</b></button></div></div>${sentTabs}<div class="request-grid">${body || empty}</div><div class="privacy-callout">💡 同意後會成為好友並開啟私訊；略過不會建立好友關係，也不會開啟聊天。</div>`;
 }
 
 
@@ -1343,21 +1352,35 @@ function renderActivities() {
   return `<div class="activity-toolbar"><div class="activity-category-pills">${cats.map((category) => `<button class="pill ${activityFilter === category ? 'selected' : ''}" data-action="activity-filter" data-value="${category}">${category}</button>`).join('')}</div><div class="activity-top-actions"><span class="muted small">📍 校園公共場所</span><button class="btn primary activity-create-fab" data-action="create-activity">＋ 發起活動</button></div></div><div class="activity-filter-toggles"><button class="activity-filter-toggle ${activityOnlyOpenSpots ? 'selected' : ''}" data-action="toggle-activity-open" aria-pressed="${activityOnlyOpenSpots}">◯ 只看有空位</button><button class="activity-filter-toggle ${activityOnlyMyFreeTime ? 'selected' : ''}" data-action="toggle-activity-availability" aria-pressed="${activityOnlyMyFreeTime}">◷ 只看我有空堂的時間</button><span class="activity-result-count">${activities.length} 個活動</span></div><div class="activity-grid">${list}</div>${endedList}`;
 }
 
-function renderMessages() {
-  const s = service.state();
-  const count = s.friends.reduce((n, f) => n + (f.unread || 0), 0);
-  const inboxHeader = `<div class="inbox-head"><div class="segmented inbox-tabs"><button class="${messageTab === 'friends' ? 'selected' : ''}" data-action="message-tab" data-value="friends">好友訊息 ${count ? `<b>${count}</b>` : ''}</button><button class="${messageTab === 'groups' ? 'selected' : ''}" data-action="message-tab" data-value="groups">群組</button></div><button class="inbox-profile-link" type="button" data-nav="personal" aria-label="前往個人資料">${avatar(s.profile.avatar, 'mini-avatar', s.profile.avatarBg)}</button></div>`;
-  if (!selectedFriendId && messageTab === 'friends') selectedFriendId = s.friends[0]?.id || null;
-  const selected = s.friends.find((f) => f.id === selectedFriendId);
-  if (messageTab === 'groups') {
-    const groups = s.activities.filter((a) => a.joined || a.host === s.profile.nickname);
-    if (!selectedGroupId || !groups.some((a) => a.id === selectedGroupId)) selectedGroupId = groups[0]?.id || null;
-    const group = groups.find((a) => a.id === selectedGroupId);
-    return `<div class="messages-layout ${mobileChatOpen ? 'mobile-conversation-open' : 'mobile-inbox-only'}"><aside class="inbox-panel">${inboxHeader}<div class="group-inbox">${groups.map((a) => `<button class="group-item ${selectedGroupId === a.id ? 'chosen' : ''}" data-action="group-chat" data-id="${a.id}"><span class="group-avatar">${a.emoji}</span><span><strong>${esc(a.title)}</strong><small>${a.status === 'archived' ? '已封存・唯讀' : '活動群組・成員 ' + a.members + ' 人'}</small></span></button>`).join('') || '<div class="empty-state">加入活動後，短期群組會顯示於此。</div>'}</div></aside>${group ? `<section class="chat-panel"><div class="chat-head"><button class="mobile-chat-back" data-action="back-messages-list" aria-label="返回訊息列表">‹</button><span><strong>${esc(group.title)}</strong><small>${group.status === 'archived' ? '活動已封存・唯讀' : '活動群組・成員 ' + group.members + ' 人'}</small></span><button class="icon-button" data-action="report-group" data-id="${group.id}" aria-label="檢舉">⚑</button></div><div class="chat-messages">${(group.messages || []).map((m) => `<div class="message-row ${m.from === 'me' ? 'mine' : ''}">${m.from !== 'me' ? avatar(m.avatar || '🐰', 'tiny-avatar') : ''}<div class="message-content"><small class="group-sender">${esc(m.nickname || '同學')}</small><div class="bubble">${esc(m.text)}</div><div class="message-meta">${esc(m.time)}</div></div></div>`).join('') || '<div class="chat-empty">群組建立後，從活動期間開始交流。</div>'}</div>${group.status !== 'open' ? '<div class="archive-notice">此活動已結束或取消，群聊目前為唯讀。</div>' : `<form id="group-message-form" class="composer" data-group="${group.id}"><button type="button" class="composer-add" data-action="emoji-menu">＋</button><input name="message" autocomplete="off" placeholder="傳送群組訊息…" maxlength="1000" aria-label="傳送群組訊息"><button type="button" class="composer-emoji" data-action="emoji-menu">☺</button><button class="send-button" type="submit" aria-label="傳送訊息">➤</button></form>`}<p class="chat-footnote">活動結束 72 小時後封存，30 天後刪除。</p></section>` : '<section class="chat-panel"><div class="empty-state">加入活動後，短期群聊會顯示於此。</div></section>'}</div>`;
-  }
-  return `<div class="messages-layout ${mobileChatOpen ? 'mobile-conversation-open' : 'mobile-inbox-only'}"><aside class="inbox-panel">${inboxHeader}${messageTab === 'friends' ? `<div class="inbox-list">${s.friends.map((f) => `<div class="inbox-item-wrap"><button class="inbox-item ${selectedFriendId === f.id ? 'chosen' : ''}" data-action="select-friend" data-id="${f.id}">${avatar(f.avatar)}<span class="inbox-copy"><strong>${esc(f.nickname)}</strong><small>${esc(f.last || '你們已成為好友，打聲招呼吧！')}</small></span><span class="inbox-time">${esc(f.time)}${f.unread ? `<i>${f.unread}</i>` : ''}</span></button><button class="friend-row-options" data-action="friend-options" data-id="${f.id}" aria-label="管理 ${esc(f.nickname)}" title="好友管理">···</button></div>`).join('')}</div>` : `<div class="group-inbox">${s.activities.filter((a) => a.joined).map((a) => `<button class="group-item" data-action="group-chat" data-id="${a.id}"><span class="group-avatar">${a.emoji}</span><span><strong>${esc(a.title)}</strong><small>${a.status === 'archived' ? '已封存・唯讀' : '活動群組・成員 ' + a.members + ' 人'}</small></span></button>`).join('') || '<div class="empty-state">加入活動後，短期群組會顯示於此。</div>'}</div>`}</aside>${messageTab === 'friends' && selected ? `<section class="chat-panel"><div class="chat-head"><button class="mobile-chat-back" data-action="back-messages-list" aria-label="返回訊息列表">‹</button><span><strong>${esc(selected.nickname)}</strong><small>好友・匿名名片</small></span><button class="icon-button" data-action="chat-options" data-id="${selected.id}">···</button></div><div class="icebreaker">✦ 破冰話題推薦 <button class="text-button" data-action="new-icebreaker">換一題</button><p>你們都喜歡羽球，要不要聊聊？</p></div><div class="chat-messages">${selected.messages.map((m) => `<div class="message-row ${m.from === 'me' ? 'mine' : ''}">${m.from !== 'me' ? avatar(selected.avatar, 'tiny-avatar') : ''}<div class="message-content"><div class="bubble ${m.recalled ? 'recalled' : ''}">${esc(m.text)}</div><div class="message-meta">${esc(m.time)} ${m.recalled ? '' : m.from === 'me' && Date.now() - (m.sentAt || 0) <= 5 * 60 * 1000 ? '<button data-action="recall-message" data-friend="' + selected.id + '" data-id="' + m.id + '" title="送出五分鐘內可收回">收回</button>' : ''}</div></div></div>`).join('') || '<div class="chat-empty">打聲招呼，開始認識新朋友吧！<div class="suggested-greeting"><button class="pill" data-action="quick-message" data-value="嗨！很開心認識你！">嗨，很開心認識你</button><button class="pill" data-action="quick-message" data-value="你最近在忙什麼課程呢？">聊聊最近的課程</button></div></div>'}</div><form id="message-form" class="composer"><button type="button" class="composer-add" data-action="emoji-menu">＋</button><input name="message" autocomplete="off" placeholder="輸入訊息…" maxlength="1000" aria-label="輸入訊息"><button type="button" class="composer-emoji" data-action="emoji-menu">☺</button><button class="send-button" type="submit" aria-label="傳送訊息">➤</button></form><p class="chat-footnote">訊息僅限好友間文字與 Emoji；送出後 5 分鐘內可收回。</p></section>` : messageTab === 'groups' ? `<section class="chat-panel group-chat-placeholder"><div class="group-illustration">${s.activities.find((a) => a.joined)?.emoji || '♧'}</div><h2>活動短期群聊</h2><p class="muted">加入活動後，可在活動期間與成員交流。活動結束 72 小時後封存，30 天後刪除。</p></section>` : '<section class="chat-panel"><div class="empty-state">尚無好友，先從探索認識新同學吧。</div></section>'}</div>`;
+const chatEmojiOptions = ['😀','😄','🥰','😂','😊','😉','😍','😎','🥺','😭','🤔','🙌','👏','✨','🎉','❤️','💚','👍','🙏','☕'];
+
+function renderEmojiPicker() {
+  return `<div class="emoji-picker" data-emoji-picker hidden role="group" aria-label="選擇表情符號">${chatEmojiOptions.map((emoji) => `<button type="button" data-action="insert-emoji" data-value="${emoji}" aria-label="插入 ${emoji}">${emoji}</button>`).join('')}</div>`;
 }
 
+function renderMessages() {
+  const s = service.state();
+  if (!selectedFriendId && messageTab === 'friends') selectedFriendId = s.friends[0]?.id || null;
+  const selected = s.friends.find((friend) => friend.id === selectedFriendId);
+  if (selected && selected.unread && (!window.matchMedia('(max-width: 780px)').matches || mobileChatOpen)) service.markRead(selected.id);
+  const unreadCount = s.friends.reduce((total, friend) => total + (friend.unread || 0), 0);
+  const inboxHeader = `<div class="inbox-head"><div class="segmented inbox-tabs"><button class="${messageTab === 'friends' ? 'selected' : ''}" data-action="message-tab" data-value="friends">好友訊息 ${unreadCount ? `<b>${unreadCount}</b>` : ''}</button><button class="${messageTab === 'groups' ? 'selected' : ''}" data-action="message-tab" data-value="groups">群組</button></div><button class="inbox-profile-link" type="button" data-nav="personal" aria-label="前往個人資料">${avatar(s.profile.avatar, 'mini-avatar', s.profile.avatarBg)}</button></div>`;
+
+  if (messageTab === 'groups') {
+    const groups = s.activities.filter((activity) => activity.joined || activity.host === s.profile.nickname);
+    if (!selectedGroupId || !groups.some((activity) => activity.id === selectedGroupId)) selectedGroupId = groups[0]?.id || null;
+    const group = groups.find((activity) => activity.id === selectedGroupId);
+    const groupItems = groups.length ? groups.map((activity) => `<button class="group-item ${selectedGroupId === activity.id ? 'chosen' : ''}" data-action="group-chat" data-id="${activity.id}"><span class="group-avatar">${activity.emoji}</span><span><strong>${esc(activity.title)}</strong><small>${activity.status === 'archived' ? '已封存・唯讀' : '活動群組・成員 ' + activity.members + ' 人'}</small></span></button>`).join('') : '<div class="empty-state"><span class="empty-state-icon" aria-hidden="true">♧</span><strong>目前沒有活動群聊</strong><p>加入揪團活動後，就能在這裡交流。</p><button class="btn primary small" data-nav="activities">去揪團看看</button></div>';
+    const messages = (group?.messages || []).map((message) => `<div class="message-row ${message.from === 'me' ? 'mine' : ''}">${message.from !== 'me' ? avatar(message.avatar || '🐰', 'tiny-avatar') : ''}<div class="message-content"><small class="group-sender">${esc(message.nickname || '同學')}</small><div class="bubble">${esc(message.text)}</div><div class="message-meta">${esc(message.time)}</div></div></div>`).join('') || '<div class="chat-empty"><span class="empty-state-icon" aria-hidden="true">✉</span><p>還沒有群組訊息，傳一句話開始聊天吧。</p></div>';
+    const groupChat = group ? `<section class="chat-panel"><div class="chat-head"><button class="mobile-chat-back" data-action="back-messages-list" aria-label="返回訊息列表">‹</button><span><strong>${esc(group.title)}</strong><small>${group.status === 'archived' ? '活動已封存・唯讀' : '活動群組・成員 ' + group.members + ' 人'}</small></span><button class="icon-button" data-action="report-group" data-id="${group.id}" aria-label="檢舉">⚑</button></div><div class="chat-messages">${messages}</div>${group.status !== 'open' ? '<div class="archive-notice">此活動已結束或取消，群聊目前為唯讀。</div>' : `${renderEmojiPicker()}<form id="group-message-form" class="composer" data-group="${group.id}"><input name="message" autocomplete="off" placeholder="傳送群組訊息…" maxlength="1000" aria-label="傳送群組訊息"><button type="button" class="composer-emoji" data-action="emoji-menu" aria-label="選擇表情" aria-expanded="false">☺</button><button class="send-button" type="submit" aria-label="傳送訊息">➤</button></form>`}<p class="chat-footnote">活動結束 72 小時後封存，30 天後刪除。</p></section>` : '<section class="chat-panel"><div class="empty-state"><span class="empty-state-icon" aria-hidden="true">♧</span><strong>還沒有活動群聊</strong><p>去揪團看看，加入活動後就能開始交流。</p><button class="btn primary small" data-nav="activities">前往揪團</button></div></section>';
+    return `<div class="messages-layout ${mobileChatOpen ? 'mobile-conversation-open' : 'mobile-inbox-only'}"><aside class="inbox-panel">${inboxHeader}<div class="group-inbox">${groupItems}</div></aside>${groupChat}</div>`;
+  }
+
+  const friendItems = s.friends.length ? s.friends.map((friend) => `<div class="inbox-item-wrap"><button class="inbox-item ${selectedFriendId === friend.id ? 'chosen' : ''}" data-action="select-friend" data-id="${friend.id}">${avatar(friend.avatar)}<span class="inbox-copy"><strong>${esc(friend.nickname)}</strong><small>${esc(friend.last || '你們已成為好友，打聲招呼吧！')}</small></span><span class="inbox-time">${esc(friend.time)}${friend.unread ? `<i>${friend.unread}</i>` : ''}</span></button><button class="friend-row-options" data-action="friend-options" data-id="${friend.id}" aria-label="管理 ${esc(friend.nickname)}" title="好友管理">···</button></div>`).join('') : '<div class="empty-state"><span class="empty-state-icon" aria-hidden="true">✉</span><strong>目前沒有訊息</strong><p>去探索看看，認識新朋友後就能開始聊天。</p><button class="btn primary small" data-nav="explore">去探索看看</button></div>';
+  const chatMessages = selected?.messages.map((message) => `<div class="message-row ${message.from === 'me' ? 'mine' : ''}">${message.from !== 'me' ? avatar(selected.avatar, 'tiny-avatar') : ''}<div class="message-content"><div class="bubble ${message.recalled ? 'recalled' : ''}">${esc(message.text)}</div><div class="message-meta">${esc(message.time)} ${message.recalled ? '' : message.from === 'me' && Date.now() - (message.sentAt || 0) <= 5 * 60 * 1000 ? '<button data-action="recall-message" data-friend="' + selected.id + '" data-id="' + message.id + '" title="送出五分鐘內可收回">收回</button>' : ''}</div></div></div>`).join('') || '';
+  const friendsChat = selected ? `<section class="chat-panel"><div class="chat-head"><button class="mobile-chat-back" data-action="back-messages-list" aria-label="返回訊息列表">‹</button><span><strong>${esc(selected.nickname)}</strong><small>好友・匿名名片</small></span><button class="icon-button" data-action="chat-options" data-id="${selected.id}">···</button></div><div class="icebreaker">✦ 破冰話題推薦 <button class="text-button" data-action="new-icebreaker">換一題</button><p>你們都喜歡羽球，要不要聊聊？</p></div><div class="chat-messages">${chatMessages || '<div class="chat-empty">打聲招呼，開始認識新朋友吧！<div class="suggested-greeting"><button class="pill" data-action="quick-message" data-value="嗨！很開心認識你！">嗨，很開心認識你</button><button class="pill" data-action="quick-message" data-value="你最近在忙什麼課程呢？">聊聊最近的課程</button></div></div>'}</div>${renderEmojiPicker()}<form id="message-form" class="composer"><input name="message" autocomplete="off" placeholder="輸入訊息…" maxlength="1000" aria-label="輸入訊息"><button type="button" class="composer-emoji" data-action="emoji-menu" aria-label="選擇表情" aria-expanded="false">☺</button><button class="send-button" type="submit" aria-label="傳送訊息">➤</button></form><p class="chat-footnote">訊息僅限好友間文字與 Emoji；送出後 5 分鐘內可收回。</p></section>` : '<section class="chat-panel"><div class="empty-state"><span class="empty-state-icon" aria-hidden="true">♡</span><strong>還沒有訊息</strong><p>前往探索送出邀請，成為好友後就能聊天。</p><button class="btn primary small" data-nav="explore">前往探索</button></div></section>';
+  return `<div class="messages-layout ${mobileChatOpen ? 'mobile-conversation-open' : 'mobile-inbox-only'}"><aside class="inbox-panel">${inboxHeader}<div class="inbox-list">${friendItems}</div></aside>${friendsChat}</div>`;
+}
 function avatarEditor(compact = false) {
   const p = service.state().profile;
   const selectedRole = p.avatar ? (avatarOptions.find(({ id }) => id === p.avatar)?.id || legacyAvatarRoles[p.avatar] || 'cat') : 'cat';
@@ -1882,6 +1905,7 @@ function showRequestProfile(requestId, source = requestTab) {
     ? (state.outgoingInvites || []).find((invite) => invite.id === requestId)
     : state.requests.find((invite) => invite.id === requestId);
   if (!record) return;
+  const sentAccepted = source === 'sent' && (record.status === 'accepted' || state.friends.some((friend) => friend.nickname === record.nickname));
   const person = state.candidates.find((candidate) => candidate.id === (record.personId || '')) || state.candidates.find((candidate) => candidate.nickname === record.nickname);
   const title = person?.nickname || record.nickname || '校園同學';
   const major = person
@@ -1892,7 +1916,7 @@ function showRequestProfile(requestId, source = requestTab) {
     : `<div class="profile-modal">${avatar(record.avatar, 'modal-avatar')}<div><h2>${esc(title)}</h2><p>${esc(major)}</p></div></div><p class="muted">這筆舊邀請沒有對應到完整模擬名片。</p>`;
   let actions = '<button class="btn outline" data-action="close-modal">返回邀請列表</button>';
   if (source === 'received' && record.status === 'pending') actions += `<button class="btn outline" data-action="decline-request" data-id="${esc(record.id)}">略過</button><button class="btn primary" data-action="accept-request" data-id="${esc(record.id)}">✓ 同意</button>`;
-  else if (source === 'sent' && record.status === 'pending') actions += `<button class="btn outline" data-action="cancel-invite" data-id="${esc(record.id)}">撤回邀請</button>`;
+  else if (source === 'sent' && record.status === 'pending' && !sentAccepted) actions += `<button class="btn outline" data-action="cancel-invite" data-id="${esc(record.id)}">撤回邀請</button>`;
   else if (source === 'received' && record.status === 'accepted') actions += `<button class="btn primary" data-action="request-open-chat" data-id="${esc(record.id)}">前往聊天</button>`;
   modal('邀請詳情', profileBody, actions);
 }
@@ -2051,8 +2075,9 @@ async function handleAction(action, target) {
         service.signOut();
         render(); toast('已登出模擬帳號');
         break;
-      case 'open-requests': requestMode = true; requestTab = 'received'; render(); break;
+      case 'open-requests': service.markRequestsRead(); requestMode = true; requestTab = 'received'; render(); break;
       case 'request-tab': requestTab = target.dataset.value; render(); break;
+      case 'sent-invite-status': sentInviteStatus = target.dataset.value; render(); break;
       case 'open-choice-picker': openChoicePicker(target.dataset.choice, target.dataset.fieldId || ''); break;
       case 'choose-choice-category': if (choicePickerState) { choicePickerState.category = target.dataset.category; choicePickerState.query = ''; renderChoicePicker(); } break;
       case 'choice-back': if (choicePickerState) { choicePickerState.category = null; choicePickerState.query = ''; renderChoicePicker(); } break;
@@ -2334,7 +2359,24 @@ async function handleAction(action, target) {
       case 'back-messages-list': mobileChatOpen = false; render(); break;
       case 'quick-message': document.querySelector('#message-form input[name="message"]').value = target.dataset.value; document.querySelector('#message-form').requestSubmit(); break;
       case 'recall-message': service.recallMessage(target.dataset.friend, id); toast('訊息已收回'); render(); break;
-      case 'emoji-menu': { const input = document.querySelector('#message-form input[name="message"]'); if (input) input.value += ' 😊'; input?.focus(); break; }
+      case 'emoji-menu': {
+        const panel = target.closest('.chat-panel')?.querySelector('[data-emoji-picker]');
+        if (panel) {
+          panel.hidden = !panel.hidden;
+          target.setAttribute('aria-expanded', String(!panel.hidden));
+        }
+        break;
+      }
+      case 'insert-emoji': {
+        const panel = target.closest('.chat-panel');
+        const input = panel?.querySelector('.composer input[name="message"]');
+        if (!input) break;
+        const start = input.selectionStart ?? input.value.length;
+        const end = input.selectionEnd ?? start;
+        input.setRangeText(target.dataset.value || '', start, end, 'end');
+        input.focus();
+        break;
+      }
       case 'new-icebreaker': toast('試著聊聊你們共同喜歡的課程或興趣'); break;
       case 'chat-options': modal('好友互動', `<p>你可以管理這段好友關係與安全選項。</p><button class="setting-link" data-action="report-friend" data-id="${id}">⚑　檢舉此使用者</button><button class="setting-link danger" data-action="block-friend" data-id="${id}">⊘　封鎖此使用者</button><button class="setting-link danger" data-action="remove-friend" data-id="${id}">－　解除好友</button>`); break;
       case 'friend-options': modal('管理好友', `<p>選擇你要對這位好友採取的操作。</p><button class="setting-link" data-action="report-friend" data-id="${id}">⚑　檢舉使用者</button><button class="setting-link danger" data-action="block-friend" data-id="${id}">⊘　封鎖使用者</button><button class="setting-link danger" data-action="remove-friend" data-id="${id}">－　解除好友</button>`); break;
@@ -2392,6 +2434,12 @@ document.addEventListener('click', (event) => {
   if (event.target.matches('.modal-backdrop')) {
     if (event.target.querySelector('.profile-tag-panel-modal')) { cancelProfileTagPanel(); return; }
     if (event.target.matches('.modal-backdrop')) { closeModal(); return; }
+  }
+  if (!event.target.closest('[data-emoji-picker], [data-action="emoji-menu"]')) {
+    document.querySelectorAll('[data-emoji-picker]:not([hidden])').forEach((picker) => {
+      picker.hidden = true;
+      picker.closest('.chat-panel')?.querySelector('[data-action="emoji-menu"]')?.setAttribute('aria-expanded', 'false');
+    });
   }
   const pickerTrigger = event.target.closest('[data-picker-trigger], [data-club-trigger]');
   if (pickerTrigger) {
@@ -2555,6 +2603,3 @@ document.addEventListener('keydown', handlePickerKeydown);
 
 window.addEventListener('appstatechange', () => { applyTheme(); });
 render();
-
-
-
