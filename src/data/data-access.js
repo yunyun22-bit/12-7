@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=profile-edit-partial-save-no-pagecount-20261210';
+import { initialState } from './mock-data.js?v=activity-groups-20261214';
 
 export class MockRepository {
   constructor() {
