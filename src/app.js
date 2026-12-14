@@ -21,7 +21,7 @@ let searchFilters = { major: '', year: '', course: [], dorm: '', club: '', inter
 let searchKeyword = '';
 let searchQuickFilters = { sameMajor: false, commonAvailability: false, commonCourse: false };
 let searchFiltersOpen = false;
-let searchSort = 'common';
+let searchSort = null;
 let searchSectionsOpen = { department: false, schedule: false, 'zodiac-mbti': false, club: false, interest: false, connection: false };
 let activityFilter = '全部';
 let activityOnlyOpenSpots = false;
@@ -621,7 +621,11 @@ function toast(message, kind = 'success') {
   el.className = `toast ${kind}`;
   el.textContent = message;
   toastRoot.replaceChildren(el);
-  setTimeout(() => { if (el.isConnected) el.remove(); }, 1800);
+  document.body.classList.add('toast-visible');
+  setTimeout(() => {
+    if (el.isConnected) el.remove();
+    if (!toastRoot.childElementCount) document.body.classList.remove('toast-visible');
+  }, 2000);
 }
 
 const brandElement = () => '<span class="brand-wordmark" role="img" aria-label="NiceCU"><span aria-hidden="true">NiceC<span class="brand-i"><i class="brand-i-stem"></i><i class="brand-i-dot"></i></span>U</span></span>';
@@ -824,6 +828,14 @@ function getCommonProfileValues(person, profile = service.state().profile, key) 
   return [...new Set(theirs.filter((value) => mineValues.has(value)))];
 }
 
+function profileHasCampusMatchingData(profile = service.state().profile) {
+  return ['courses', 'availability', 'clubs'].some((key) => Array.isArray(profile[key]) && profile[key].length > 0);
+}
+
+function campusMatchingGuidance(className = '') {
+  return `<button type="button" class="campus-matching-guidance ${className}" data-action="go-school-profile">補上修課與空堂，更容易找到共同點 <span aria-hidden="true">›</span></button>`;
+}
+
 function renderExploreCommonPoints(person, profile) {
   const groups = [
     ['courses', '共同課程'],
@@ -831,7 +843,7 @@ function renderExploreCommonPoints(person, profile) {
     ['clubs', '共同社團'],
     ['interests', '共同興趣標籤']
   ].map(([key, label]) => [label, getCommonProfileValues(person, profile, key)]).filter(([, values]) => values.length);
-  if (!groups.length) return '<section class="explore-common-points is-empty"><h3>你們的共同點</h3><p>還沒有共同點，看看他的興趣</p></section>';
+  if (!groups.length) return `<section class="explore-common-points is-empty"><h3>你們的共同點</h3>${profileHasCampusMatchingData(profile) ? '<p>還沒有共同點，看看他的興趣</p>' : campusMatchingGuidance()}</section>`;
   return `<section class="explore-common-points" aria-label="你們的共同點"><h3>你們的共同點</h3><div>${groups.map(([label, values]) => `<div class="explore-common-row"><strong>${label}</strong><span>${values.map((value) => badge(value, 'green')).join('')}</span></div>`).join('')}</div></section>`;
 }
 
@@ -1089,6 +1101,14 @@ function searchActivityTime(person) {
   return Math.max(0, ...(friend?.messages || []).map((message) => Number(message.sentAt) || 0));
 }
 
+function defaultSearchSort(profile = service.state().profile) {
+  return profileHasCampusMatchingData(profile) ? 'common' : 'recent';
+}
+
+function activeSearchSort(profile = service.state().profile) {
+  return searchSort || defaultSearchSort(profile);
+}
+
 function searchGradeDistance(person) {
   const grades = ['大一', '大二', '大三', '大四', '碩士班', '博士班'];
   const mine = grades.indexOf(service.state().profile.year);
@@ -1098,9 +1118,10 @@ function searchGradeDistance(person) {
 
 function sortSearchCandidates(candidates) {
   const sorted = [...candidates];
+  const sort = activeSearchSort();
   sorted.sort((a, b) => {
-    if (searchSort === 'recent') return searchActivityTime(b) - searchActivityTime(a) || searchCommonSummary(b).score - searchCommonSummary(a).score;
-    if (searchSort === 'grade') return searchGradeDistance(a) - searchGradeDistance(b) || searchCommonSummary(b).score - searchCommonSummary(a).score;
+    if (sort === 'recent') return searchActivityTime(b) - searchActivityTime(a) || searchCommonSummary(b).score - searchCommonSummary(a).score;
+    if (sort === 'grade') return searchGradeDistance(a) - searchGradeDistance(b) || searchCommonSummary(b).score - searchCommonSummary(a).score;
     return searchCommonSummary(b).score - searchCommonSummary(a).score || searchActivityTime(b) - searchActivityTime(a);
   });
   return sorted;
@@ -1205,7 +1226,9 @@ function renderSearchResultCard(person) {
   const majorMarkup = highlightSearchText(major, [searchFilters.major]);
   const yearMarkup = highlightSearchText(year, [searchFilters.year]);
   const activeTime = formatActiveTimeAgo(searchActivityTime(person));
-  return `<article class="result-card" data-peer-card data-peer-id="${esc(person.id)}"><button type="button" class="search-result-open" data-action="search-profile" data-id="${esc(person.id)}">${avatar(person.avatar, 'result-avatar', person.avatarBg)}<span class="result-info"><strong class="result-name">${matchingName} ${badge('✓ 認證', 'light')}</strong><span class="result-major">${majorMarkup}・${yearMarkup}${renderExploreCardGender(person)}</span><span class="search-active-time">${esc(activeTime)}</span><span class="search-common-summary"><span>共同課程 ${common.courses.length}</span><span>共同空堂 ${common.availability.length}</span><span>共同社團 ${common.clubs.length}</span><span>共同興趣 ${common.interests.length}</span></span><span class="search-open-hint">查看完整名片　›</span></span></button><div class="search-result-tags">${renderSearchResultTags(person, common)}</div><div class="result-card-actions"><button class="btn primary small" data-action="search-like" data-id="${esc(person.id)}" ${outgoing || alreadyFriend ? 'disabled' : ''}>${outgoing ? '已送出' : alreadyFriend ? '已配對' : '♡　想認識'}</button></div></article>`;
+  const commonCounts = [['共同課程', common.courses.length], ['共同空堂', common.availability.length], ['共同社團', common.clubs.length], ['共同興趣', common.interests.length]];
+  const commonSummary = commonCounts.filter(([, count]) => count > 0).map(([label, count]) => `<span>${label} ${count}</span>`).join('');
+  return `<article class="result-card" data-peer-card data-peer-id="${esc(person.id)}"><button type="button" class="search-result-open" data-action="search-profile" data-id="${esc(person.id)}">${avatar(person.avatar, 'result-avatar', person.avatarBg)}<span class="result-info"><strong class="result-name">${matchingName} ${badge('✓ 認證', 'light')}</strong><span class="result-major">${majorMarkup}・${yearMarkup}${renderExploreCardGender(person)}</span><span class="search-active-time">${esc(activeTime)}</span>${commonSummary ? `<span class="search-common-summary">${commonSummary}</span>` : ''}<span class="search-open-hint">查看完整名片　›</span></span></button><div class="search-result-tags">${renderSearchResultTags(person, common)}</div><div class="result-card-actions"><button class="btn primary small" data-action="search-like" data-id="${esc(person.id)}" ${outgoing || alreadyFriend ? 'disabled' : ''}>${outgoing ? '已送出' : alreadyFriend ? '已配對' : '♡　想認識'}</button></div></article>`;
 }
 
 function highlightSearchText(value, terms = []) {
@@ -1264,7 +1287,9 @@ function renderSearchResultsRegion() {
   const sortOptions = [['common', '共同點多到少'], ['recent', '最近活躍'], ['grade', '年級相近']];
   const outgoing = inviteFeedback ? `<div class="invite-feedback-banner search-invite-feedback" role="status"><span>已送出邀請，對方同意後才能聊天</span><button type="button" data-action="withdraw-invite-feedback" data-id="${esc(inviteFeedback.id)}">撤回</button></div>` : '';
   const emptyState = `<div class="search-empty-state"><span class="search-empty-icon">⌕</span><h3>沒有符合的人</h3><p>${suggestion ? `目前影響最大的是「${esc(suggestion.label)}」，放寬這項條件可以查看更多同學。` : '試著調整關鍵字或篩選條件，再看看其他同學。'}</p><div class="search-empty-actions">${suggestion ? `<button type="button" class="btn soft small" data-action="clear-search-field" data-key="${esc(suggestion.key)}">放寬「${esc(suggestion.label)}」</button>` : ''}<button type="button" class="btn outline small" data-action="clear-all-search-filters">清除全部條件</button></div></div>`;
-  return `<div class="results-head"><div><h2>找到 ${results.length} 位同學</h2><p class="muted small">依公開資料與你已選條件即時比對</p></div><label class="search-sort-control"><span>排序</span><select id="search-sort" aria-label="搜尋結果排序">${sortOptions.map(([value, label]) => `<option value="${value}" ${searchSort === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div>${outgoing}<div class="search-results" id="search-results">${results.map(renderSearchResultCard).join('') || emptyState}</div>`;
+  const selectedSort = activeSearchSort(state.profile);
+  const guidance = profileHasCampusMatchingData(state.profile) ? '' : campusMatchingGuidance('search-campus-guidance');
+  return `<div class="results-head"><div><h2>找到 ${results.length} 位同學</h2><p class="muted small">依公開資料與你已選條件即時比對</p>${guidance}</div><label class="search-sort-control"><span>排序</span><select id="search-sort" aria-label="搜尋結果排序">${sortOptions.map(([value, label]) => `<option value="${value}" ${selectedSort === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div>${outgoing}<div class="search-results" id="search-results">${results.map(renderSearchResultCard).join('') || emptyState}</div>`;
 }
 
 function renderSearchFilterPanel(fieldMarkup) {
@@ -2467,7 +2492,7 @@ async function handleAction(action, target) {
         searchFilters = { major: '', year: '', course: [], dorm: '', club: '', interest: [], language: [], availability: [], studentType: '', zodiac: '', mbti: '' };
         searchKeyword = '';
         searchQuickFilters = { sameMajor: false, commonAvailability: false, commonCourse: false };
-        searchSort = 'common';
+        searchSort = null;
         render();
         break;
       case 'new-search': render(); break;
@@ -2493,7 +2518,8 @@ async function handleAction(action, target) {
         break;
       }
       case 'edit-profile-section': editProfileSection(target.dataset.section); break;
-      case 'open-personal-setting': personalSettingSection = target.dataset.section; render(); break;
+      case 'open-personal-setting': personalSettingSection = target.dataset.section; service.state().activeView = 'personal'; render(); break;
+      case 'go-school-profile': personalSettingSection = 'campus'; service.state().activeView = 'personal'; render(); break;
       case 'back-personal-setting': personalSettingSection = ''; render(); break;
       case 'apply-privacy-preset': {
         const value = target.dataset.value;

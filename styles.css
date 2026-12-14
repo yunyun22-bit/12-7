@@ -769,6 +769,13 @@ textarea{resize:vertical;overflow:auto}
 }
 .activity-create-fab{position:static;inset:auto;display:flex;width:max-content;max-width:100%;margin:16px 0 0 auto}
 
+/* Keep campus matching guidance actionable without presenting empty zero counts. */
+.campus-matching-guidance{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--brand);font-size:.72rem;line-height:1.35;text-align:left;cursor:pointer}
+.campus-matching-guidance span{flex:none;font-size:1rem}
+.campus-matching-guidance:hover{border-color:var(--brand);background:var(--brand-soft)}
+.explore-common-points .campus-matching-guidance{margin:2px 0 0}
+.search-campus-guidance{margin-top:7px}
+
 /* Activity filters, participation states, and date picker. */
 .activity-category-pills{display:flex;flex-wrap:wrap;gap:7px;min-width:0}
 .activity-filter-toggles{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:-5px 0 18px}
@@ -1295,6 +1302,13 @@ html[data-theme="dark"] .search-match-highlight{background:#74602c;color:#fff1b7
   .modal>footer:has([data-action="search-like"],[data-action="modal-like"]){justify-content:center}
   .privacy-bulk-setting{width:100%}
   .privacy-scope-list{gap:4px}
+}
+
+@media(max-width:780px){
+  body.toast-visible .main-area .page-content{padding-top:76px!important}
+  body.toast-visible .auth-wrap:has(.onboarding-wizard){padding-top:calc(64px + env(safe-area-inset-top))!important}
+  body.toast-visible .toast-root{top:calc(66px + env(safe-area-inset-top) + 6px);bottom:auto}
+  body.toast-visible:has(.onboarding-wizard) .toast-root{top:calc(6px + env(safe-area-inset-top))}
 }
 
 /* NiceCU brand, fast avatar assets, and onboarding cleanup. */
