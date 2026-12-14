@@ -179,6 +179,46 @@ initialState.activities.push(...addedActivities.map(([title, category, emoji, da
   return { id: `a${i + 4}`, title, category, emoji, date, place, description, members: 3 + i % 7, limit: 8 + i % 5, joined: i % 4 === 0, host: host.nickname, joinMode: i % 2 ? '自由加入' : '審核加入', status: 'open', joinRequests: [], messages };
 }));
 
+const activityCategoryAliases = {
+  '讀書學習': '讀書', '運動健身': '運動', '語言交流': '校園活動', '興趣交流': '校園活動',
+  '美食探索': '吃飯', '戶外活動': '運動', '校園生活': '校園活動', '志工服務': '校園活動'
+};
+const activityStartTimes = ['14:00', '18:30', '19:00', '15:00', '16:00', '17:30', '13:30', '18:00', '14:30', '17:00', '15:30', '19:30', '16:30', '18:30'];
+const activityDurationMinutes = [120, 120, 90, 90, 180, 60, 120, 60, 90, 60, 90, 120, 90, 90];
+const activityWeekdays = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+function localDateTimeValue(date) {
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+function formatSeedActivityDate(date) {
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getMonth() + 1}/${date.getDate()}（${activityWeekdays[date.getDay()].replace('週', '')}）${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+initialState.activities.forEach((activity, index) => {
+  const originalCategory = activity.category;
+  activity.category = originalCategory === '興趣交流' && /桌遊/.test(activity.title) ? '桌遊' : activityCategoryAliases[originalCategory] || originalCategory;
+  const start = new Date();
+  start.setDate(start.getDate() + 2 + index * 2);
+  const [hour, minute] = activityStartTimes[index % activityStartTimes.length].split(':').map(Number);
+  start.setHours(hour, minute, 0, 0);
+  const end = new Date(start.getTime() + activityDurationMinutes[index % activityDurationMinutes.length] * 60000);
+  activity.startsAt = localDateTimeValue(start);
+  activity.endsAt = localDateTimeValue(end);
+  activity.date = formatSeedActivityDate(start);
+  activity.waitlist ||= [];
+  activity.participants ||= [];
+  const desiredMembers = Math.min(Math.max(0, Number(activity.members) || 0), Number(activity.limit) || 99);
+  const joinedCount = activity.joined ? 1 : 0;
+  if (activity.joined) activity.participants.push({ userId: 'me', nickname: initialState.profile.nickname || '我', avatar: initialState.profile.avatar || 'cat', avatarBg: initialState.profile.avatarBg });
+  const excludedIds = new Set((activity.joinRequests || []).filter((request) => request.status === 'pending').map((request) => request.userId));
+  const others = initialState.candidates.filter((person) => person.nickname !== activity.host && !excludedIds.has(person.id));
+  for (let memberIndex = 0; memberIndex < desiredMembers - joinedCount; memberIndex += 1) {
+    const person = others[(index * 7 + memberIndex) % others.length];
+    activity.participants.push({ userId: person.id, nickname: person.nickname, avatar: person.avatar, avatarBg: person.avatarBg });
+  }
+  if (index === 3) activity.limit = Math.max(2, activity.members);
+});
+
 const sampleTagProfiles = [
   { interests:['跑咖','動漫','英文對話'], personalityTags:['慢熟','好奇心強','訊息秒回'], appearanceTags:['黑框眼鏡','日系穿搭'] },
   { interests:['重訓','羽球','火鍋狂熱'], personalityTags:['人來瘋','靠譜','說走就走'], appearanceTags:['高挑','有在健身','運動風'] },

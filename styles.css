@@ -769,6 +769,30 @@ textarea{resize:vertical;overflow:auto}
 }
 .activity-create-fab{position:static;inset:auto;display:flex;width:max-content;max-width:100%;margin:16px 0 0 auto}
 
+/* Activity filters, participation states, and date picker. */
+.activity-category-pills{display:flex;flex-wrap:wrap;gap:7px;min-width:0}
+.activity-filter-toggles{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:-5px 0 18px}
+.activity-filter-toggle{min-height:38px;padding:8px 12px;border:1px solid var(--line);border-radius:22px;background:var(--surface);color:var(--muted);font-size:.76rem}
+.activity-filter-toggle.selected{border-color:var(--brand);background:var(--brand-soft);color:var(--brand);font-weight:700}
+.activity-result-count{margin-left:auto;color:var(--muted);font-size:.74rem;white-space:nowrap}
+.activity-card-topline{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.activity-status{display:inline-flex;align-items:center;border-radius:20px;padding:4px 8px;font-size:.68rem;font-weight:700;white-space:nowrap}
+.activity-status.pending{background:#fff3d9;color:#896622}.activity-status.waitlisted{background:#e9eff7;color:#456889}.activity-status.ended{background:#eef0ed;color:#778178}
+.activity-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+.activity-actions .btn:disabled{background:#e4e7e3;border-color:#e4e7e3;color:#8a938c;cursor:not-allowed;opacity:1}
+.activity-participants{display:flex;align-items:center;gap:8px;min-height:30px;margin-top:10px;color:var(--muted);font-size:.68rem}
+.activity-participant-avatars{display:flex;align-items:center;gap:3px}.activity-participant-avatars .avatar{width:25px;height:25px;font-size:.77rem}
+.activity-card-ended{opacity:.84}.activity-ended-list{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}.activity-ended-list summary{cursor:pointer;color:var(--muted);font-size:.82rem;font-weight:650;margin-bottom:14px}
+.activity-empty-state{grid-column:1/-1;display:grid;justify-items:center;gap:8px;padding:35px 18px;border:1px dashed var(--line);border-radius:16px;background:var(--surface);text-align:center;color:var(--muted)}
+.activity-empty-state strong{color:var(--ink);font-size:.95rem}.activity-empty-state p{margin:0 0 5px;font-size:.78rem;line-height:1.55}
+.activity-time-fields{display:grid;gap:10px;min-width:0;border:1px solid var(--line);border-radius:12px;padding:12px}
+.activity-time-fields legend{padding:0 5px;font-size:.78rem;font-weight:650}.activity-time-fields>div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.activity-time-fields label{display:grid;gap:6px;font-size:.76rem;font-weight:650}.activity-time-fields input{min-width:0;width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink)}
+.activity-member-list{margin-top:14px}.activity-member-list h3{font-size:.82rem;margin:0 0 8px}.activity-member-list>div{display:flex;flex-wrap:wrap;gap:7px}.activity-member-chip{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border-radius:20px;background:var(--brand-soft);font-size:.7rem}
+.main-area:has(.activity-create-fab) .page-content{padding-bottom:24px}
+@media(max-width:780px){.activity-grid{grid-template-columns:minmax(0,1fr)}.activity-toolbar{align-items:flex-start;flex-direction:column}.activity-filter-toggles{margin-top:0}.activity-create-fab{position:static;inset:auto;margin:16px 0 0 auto}.main-area:has(.activity-create-fab) .page-content{padding-bottom:calc(24px + env(safe-area-inset-bottom))}}
+@media(max-width:390px){.activity-filter-toggle{font-size:.69rem;padding:7px 9px}.activity-actions{gap:4px}.activity-actions .btn{padding-inline:8px;font-size:.67rem}.activity-result-count{font-size:.68rem}}
+
 /* Profile card > Other: grouped tag cards and a focused tag cloud panel. */
 .profile-card-other-pane .tag-editor-group>h3{display:none}
 .profile-card-other-pane .tag-editor-group>div{display:block}

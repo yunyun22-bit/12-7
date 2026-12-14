@@ -23,6 +23,9 @@ let searchFiltersOpen = false;
 let searchSort = 'common';
 let searchSectionsOpen = { department: false, schedule: false, club: false, interest: false, connection: false };
 let activityFilter = '全部';
+let activityOnlyOpenSpots = false;
+let activityOnlyMyFreeTime = false;
+let activityExpiryTimer = null;
 let messageTab = 'friends';
 let mobileChatOpen = false;
 let selectedGroupId = null;
@@ -64,14 +67,11 @@ const zodiacGroups = {
   '水象星座': ['巨蟹', '天蠍', '雙魚']
 };
 const activityCategoryOptions = {
-  '讀書學習': { emoji: '📚', style: 'study' },
-  '運動健身': { emoji: '🏸', style: 'sport' },
-  '語言交流': { emoji: '🌏', style: 'language' },
-  '興趣交流': { emoji: '🎨', style: 'art' },
-  '美食探索': { emoji: '🍜', style: 'food' },
-  '戶外活動': { emoji: '🏕️', style: 'outdoor' },
-  '校園生活': { emoji: '🎓', style: 'campus' },
-  '志工服務': { emoji: '🤝', style: 'service' }
+  '吃飯': { emoji: '🍜', style: 'food' },
+  '運動': { emoji: '🏸', style: 'sport' },
+  '讀書': { emoji: '📚', style: 'study' },
+  '桌遊': { emoji: '🎲', style: 'art' },
+  '校園活動': { emoji: '🎓', style: 'campus' }
 };
 
 function getOnboardingDefinitions() {
@@ -1206,11 +1206,101 @@ function refreshSearchView() {
   }
 }
 
+const activityLegacyCategories = { '讀書學習': '讀書', '運動健身': '運動', '語言交流': '校園活動', '興趣交流': '校園活動', '美食探索': '吃飯', '戶外活動': '運動', '校園生活': '校園活動', '志工服務': '校園活動' };
+const activityWeekdayShort = ['日', '一', '二', '三', '四', '五', '六'];
+
+function normalizedActivityCategory(activity) {
+  if (activity.category === '興趣交流' && /桌遊/.test(activity.title || '')) return '桌遊';
+  return activityLegacyCategories[activity.category] || activity.category;
+}
+
+function activityDateValue(activity, key = 'startsAt') {
+  const value = activity[key];
+  if (value) {
+    const date = new Date(value);
+    if (!Number.isNaN(date.getTime())) return date;
+  }
+  return null;
+}
+
+function formatActivityDate(activity) {
+  const date = activityDateValue(activity);
+  if (!date) return activity.date || '時間未設定';
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getMonth() + 1}/${date.getDate()}（${activityWeekdayShort[date.getDay()]}）${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function activityIsEnded(activity, now = Date.now()) {
+  const end = activityDateValue(activity, 'endsAt');
+  return activity.status !== 'open' || Boolean(end && end.getTime() < now);
+}
+
+function activityAvailabilitySlots(activity) {
+  if (Array.isArray(activity.availability) && activity.availability.length) return activity.availability;
+  const start = activityDateValue(activity);
+  if (!start) return [];
+  const weekday = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'][start.getDay()];
+  if (start.getDay() === 0 || start.getDay() === 6) return [weekday, `${weekday}${start.getHours() < 12 ? '上午' : start.getHours() < 18 ? '下午' : '晚上'}`];
+  const startMinutes = start.getHours() * 60 + start.getMinutes();
+  const period = classPeriods.map(([name, range]) => ({ name, minutes: Number(range.slice(0, 2)) * 60 + Number(range.slice(3, 5)) }))
+    .sort((a, b) => Math.abs(a.minutes - startMinutes) - Math.abs(b.minutes - startMinutes))[0];
+  return period && Math.abs(period.minutes - startMinutes) <= 40 ? [`${weekday}${period.name}`] : [];
+}
+
+function activityParticipationState(activity) {
+  const pending = (activity.joinRequests || []).find((request) => request.userId === 'me' && request.status === 'pending');
+  const waitlistIndex = (activity.waitlist || []).findIndex((person) => person.userId === 'me');
+  if (activity.joined) return { type: 'joined' };
+  if (pending) return { type: 'pending' };
+  if (waitlistIndex >= 0) return { type: 'waitlisted', position: waitlistIndex + 1 };
+  if (activity.members >= activity.limit) return { type: 'full' };
+  return { type: activity.joinMode === '自由加入' ? 'open' : 'approval' };
+}
+
+function activityActionMarkup(activity, compact = false) {
+  const id = esc(activity.id);
+  const state = activityParticipationState(activity);
+  const size = compact ? ' small' : '';
+  if (state.type === 'joined') return `<button class="btn soft${size}" data-action="join-activity" data-id="${id}">退出活動</button>`;
+  if (state.type === 'pending') return `<span class="activity-status pending">審核中</span><button class="btn outline${size}" data-action="join-activity" data-id="${id}">取消申請</button>`;
+  if (state.type === 'waitlisted') return `<span class="activity-status waitlisted">候補第 ${state.position} 位</span><button class="btn outline${size}" data-action="waitlist-activity" data-id="${id}">取消候補</button>`;
+  if (state.type === 'full') return `<button class="btn outline${size}" disabled>已額滿</button><button class="btn primary${size}" data-action="waitlist-activity" data-id="${id}">候補</button>`;
+  return `<button class="btn primary${size}" data-action="join-activity" data-id="${id}">${state.type === 'open' ? '直接加入' : '申請加入'}</button>`;
+}
+
+function renderActivityCard(activity, state, ended = false) {
+  const category = normalizedActivityCategory(activity);
+  const categoryStyle = activityCategoryOptions[category]?.style || 'study';
+  const participants = activity.participants || [];
+  const memberAvatars = participants.slice(0, 5).map((person) => avatar(person.avatar || 'cat', 'tiny-avatar', person.avatarBg)).join('');
+  const joinMode = activity.joinMode === '自由加入' ? '自由加入' : '需審核';
+  const hostAvatar = state.candidates.find((person) => person.nickname === activity.host)?.avatar || '🐰';
+  const hostAvatarValue = activity.host === state.profile.nickname ? state.profile.avatar : hostAvatar;
+  return `<article class="activity-card ${ended ? 'activity-card-ended' : ''}"><div class="activity-illustration ${categoryStyle}"><span>${esc(activity.emoji || activityCategoryOptions[category]?.emoji || '🎓')}</span><span class="category-label">${esc(category)}</span><button class="bookmark" data-action="save-activity" data-id="${esc(activity.id)}" aria-label="收藏活動">♡</button></div><div class="activity-body"><div class="activity-card-topline"><span class="activity-kicker">${esc(joinMode)}</span>${ended ? '<span class="activity-status ended">已結束</span>' : ''}</div><h2>${esc(activity.title)}</h2><p>${esc(activity.description)}</p><div class="activity-meta"><span>▦ ${esc(formatActivityDate(activity))}</span><span>⌖ ${esc(activity.place)}</span><span>♧ 參加人數 ${Number(activity.members) || 0} / ${Number(activity.limit) || 0}</span></div><div class="activity-participants"><span class="activity-participant-avatars">${memberAvatars}</span><span>${participants.length ? `參加者 ${participants.length} 位` : '尚無參加者'}</span></div><div class="activity-footer"><span class="host-avatar">${avatar(hostAvatarValue, 'tiny-avatar', activity.host === state.profile.nickname ? state.profile.avatarBg : undefined)} 發起人 ${esc(activity.host)}</span><div class="activity-actions"><button class="btn outline small" data-action="activity-detail" data-id="${esc(activity.id)}">查看詳情</button>${!ended && activity.joined ? `<button class="btn soft small" data-action="group-chat" data-id="${esc(activity.id)}">群聊</button>` : ''}${ended ? '' : activityActionMarkup(activity, true)}</div></div></div></article>`;
+}
+
 function renderActivities() {
-  const s = service.state();
+  const state = service.state();
+  const now = Date.now();
+  if (activityExpiryTimer) clearTimeout(activityExpiryTimer);
+  const nextExpiry = state.activities.map((activity) => activityDateValue(activity, 'endsAt')?.getTime()).filter((time) => time && time > now).sort((a, b) => a - b)[0];
+  if (nextExpiry) activityExpiryTimer = setTimeout(() => { if (service.state().activeView === 'activities') render(); }, Math.max(0, nextExpiry - now + 50));
   const cats = ['全部', ...Object.keys(activityCategoryOptions)];
-  const acts = s.activities.filter((a) => activityFilter === '全部' || a.category === activityFilter);
-  return `<div class="activity-toolbar"><div class="filter-pills">${cats.map((c) => `<button class="pill ${activityFilter === c ? 'selected' : ''}" data-action="activity-filter" data-value="${c}">${c}</button>`).join('')}</div><span class="muted small">📍 僅顯示校園公共場所</span></div><div class="activity-grid">${acts.map((a) => `<article class="activity-card"><div class="activity-illustration ${activityCategoryOptions[a.category]?.style || 'study'}"><span>${esc(a.emoji || activityCategoryOptions[a.category]?.emoji || '🎓')}</span><span class="category-label">${esc(a.category)}</span><button class="bookmark" data-action="save-activity" data-id="${a.id}" aria-label="收藏活動">♡</button></div><div class="activity-body"><div class="activity-kicker">${esc(a.joinMode)}</div><h2>${esc(a.title)}</h2><p>${esc(a.description)}</p><div class="activity-meta"><span>▦ ${esc(a.date)}</span><span>⌖ ${esc(a.place)}</span><span>♧ 目前 ${a.members} / 自訂上限 ${a.limit} 人</span></div><div class="activity-footer"><span class="host-avatar">${avatar(s.candidates.find((person) => person.nickname === a.host)?.avatar || (a.host === '熊大哥' ? '🐻' : a.host === '兔小方' ? '🐰' : '🦊'), 'tiny-avatar')} 發起人 ${esc(a.host)}</span><div><button class="btn outline small" data-action="activity-detail" data-id="${a.id}">查看詳情</button> ${a.joined ? `<button class="btn soft small" data-action="group-chat" data-id="${a.id}">群聊</button>` : ''} <button class="btn ${a.joined ? 'soft' : 'primary'} small" data-action="join-activity" data-id="${a.id}">${a.joined ? '已加入' : '申請加入'}</button></div></div></div></article>`).join('') || '<div class="empty-state">目前沒有符合分類的活動。</div>'}</div><button class="btn primary activity-create-fab" data-action="create-activity">＋ 發起活動</button>`;
+  const allCurrent = state.activities.filter((activity) => activity.status === 'open' && !activityIsEnded(activity, now));
+  const ended = state.activities.filter((activity) => activity.status === 'open' && activityIsEnded(activity, now));
+  let activities = allCurrent.filter((activity) => activityFilter === '全部' || normalizedActivityCategory(activity) === activityFilter);
+  if (activityOnlyOpenSpots) activities = activities.filter((activity) => activity.members < activity.limit);
+  if (activityOnlyMyFreeTime) {
+    const myAvailability = new Set(state.profile.availability || []);
+    activities = activities.filter((activity) => activityAvailabilitySlots(activity).some((slot) => myAvailability.has(slot)));
+  }
+  const hasFilters = activityFilter !== '全部' || activityOnlyOpenSpots || activityOnlyMyFreeTime;
+  activities.sort((a, b) => (activityDateValue(a)?.getTime() || 0) - (activityDateValue(b)?.getTime() || 0));
+  const activeCriteria = [activityFilter !== '全部' ? `分類「${activityFilter}」` : '', activityOnlyOpenSpots ? '只看有空位' : '', activityOnlyMyFreeTime ? '只看我有空堂的時間' : ''].filter(Boolean);
+  const relaxTip = activityOnlyMyFreeTime && !(state.profile.availability || []).length ? '先在個人資料設定空堂，才能比對活動時間。' : activeCriteria.length ? `目前條件：${activeCriteria.join('、')}。可以先放寬其中一項。` : '目前沒有進行中的活動，稍後再來看看。';
+  const list = activities.length ? activities.map((activity) => renderActivityCard(activity, state)).join('') : `<div class="activity-empty-state"><strong>沒有符合的活動</strong><p>${esc(relaxTip)}</p>${hasFilters ? '<button class="btn outline small" data-action="clear-activity-filters">清除篩選</button>' : ''}</div>`;
+  const endedList = ended.length ? `<details class="activity-ended-list"><summary>已結束活動（${ended.length}）</summary><div class="activity-grid">${ended.map((activity) => renderActivityCard(activity, state, true)).join('')}</div></details>` : '';
+  return `<div class="activity-toolbar"><div class="activity-category-pills">${cats.map((category) => `<button class="pill ${activityFilter === category ? 'selected' : ''}" data-action="activity-filter" data-value="${category}">${category}</button>`).join('')}</div><span class="muted small">📍 校園公共場所</span></div><div class="activity-filter-toggles"><button class="activity-filter-toggle ${activityOnlyOpenSpots ? 'selected' : ''}" data-action="toggle-activity-open" aria-pressed="${activityOnlyOpenSpots}">◯ 只看有空位</button><button class="activity-filter-toggle ${activityOnlyMyFreeTime ? 'selected' : ''}" data-action="toggle-activity-availability" aria-pressed="${activityOnlyMyFreeTime}">◷ 只看我有空堂的時間</button><span class="activity-result-count">${activities.length} 個活動</span></div><div class="activity-grid">${list}</div>${endedList}<button class="btn primary activity-create-fab" data-action="create-activity">＋ 發起活動</button>`;
 }
 
 function renderMessages() {
@@ -1773,7 +1863,7 @@ function showActivity(id) {
   if (!a) return;
   const isHost = a.host === state.profile.nickname;
   const requests = isHost ? (a.joinRequests || []).filter((r) => r.status === 'pending') : [];
-  const status = a.status === 'cancelled' ? '<p class="cancelled-note">活動已取消</p>' : '';
+  const status = a.status === 'cancelled' ? '<p class="cancelled-note">活動已取消</p>' : activityIsEnded(a) ? '<p class="activity-status ended">活動已結束</p>' : '';
   const manage = requests.length ? `<section class="applicant-review"><h3>待審核申請</h3><p class="muted small">以下資料僅提供活動發起人審核申請。</p>${requests.map((r) => {
     const candidate = r.userId === 'me' ? state.profile : state.candidates.find((person) => person.id === r.userId);
     const applicant = { ...(candidate || {}), ...(r.applicantProfile || {}) };
@@ -1783,12 +1873,16 @@ function showActivity(id) {
     const languages = applicant.languages || [];
     return `<article class="applicant-review-card"><div class="applicant-review-head">${avatar(profileAvatar)}<div><strong>${esc(nickname)}</strong><p>${esc(applicant.major || '尚未填寫科系')}・${esc(applicant.year || '年級未填')}</p></div></div>${interests.length || languages.length ? `<div class="chips">${interests.map((item) => badge(`興趣・${item}`, 'sage')).join('')}${languages.map((item) => badge(`語言・${item}`, 'light')).join('')}</div>` : ''}<div class="applicant-review-actions"><button class="btn primary small" data-action="approve-join" data-activity="${id}" data-id="${r.id}">同意申請</button><button class="btn outline small" data-action="decline-join" data-activity="${id}" data-id="${r.id}">略過</button></div></article>`;
   }).join('')}</section>` : '';
-  const actions = a.status !== 'open' ? '<button class="btn primary" data-action="close-modal">完成</button>' : isHost ? `<button class="btn outline" data-action="close-modal">關閉</button><button class="btn danger-btn" data-action="cancel-activity" data-id="${id}">取消活動</button>` : `<button class="btn outline" data-action="close-modal">關閉</button><button class="btn ${a.joined ? 'soft' : 'primary'}" data-action="join-activity" data-id="${id}">${a.joined ? '退出活動' : a.joinRequests?.some((r) => r.userId === 'me' && r.status === 'pending') ? '已送出申請' : '申請加入'}</button>`;
-  modal('活動詳情', `${status}<div class="activity-modal-art">${esc(a.emoji || activityCategoryOptions[a.category]?.emoji || '🎓')}</div><h2>${esc(a.title)}</h2><p>${esc(a.description)}</p><div class="modal-facts"><p>▦ ${esc(a.date)}</p><p>⌖ ${esc(a.place)}</p><p>♧ 目前 ${a.members} 人／發起人自訂上限 ${a.limit} 人・${esc(a.joinMode)}</p><p>由 ${esc(a.host)} 發起</p></div>${manage}<div class="privacy-callout">活動以校園公共場所為主；請勿分享私人住址或即時位置。</div>`, actions);
+  const end = activityDateValue(a, 'endsAt');
+  const participants = (a.participants || []).map((person) => `<span class="activity-member-chip">${avatar(person.avatar || 'cat', 'tiny-avatar', person.avatarBg)} ${esc(person.nickname || '同學')}</span>`).join('');
+  const actions = a.status !== 'open' || activityIsEnded(a) ? '<button class="btn primary" data-action="close-modal">完成</button>' : isHost ? `<button class="btn outline" data-action="close-modal">關閉</button><button class="btn danger-btn" data-action="cancel-activity" data-id="${id}">取消活動</button>` : `<button class="btn outline" data-action="close-modal">關閉</button>${activityActionMarkup(a)}`;
+  modal('活動詳情', `${status}<div class="activity-modal-art">${esc(a.emoji || activityCategoryOptions[normalizedActivityCategory(a)]?.emoji || '🎓')}</div><h2>${esc(a.title)}</h2><p>${esc(a.description)}</p><div class="modal-facts"><p>▦ ${esc(formatActivityDate(a))}${end ? `－${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}` : ''}</p><p>⌖ ${esc(a.place)}</p><p>♧ 參加人數 ${Number(a.members) || 0} 人／上限 ${Number(a.limit) || 0} 人・${esc(a.joinMode === '自由加入' ? '自由加入' : '需審核')}</p><p>由 ${esc(a.host)} 發起</p></div>${participants ? `<section class="activity-member-list"><h3>參加者</h3><div>${participants}</div></section>` : ''}${a.waitlist?.length ? `<p class="muted small">候補 ${a.waitlist.length} 人，依加入順序遞補。</p>` : ''}${manage}<div class="privacy-callout">活動以校園公共場所為主；請勿分享私人住址或即時位置。</div>`, actions);
 }
 
 function createActivityModal() {
-  modal('發起校園活動', `<form id="activity-form" class="stack-form"><label>活動名稱<input name="title" required maxlength="40" placeholder="例：期中讀書團"></label><label>活動類別<select name="category">${Object.keys(activityCategoryOptions).map((category) => `<option>${esc(category)}</option>`).join('')}</select></label><label>活動時間<input name="date" required placeholder="例：5/24（六）14:00－16:00"></label><label>校園公共地點<input name="place" required placeholder="請勿填寫私人住址"></label><label>活動說明<textarea name="description" rows="3" maxlength="180" placeholder="一起做什麼？"></textarea></label><label>參加人數上限（自行設定）<input name="limit" type="number" min="2" step="1" value="8" required><small class="field-hint">系統不設固定最高人數，請依活動安排填寫上限。</small></label><label>加入方式<select name="joinMode"><option>自由加入</option><option>審核加入</option></select></label></form><p class="field-note">原型資料僅儲存在本機，不會發布給真實使用者。</p>`, '<button class="btn outline" data-action="close-modal">取消</button><button class="btn primary" data-action="submit-activity">建立活動</button>');
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  const defaultDate = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+  modal('發起校園活動', `<form id="activity-form" class="stack-form"><label>活動名稱<input name="title" required maxlength="40" placeholder="例：期中讀書團"></label><label>活動類別<select name="category">${Object.keys(activityCategoryOptions).map((category) => `<option>${esc(category)}</option>`).join('')}</select></label><fieldset class="activity-time-fields"><legend>活動時間</legend><label>日期<input name="startDate" type="date" min="${defaultDate}" value="${defaultDate}" required></label><div><label>開始時間<input name="startTime" type="time" value="14:00" required></label><label>結束時間<input name="endTime" type="time" value="16:00" required></label></div></fieldset><label>校園公共地點<input name="place" required placeholder="請勿填寫私人住址"></label><label>活動說明<textarea name="description" rows="3" maxlength="180" placeholder="一起做什麼？"></textarea></label><label>參加人數上限（自行設定）<input name="limit" type="number" min="2" step="1" value="8" required><small class="field-hint">請依活動安排填寫上限。</small></label><label>加入方式<select name="joinMode"><option value="自由加入">自由加入</option><option value="審核加入">需審核</option></select></label></form><p class="field-note">活動資料僅存在本機原型。</p>`, '<button class="btn outline" data-action="close-modal">取消</button><button class="btn primary" data-action="submit-activity">建立活動</button>');
 }
 
 function confirmModal(title, message, action, value = '') {
@@ -2149,10 +2243,27 @@ async function handleAction(action, target) {
       case 'apply-profile-tag-panel': applyProfileTagPanel(); break;
       case 'view-profile': showProfile(id); break;
       case 'activity-filter': activityFilter = target.dataset.value; render(); break;
+      case 'toggle-activity-open': activityOnlyOpenSpots = !activityOnlyOpenSpots; render(); break;
+      case 'toggle-activity-availability': activityOnlyMyFreeTime = !activityOnlyMyFreeTime; render(); break;
+      case 'clear-activity-filters': activityFilter = '全部'; activityOnlyOpenSpots = false; activityOnlyMyFreeTime = false; render(); break;
       case 'create-activity': createActivityModal(); break;
       case 'submit-activity': document.querySelector('#activity-form')?.requestSubmit(); break;
       case 'activity-detail': showActivity(id); break;
-      case 'join-activity': service.joinActivity(id); closeModal(); toast('活動狀態已更新'); render(); break;
+      case 'join-activity': {
+        try {
+          const result = service.joinActivity(id);
+          const messages = { joined: '已直接加入活動', 'application-pending': '已送出申請，等待發起人審核', 'application-cancelled': '已取消加入申請', 'waitlist-cancelled': '已取消候補', left: '已退出活動', promoted: '退出完成；你已依候補順序遞補加入' };
+          closeModal(); toast(messages[result] || '活動狀態已更新'); render();
+        } catch (error) { toast(error.message || '活動狀態更新失敗', 'error'); }
+        break;
+      }
+      case 'waitlist-activity': {
+        try {
+          const result = service.joinActivityWaitlist(id);
+          closeModal(); toast(result === 'waitlisted' ? '已加入候補名單，空位將依序遞補' : result === 'waitlist-cancelled' ? '已取消候補' : '活動狀態已更新'); render();
+        } catch (error) { toast(error.message || '候補狀態更新失敗', 'error'); }
+        break;
+      }
       case 'approve-join': service.respondActivityRequest(target.dataset.activity, id, true); toast('已核准加入申請'); showActivity(target.dataset.activity); break;
       case 'decline-join': service.respondActivityRequest(target.dataset.activity, id, false); toast('已略過加入申請'); showActivity(target.dataset.activity); break;
       case 'cancel-activity': service.cancelActivity(id); toast('活動已取消'); showActivity(id); break;
@@ -2314,7 +2425,12 @@ document.addEventListener('submit', async (event) => {
   if (form.id === 'activity-form') {
     const d = new FormData(form);
     const cat = String(d.get('category'));
-    service.createActivity({ title: String(d.get('title')).trim(), category: cat, emoji: activityCategoryOptions[cat]?.emoji || '🎓', date: String(d.get('date')).trim(), place: String(d.get('place')).trim(), limit: Number(d.get('limit')), description: String(d.get('description')).trim() || '一起在校園參與活動，認識新朋友。', joinMode: String(d.get('joinMode')) });
+    const startsAt = `${String(d.get('startDate'))}T${String(d.get('startTime'))}`;
+    const endsAt = `${String(d.get('startDate'))}T${String(d.get('endTime'))}`;
+    if (new Date(endsAt) <= new Date(startsAt)) { toast('結束時間需晚於開始時間。', 'error'); return; }
+    const activityStart = new Date(startsAt);
+    const formattedDate = `${activityStart.getMonth() + 1}/${activityStart.getDate()}（${activityWeekdayShort[activityStart.getDay()]}）${String(activityStart.getHours()).padStart(2, '0')}:${String(activityStart.getMinutes()).padStart(2, '0')}`;
+    service.createActivity({ title: String(d.get('title')).trim(), category: cat, emoji: activityCategoryOptions[cat]?.emoji || '🎓', date: formattedDate, startsAt, endsAt, availability: activityAvailabilitySlots({ startsAt }), place: String(d.get('place')).trim(), limit: Number(d.get('limit')), description: String(d.get('description')).trim() || '一起在校園參與活動，認識新朋友。', joinMode: String(d.get('joinMode')) });
     closeModal(); activityFilter = '全部'; service.state().activeView = 'activities'; render(); toast('活動已建立（本機模擬）');
   }
 });

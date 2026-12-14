@@ -4,6 +4,41 @@ const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36)
 const clock = () => new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
 const localDateKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
+function ensureActivityCollections(activity) {
+  activity.joinRequests ||= [];
+  activity.participants ||= [];
+  activity.waitlist ||= [];
+  activity.members = Math.max(0, Number(activity.members) || 0);
+  const me = repository.state.profile;
+  if (activity.joined && !activity.participants.some((person) => person.userId === 'me')) {
+    activity.participants.push({ userId: 'me', nickname: me.nickname || '我', avatar: me.avatar || 'cat', avatarBg: me.avatarBg });
+  }
+  return activity;
+}
+
+function promoteActivityWaitlist(activity) {
+  activity.lastPromoted = null;
+  while (activity.members < activity.limit && activity.waitlist.length) {
+    const next = activity.waitlist.shift();
+    if (next.userId === 'me') {
+      activity.joined = true;
+      activity.participants.push(next);
+    } else {
+      activity.participants.push(next);
+    }
+    activity.members += 1;
+    activity.lastPromoted = next.userId;
+  }
+}
+
+function leaveActivity(activity) {
+  activity.participants = activity.participants.filter((person) => person.userId !== 'me');
+  activity.joined = false;
+  activity.members = Math.max(0, activity.members - 1);
+  promoteActivityWaitlist(activity);
+  return activity.lastPromoted === 'me' ? 'promoted' : 'left';
+}
+
 export const service = {
   state: () => repository.state,
   signInSchoolEmail(email = 'student@g.ncu.edu.tw') {
@@ -109,35 +144,81 @@ export const service = {
   joinActivity(id) {
     const activity = repository.state.activities.find((item) => item.id === id);
     if (!activity || activity.status !== 'open') throw new Error('活動目前無法加入。');
-    activity.joinRequests ||= [];
-    if (activity.joined) { activity.joined = false; activity.members = Math.max(0, activity.members - 1); }
-    else if (activity.joinMode === '審核加入') {
-      if (activity.joinRequests.some((r) => r.userId === 'me' && r.status === 'pending')) throw new Error('加入申請已送出，請等待發起人審核。');
+    ensureActivityCollections(activity);
+    if (activity.joined) {
+      const result = leaveActivity(activity);
+      repository.save();
+      return result;
+    }
+    const request = activity.joinRequests.find((r) => r.userId === 'me' && r.status === 'pending');
+    if (request) {
+      request.status = 'cancelled';
+      repository.save();
+      return 'application-cancelled';
+    }
+    const waitingIndex = activity.waitlist.findIndex((person) => person.userId === 'me');
+    if (waitingIndex >= 0) {
+      activity.waitlist.splice(waitingIndex, 1);
+      repository.save();
+      return 'waitlist-cancelled';
+    }
+    if (activity.members >= activity.limit) throw new Error('活動名額已滿，請選擇候補。');
+    if (activity.joinMode === '審核加入') {
       const profile = repository.state.profile;
       activity.joinRequests.push({
         id: makeId('jr'), userId: 'me', nickname: profile.nickname, avatar: profile.avatar, status: 'pending', createdAt: new Date().toISOString(),
         applicantProfile: { nickname: profile.nickname, avatar: profile.avatar, major: profile.major, year: profile.year, interests: [...(profile.interests || [])] }
       });
+      repository.save();
+      return 'application-pending';
     } else {
-      if (activity.members >= activity.limit) throw new Error('活動名額已滿。');
-      activity.joined = true; activity.members += 1;
+      const profile = repository.state.profile;
+      activity.joined = true;
+      activity.members += 1;
+      activity.participants.push({ userId: 'me', nickname: profile.nickname || '我', avatar: profile.avatar || 'cat', avatarBg: profile.avatarBg });
+      repository.save();
+      return 'joined';
     }
+  },
+  joinActivityWaitlist(id) {
+    const activity = repository.state.activities.find((item) => item.id === id);
+    if (!activity || activity.status !== 'open') throw new Error('活動目前無法候補。');
+    ensureActivityCollections(activity);
+    if (activity.members < activity.limit) throw new Error('目前還有空位，可以直接加入。');
+    const existing = activity.waitlist.findIndex((person) => person.userId === 'me');
+    if (existing >= 0) {
+      activity.waitlist.splice(existing, 1);
+      repository.save();
+      return 'waitlist-cancelled';
+    }
+    const profile = repository.state.profile;
+    activity.waitlist.push({ userId: 'me', nickname: profile.nickname || '我', avatar: profile.avatar || 'cat', avatarBg: profile.avatarBg, joinedAt: new Date().toISOString() });
     repository.save();
+    return 'waitlisted';
   },
   respondActivityRequest(activityId, requestId, accept) {
     const activity = repository.state.activities.find((item) => item.id === activityId);
     const request = activity?.joinRequests?.find((item) => item.id === requestId);
     if (!activity || !request || request.status !== 'pending') return;
+    ensureActivityCollections(activity);
     if (accept && activity.members >= activity.limit) throw new Error('活動名額已滿，無法核准。');
     request.status = accept ? 'accepted' : 'declined';
-    if (accept) { activity.members += 1; if (request.userId === 'me') activity.joined = true; }
+    if (accept) {
+      if (!activity.participants.some((person) => person.userId === request.userId)) {
+        activity.members += 1;
+        activity.participants.push({ userId: request.userId, nickname: request.nickname, avatar: request.avatar });
+      }
+      if (request.userId === 'me') activity.joined = true;
+    }
     repository.save();
   },
   cancelActivity(id) { const activity = repository.state.activities.find((item) => item.id === id); if (activity?.host !== repository.state.profile.nickname) throw new Error('只有發起人可取消活動。'); if (activity.status !== 'open') return; activity.status = 'cancelled'; repository.save(); },
   createActivity(data) {
     const limit = Number(data.limit);
     if (!Number.isSafeInteger(limit) || limit < 2) throw new Error('請填寫至少 2 人的活動人數上限。');
-    repository.state.activities.unshift({ id: makeId('a'), ...data, limit, members: 1, joined: true, joinRequests: [], messages: [], status: 'open', host: repository.state.profile.nickname });
+    const profile = repository.state.profile;
+    const host = { userId: 'me', nickname: profile.nickname || '我', avatar: profile.avatar || 'cat', avatarBg: profile.avatarBg };
+    repository.state.activities.unshift({ id: makeId('a'), ...data, limit, members: 1, joined: true, participants: [host], waitlist: [], joinRequests: [], messages: [], status: 'open', host: profile.nickname || '我', createdAt: new Date().toISOString() });
     repository.save();
   },
   report(target, reason = '') { repository.state.lastReport = { target, reason, createdAt: new Date().toISOString(), status: 'mock-received' }; repository.save(); },
