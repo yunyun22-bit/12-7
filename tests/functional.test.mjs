@@ -15,7 +15,7 @@ globalThis.CustomEvent = class CustomEvent { constructor(type) { this.type = typ
 const { service } = await import('../src/services/app-service.js');
 const { majorGroups, clubGroups, catalogUpdatedAt } = await import('../src/data/campus-options.js');
 const { courseCatalog } = await import('../src/data/course-catalog.js');
-const { avatarOptions, avatarBackgrounds } = await import('../src/data/mock-data.js');
+const { avatarOptions, avatarBackgrounds, initialState } = await import('../src/data/mock-data.js');
 
 test('every rendered action has a delegated UI handler', () => {
   const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
@@ -175,6 +175,41 @@ test('avatar editor offers eight original image roles without labels and the six
   assert.doesNotMatch(editor, /open-choice-picker/);
   assert.match(appSource, /function renderInlineThemeOptions\(\)/);
   assert.match(appSource, /preview\.outerHTML = `<div class="theme-grid"/);
+});
+
+test('mock discovery contains 100 unique, varied candidate profiles', () => {
+  const candidates = initialState.candidates;
+  assert.equal(candidates.length, 100);
+  assert.equal(new Set(candidates.map((person) => person.nickname)).size, 100);
+  assert.equal(new Set(candidates.map((person) => person.avatar)).size, avatarOptions.length);
+  assert.equal(new Set(candidates.map((person) => person.avatarBg)).size, avatarBackgrounds.length);
+  assert.ok(new Set(candidates.map((person) => `${person.avatar}|${person.avatarBg}`)).size >= 40);
+  for (const field of ['major','year','gender','zodiac','mbti','religion','hometown','courses','clubs','availability','interests','personalityTags','appearanceTags','languages','dorm']) {
+    assert.ok(candidates.every((person) => person[field] && (!Array.isArray(person[field]) || person[field].length)), `candidate missing ${field}`);
+  }
+  assert.ok(new Set(candidates.map((person) => person.interests.length)).size > 1);
+  assert.ok(new Set(candidates.map((person) => person.personalityTags.length)).size > 1);
+  assert.ok(new Set(candidates.map((person) => person.appearanceTags.length)).size > 1);
+  assert.equal(initialState.requests.filter((request) => request.status === 'pending').length, 10);
+});
+
+test('explore prioritizes shared tags and expands past the display limits', () => {
+  const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  assert.match(appSource, /const limits = \{ interests: 8, personalityTags: 5, appearanceTags: 5 \}/);
+  assert.match(appSource, /function getCommonProfileValues\([\s\S]*?theirs\.filter\(\(value\) => mineValues\.has\(value\)\)/);
+  assert.match(appSource, /data-action="toggle-explore-tag-group"/);
+  assert.match(appSource, /aria-expanded="false"/);
+  assert.match(appSource, /aria-expanded="true"/);
+  assert.match(appSource, /共同/);
+});
+
+test('incoming invite cards open a full profile with accept and skip actions', () => {
+  const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  assert.match(appSource, /data-action="request-profile"/);
+  assert.match(appSource, /function showRequestProfile\([\s\S]*?renderPeerDetails\(person\)/);
+  assert.match(appSource, /data-action="accept-request"[^>]*>✓ 同意/);
+  assert.match(appSource, /data-action="decline-request"[^>]*>略過/);
+  for (const label of ['共同課程','社團','共同空堂','興趣','個性','外表','語言','宿舍']) assert.ok(appSource.includes(`"${label}"`), `missing invite detail ${label}`);
 });
 
 test('clicks inside a modal do not trigger backdrop dismissal', () => {

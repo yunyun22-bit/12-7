@@ -30,11 +30,11 @@ let onboardingIsOptional = false;
 let profileReminderTimer = null;
 let profileReminderShown = false;
 let personalSettingSection = '';
+const expandedExploreTagGroups = new Set();
 const courseCatalogPromise = loadCourseCatalog();
 
 const profileBackgroundOptions = {
   religion: ['無宗教','佛教','道教','基督宗教','伊斯蘭教','其他'],
-  education: ['大學','碩士','博士','其他'],
   hometown: ['台北市','新北市','桃園市','台中市','台南市','高雄市','基隆市','新竹市','嘉義市','新竹縣','苗栗縣','彰化縣','南投縣','雲林縣','嘉義縣','屏東縣','宜蘭縣','花蓮縣','台東縣','澎湖縣','金門縣','連江縣','其他']
 };
 const languageGroups = { '常用語言': ['中文', '英文', '日文', '韓文', '法文', '德文', '西班牙文', '泰文', '越南文', '印尼文', '其他'] };
@@ -608,28 +608,30 @@ function onboardingView() {
   const percent = Math.round(((onboardingStepIndex + 1) / steps.length) * 100);
   const stepContent = step.type === 'avatar' ? `<section class="onboarding-avatar"><strong>設定虛擬頭貼</strong>${avatarEditor(true)}</section>` : step.type === 'basic' ? renderOnboardingBasicPage(p) : step.type === 'tagMacro' ? renderOnboardingTagMacroPage(step, p) : step.type === 'campus' ? renderOnboardingCampusPage(p) : renderOnboardingOptionPage('語言', '可交流語言', Object.values(languageGroups).flat(), onboardingDraft.languages || p.languages || [], 'languages');
   const title = step.type === 'tagMacro' ? step.major : step.type === 'avatar' ? '頭貼' : step.type === 'basic' ? '個人資料' : step.type === 'campus' ? '校園生活' : '語言';
-  const subtitle = step.type === 'tagMacro' ? step.mobileCategoryPage ? '本頁是一個小分類，可選擇多項，也可以先略過。' : '按小分類瀏覽完整選項；不確定的細項可以先略過。' : step.type === 'avatar' ? '從八種白色圖像角色中選擇一個，再挑選喜歡的背景色。' : step.type === 'basic' ? '填完基本資料即可先進網站探索；其他內容之後再補充。' : step.type === 'campus' ? '一次設定可交流語言與正在修習的課程。' : '可複選，也能新增自訂選項。';
+  const subtitle = step.type === 'tagMacro' ? step.mobileCategoryPage ? '本頁是一個小分類，可選擇多項，也可以先略過。' : '按小分類瀏覽完整選項；不確定的細項可以先略過。' : step.type === 'avatar' ? '挑選角色與背景色，之後也能修改。' : step.type === 'basic' ? '填完基本資料即可先進網站探索；其他內容之後再補充。' : step.type === 'campus' ? '一次設定可交流語言與正在修習的課程。' : '可複選，也能新增自訂選項。';
   const selectionHint = step.type === 'avatar' ? '選擇一個你喜歡的角色。' : step.type === 'basic' ? '本頁所有欄位皆必填；設定後可在個人資料修改。' : step.type === 'tagMacro' ? step.mobileCategoryPage ? '每個小分類都可略過；整體興趣、個性與外表可跨類別複選。' : '小分類可留白；本頁至少選一項，可跨分類複選。' : step.type === 'campus' ? '語言可複選；修課可選一門以上。' : '可複選一項以上，也可自行新增選項。';
-  return `<main class="auth-wrap"><section class="auth-card onboarding-card onboarding-wizard"><div class="auth-brand">${brandElement()}</div><p class="eyebrow">模擬登入完成 · ${onboardingIsOptional ? '個人資料補充' : '初次設定'}</p><h1>${title}</h1><h2 class="wizard-subtitle">${subtitle}</h2><div class="wizard-page-hints"><p class="wizard-selection-hint">${selectionHint}</p><p class="wizard-privacy-hint">資料後續可自行修改公開範圍。</p></div><form id="onboarding-form" class="stack-form"><section class="wizard-page">${stepContent}</section><div class="wizard-progress"><div><span>設定進度</span></div><progress max="${steps.length}" value="${onboardingStepIndex + 1}"></progress><span class="wizard-step-caption">${percent}%</span></div><footer class="wizard-navigation">${onboardingStepIndex ? '<button class="btn outline" type="button" data-action="onboarding-previous">上一步</button>' : '<span></span>'}${onboardingStepIndex < steps.length - 1 ? '<button class="btn primary" type="button" data-action="onboarding-next">下一步</button>' : '<button class="btn primary" type="submit">完成設定</button>'}</footer></form></section><p class="auth-foot">匿名頭貼與內容可隨時修改</p></main>`;
+  const isAvatarStep = step.type === 'avatar';
+  const hints = isAvatarStep ? '' : `<div class="wizard-page-hints"><p class="wizard-selection-hint">${selectionHint}</p><p class="wizard-privacy-hint">資料後續可自行修改公開範圍。</p></div>`;
+  return `<main class="auth-wrap ${isAvatarStep ? 'onboarding-avatar-view' : ''}"><section class="auth-card onboarding-card onboarding-wizard"><div class="auth-brand">${brandElement()}</div><p class="eyebrow">模擬登入完成 · ${onboardingIsOptional ? '個人資料補充' : '初次設定'}</p><h1>${title}</h1><h2 class="wizard-subtitle">${subtitle}</h2>${hints}<form id="onboarding-form" class="stack-form"><section class="wizard-page">${stepContent}</section><div class="wizard-progress"><div><span>設定進度</span></div><progress max="${steps.length}" value="${onboardingStepIndex + 1}"></progress><span class="wizard-step-caption">${percent}%</span></div><footer class="wizard-navigation">${onboardingStepIndex ? '<button class="btn outline" type="button" data-action="onboarding-previous">上一步</button>' : '<span></span>'}${onboardingStepIndex < steps.length - 1 ? '<button class="btn primary" type="button" data-action="onboarding-next">下一步</button>' : '<button class="btn primary" type="submit">完成設定</button>'}</footer></form></section><p class="auth-foot">匿名頭貼與內容可隨時修改</p></main>`;
 }
 
-function renderWizardOptions(label, options, selected = [], name = 'wizardOption', multiple = true) {
+function renderWizardOptions(label, options, selected = [], name = 'wizardOption', multiple = true, required = !multiple) {
   const chosen = new Set(selected || []);
-  return `<fieldset class="wizard-field"><legend>${esc(label)}</legend><div class="wizard-option-grid">${options.map((option, index) => `<label class="wizard-option ${chosen.has(option) ? 'selected' : ''}"><input type="${multiple ? 'checkbox' : 'radio'}" name="${name}" value="${esc(option)}" ${chosen.has(option) ? 'checked' : ''} ${multiple ? '' : 'required'}><span>${esc(option)}</span></label>`).join('')}</div></fieldset>`;
+  return `<fieldset class="wizard-field" ${required ? 'aria-required="true"' : ''}><legend>${esc(label)}${required ? '<b class="required-mark" aria-hidden="true">*</b>' : ''}</legend><div class="wizard-option-grid">${options.map((option) => `<label class="wizard-option ${chosen.has(option) ? 'selected' : ''}"><input type="${multiple ? 'checkbox' : 'radio'}" name="${name}" value="${esc(option)}" ${chosen.has(option) ? 'checked' : ''}><span>${esc(option)}</span></label>`).join('')}</div></fieldset>`;
 }
 
 function renderOnboardingBasicPage(profile) {
   const p = { ...profile, ...(onboardingDraft.basic || {}) };
   const zodiac = ['牡羊','金牛','雙子','巨蟹','獅子','處女','天秤','天蠍','射手','摩羯','水瓶','雙魚'];
   const mbti = Object.values(mbtiGroups).flat();
-  const majorOptions = Object.entries(majorGroups).map(([faculty, options]) => `<details class="wizard-major-group" ${options.includes(p.major) ? 'open' : ''}><summary><span>${esc(faculty)}</span><span class="wizard-faculty-count">${options.includes(p.major) ? '已選系所' : `${options.length} 個系所`}</span></summary>${renderWizardOptions(faculty, options, p.major ? [p.major] : [], 'major', false)}</details>`).join('');
+  const majorOptions = Object.entries(majorGroups).map(([faculty, options]) => `<details class="wizard-major-group" ${options.includes(p.major) ? 'open' : ''}><summary><span>${esc(faculty)}</span><span class="wizard-faculty-count">${options.includes(p.major) ? '已選系所' : `${options.length} 個系所`}</span></summary>${renderWizardOptions(faculty, options, p.major ? [p.major] : [], 'major', false, false)}</details>`).join('');
   const hometowns = profileBackgroundOptions.hometown;
-  return `<div class="wizard-basic-grid"><label class="field"><span>匿名暱稱</span><input name="nickname" value="${esc(p.nickname)}" maxlength="20" required></label><fieldset class="wizard-field wizard-major-picker"><legend>科系</legend><p class="muted small">先選擇學院，展開後再選擇該院系所。</p>${majorOptions}</fieldset>${renderWizardOptions('年級', ['大一','大二','大三','大四','碩士班','博士班'], p.year ? [p.year] : [], 'year', false)}${renderWizardOptions('性別', ['女性','男性','非二元','自我描述'], p.gender ? [p.gender] : [], 'gender', false)}${renderWizardOptions('星座', zodiac, p.zodiac ? [p.zodiac] : [], 'zodiac', false)}${renderWizardOptions('MBTI', mbti, p.mbti ? [p.mbti] : [], 'mbti', false)}${renderWizardOptions('宗教信仰', profileBackgroundOptions.religion, p.religion ? [p.religion] : [], 'religion', false)}${renderWizardOptions('學歷', profileBackgroundOptions.education, p.education ? [p.education] : [], 'education', false)}${renderWizardOptions('家鄉', hometowns, p.hometown ? [p.hometown] : [], 'hometown', false)}</div>`;
+  return `<div class="wizard-basic-grid"><label class="field"><span>匿名暱稱</span><input name="nickname" value="${esc(p.nickname)}" maxlength="20" required></label><fieldset class="wizard-field wizard-major-picker"><legend>科系<b class="required-mark" aria-hidden="true">*</b></legend><p class="muted small">先選擇學院，展開後再選擇該院系所。</p>${majorOptions}</fieldset>${renderWizardOptions('年級', ['大一','大二','大三','大四','碩士班','博士班'], p.year ? [p.year] : [], 'year', false)}${renderWizardOptions('性別', ['女性','男性','非二元','自我描述'], p.gender ? [p.gender] : [], 'gender', false)}${renderWizardOptions('星座', zodiac, p.zodiac ? [p.zodiac] : [], 'zodiac', false)}${renderWizardOptions('MBTI', mbti, p.mbti ? [p.mbti] : [], 'mbti', false)}${renderWizardOptions('宗教信仰', profileBackgroundOptions.religion, p.religion ? [p.religion] : [], 'religion', false)}${renderWizardOptions('家鄉', hometowns, p.hometown ? [p.hometown] : [], 'hometown', false)}</div>`;
 }
 
 function renderOnboardingOptionPage(major, category, options, selected, name) {
   const extras = name === 'languages' ? (service.state().profile.customLanguageOptions || []).concat(onboardingCustomOptions.languages || []) : [];
-  return `${renderWizardOptions(category, [...new Set([...options, ...extras])], selected, name, true)}<div class="wizard-add-option"><label for="wizard-custom-option">新增自訂選項</label><div><input id="wizard-custom-option" data-wizard-custom-option placeholder="輸入一個選項"><button class="btn outline" type="button" data-action="onboarding-add-option">新增並選取</button></div></div>`;
+  return `${renderWizardOptions(category, [...new Set([...options, ...extras])], selected, name, true, true)}<div class="wizard-add-option"><label for="wizard-custom-option">新增自訂選項</label><div><input id="wizard-custom-option" data-wizard-custom-option placeholder="輸入一個選項"><button class="btn outline" type="button" data-action="onboarding-add-option">新增並選取</button></div></div>`;
 }
 
 function renderOnboardingTagMacroPage(step, profile) {
@@ -664,7 +666,7 @@ function captureOnboardingStep() {
   if (!form) return;
   const step = getOnboardingSteps()[onboardingStepIndex];
   const data = new FormData(form);
-  if (step.type === 'basic') onboardingDraft.basic = Object.fromEntries(['nickname','major','year','gender','zodiac','mbti','religion','education','hometown'].map((key) => [key, String(data.get(key) || '').trim()]));
+  if (step.type === 'basic') onboardingDraft.basic = Object.fromEntries(['nickname','major','year','gender','zodiac','mbti','religion','hometown'].map((key) => [key, String(data.get(key) || '').trim()]));
   if (step.type === 'languages' || step.type === 'campus') onboardingDraft.languages = [...new Set(data.getAll('languages').map(String))];
   if (step.type === 'tagMacro') onboardingDraft[step.id] = { ...(onboardingDraft[step.id] || {}), ...Object.fromEntries(step.categories.map((category, index) => [category, [...new Set(data.getAll(`wizardTag${index}`).map(String))]])) };
   if (step.type === 'courses' || step.type === 'campus') onboardingDraft.courses = [...new Set([...data.getAll('courses'), ...data.getAll('wizardCourse')].map(String))];
@@ -680,7 +682,7 @@ function validateOnboardingStep() {
   }
   if (step.type === 'basic') {
     const fields = onboardingDraft.basic || {};
-    const missing = ['nickname','major','year','gender','zodiac','mbti','religion','education','hometown'].filter((key) => !fields[key]);
+    const missing = ['nickname','major','year','gender','zodiac','mbti','religion','hometown'].filter((key) => !fields[key]);
     if (missing.length) { toast('請完成本頁所有個人資料選項。', 'error'); return false; }
   }
   if (!onboardingIsOptional && (step.type === 'languages' || step.type === 'campus') && !onboardingDraft.languages?.length) { toast('請至少選擇一種可交流語言。', 'error'); return false; }
@@ -710,7 +712,7 @@ function saveOnboardingProfile() {
     customTagOptions[macro] ||= {};
     for (const [category, values] of Object.entries(groups)) customTagOptions[macro][category] = [...new Set([...(customTagOptions[macro][category] || []), ...values])];
   }
-  service.updateProfile({ ...(onboardingDraft.basic || {}), city: '', interests: [...new Set(tags.interests)], personalityTags: [...new Set(tags.personalityTags)], appearanceTags: [...new Set(tags.appearanceTags)], languages: onboardingDraft.languages || profile.languages || [], courses: onboardingDraft.courses || profile.courses || [], tagSubcategories, customTagOptions, customLanguageOptions: [...new Set([...(profile.customLanguageOptions || []), ...(onboardingCustomOptions.languages || [])])], onboardingComplete: true, onboardingVersion: 2 });
+  service.updateProfile({ ...(onboardingDraft.basic || {}), education: '', city: '', interests: [...new Set(tags.interests)], personalityTags: [...new Set(tags.personalityTags)], appearanceTags: [...new Set(tags.appearanceTags)], languages: onboardingDraft.languages || profile.languages || [], courses: onboardingDraft.courses || profile.courses || [], tagSubcategories, customTagOptions, customLanguageOptions: [...new Set([...(profile.customLanguageOptions || []), ...(onboardingCustomOptions.languages || [])])], onboardingComplete: true, onboardingVersion: 2 });
   onboardingStepIndex = 0;
   onboardingDraft = {};
   onboardingCustomOptions = {};
@@ -751,6 +753,19 @@ function shell(content, active) {
 }
 
 function isPeerFieldPublic(person, key) { return person.privacy?.[key] !== 'hidden'; }
+
+function getCommonProfileValues(person, profile = service.state().profile, key) {
+  if (!isPeerFieldPublic(person, key)) return [];
+  const theirs = person[key] || [];
+  const mine = profile[key] || [];
+  if (!Array.isArray(theirs) || !Array.isArray(mine)) return [];
+  if (key === 'courses') {
+    const mineTitles = new Set(mine.map(normalizeCourseTitle));
+    return theirs.filter((course) => mineTitles.has(normalizeCourseTitle(course)));
+  }
+  const mineValues = new Set(mine);
+  return [...new Set(theirs.filter((value) => mineValues.has(value)))];
+}
 
 function renderExplore() {
   const s = service.state();
@@ -794,48 +809,77 @@ function getVisibleTagRecords(person) {
   const privacy = person.privacy || {};
   const interestCategories = person.tagSubcategories?.interests || {};
   const categoryByTag = new Map(Object.entries(interestCategories).flatMap(([category, values]) => (values || []).map((value) => [value, category])));
-  return exploreTagGroups.flatMap(([key, label, style]) => privacy[key] === 'hidden' ? [] : (person[key] || []).map((value) => ({ key, label, style, value, colorGroup: key === 'interests' ? (interestColorGroups[categoryByTag.get(value)] || 'default') : '' })));
+  return exploreTagGroups.flatMap(([key, label, style]) => privacy[key] === 'hidden' ? [] : [...new Set(person[key] || [])].map((value) => ({ key, label, style, value, colorGroup: key === 'interests' ? (interestColorGroups[categoryByTag.get(value)] || 'default') : '' })));
 }
 
-function renderExploreTags(person) {
+function renderExploreTags(person, profile = service.state().profile) {
   const allTags = getVisibleTagRecords(person);
-  return `<section class="explore-tags" aria-label="完整公開標籤">${exploreTagGroups.map(([key, label, style, icon]) => {
+  const limits = { interests: 8, personalityTags: 5, appearanceTags: 5 };
+  return `<section class="explore-tags" aria-label="公開標籤">${exploreTagGroups.map(([key, label]) => {
     const values = allTags.filter((tag) => tag.key === key);
-    return values.length ? `<section class="explore-tag-group"><h3>${label}</h3><div>${values.map(({ style: tagStyle, value, colorGroup }) => `<span class="explore-tag ${tagStyle} ${tagStyle === 'interest-tag' ? `interest-color-${colorGroup}` : ''}">#${esc(value)}</span>`).join('')}</div></section>` : '';
+    if (!values.length) return '';
+    const common = new Set(getCommonProfileValues(person, profile, key));
+    const ordered = [...values].sort((a, b) => Number(common.has(b.value)) - Number(common.has(a.value)));
+    const expandedKey = `${person.id}:${key}`;
+    const expanded = expandedExploreTagGroups.has(expandedKey);
+    const cap = limits[key];
+    const visible = expanded ? ordered : ordered.slice(0, cap);
+    const remaining = ordered.length - visible.length;
+    const chips = visible.map(({ style: tagStyle, value, colorGroup }) => {
+      const isCommon = common.has(value);
+      return `<span class="explore-tag ${tagStyle} ${tagStyle === 'interest-tag' ? `interest-color-${colorGroup}` : ''} ${isCommon ? 'is-common' : ''}" ${isCommon ? 'title="你們共同的標籤"' : ''}>${isCommon ? '<b>共同</b> ' : ''}#${esc(value)}</span>`;
+    }).join('');
+    const more = remaining > 0 ? `<button class="explore-tag-more" type="button" data-action="toggle-explore-tag-group" data-id="${esc(person.id)}" data-group="${key}" aria-expanded="false">+${remaining}</button>` : expanded ? `<button class="explore-tag-more" type="button" data-action="toggle-explore-tag-group" data-id="${esc(person.id)}" data-group="${key}" aria-expanded="true">收合</button>` : '';
+    return `<section class="explore-tag-group"><h3>${label}</h3><div>${chips}${more}</div></section>`;
   }).join('')}</section>`;
 }
 
 
 function renderRequests() {
-  const reqs = service.state().requests;
+  const state = service.state();
+  const reqs = state.requests;
   const pending = reqs.filter((r) => r.status === 'pending');
-  const sent = service.state().outgoingInvites || [];
+  const sent = state.outgoingInvites || [];
   const list = requestTab === 'received' ? reqs : sent;
   const body = list.map((r) => {
     const accepted = r.status === 'accepted';
     const status = r.status === 'pending' ? (requestTab === 'received' ? (r.age || '待回覆') : '等待回覆') : accepted ? '已同意' : r.status === 'cancelled' ? '已撤回' : '已略過';
     const actions = requestTab === 'received' && r.status === 'pending' ? `<button class="btn primary small" data-action="accept-request" data-id="${r.id}">✓ 同意</button><button class="btn outline small" data-action="decline-request" data-id="${r.id}">略過</button>` : requestTab === 'received' && accepted ? '<button class="btn soft small" data-nav="messages">前往聊天</button>' : requestTab === 'sent' && r.status === 'pending' ? `<button class="btn outline small" data-action="cancel-invite" data-id="${r.id}">撤回邀請</button>` : `<span class="muted small">${status}</span>`;
-    return `<article class="request-card">${avatar(r.avatar, 'request-avatar')}<div class="request-main"><div class="name-line"><h3>${esc(r.nickname)}</h3>${badge(status, accepted ? 'green' : 'light')}</div><p>${esc(r.major)}</p><div class="chips">${r.shared.map((x) => badge(`共同：${x}`, 'sage')).join('')}</div></div><div class="request-actions">${actions}</div></article>`;
+    const person = state.candidates.find((candidate) => candidate.id === r.personId) || state.candidates.find((candidate) => candidate.nickname === r.nickname);
+    const shared = person ? [...new Set(['interests','courses','clubs','languages'].flatMap((key) => getCommonProfileValues(person, state.profile, key)))].slice(0, 3) : (r.shared || []);
+    const profileId = person?.id || '';
+    return `<article class="request-card"><button class="request-card-open" type="button" data-action="request-profile" data-id="${esc(r.id)}" data-peer-id="${esc(profileId)}" data-source="${requestTab}" aria-label="查看${esc(r.nickname)}的名片">${avatar(person?.avatar || r.avatar, 'request-avatar', person?.avatarBg || '')}<span class="request-main"><span class="name-line"><strong class="request-name">${esc(r.nickname)}</strong>${badge(status, accepted ? 'green' : 'light')}</span><span class="request-major">${esc(r.major)}</span><span class="chips">${shared.map((x) => badge(`共同：${x}`, 'sage')).join('')}</span><small class="request-card-hint">查看完整名片</small></span></button><div class="request-actions">${actions}</div></article>`;
   }).join('');
-  return `<div class="page-head"><div><button class="text-button back-link" data-action="back-explore">← 返回探索</button><h1>想認識我</h1><p class="muted">收到邀請後，由你決定是否同意；同意後才能開始一對一聊天。</p></div></div><div class="request-toolbar"><div class="segmented"><button class="${requestTab === 'received' ? 'selected' : ''}" data-action="request-tab" data-value="received">收到的邀請 <b>${pending.length}</b></button><button class="${requestTab === 'sent' ? 'selected' : ''}" data-action="request-tab" data-value="sent">我送出的邀請</button></div><span class="muted small">邀請者以虛擬頭貼與匿名名片呈現</span></div><div class="request-grid">${body || `<div class="empty-state">${requestTab === 'received' ? '目前沒有想認識你的邀請。' : '你還沒有送出邀請。'}</div>`}</div><div class="privacy-callout">💡 同意後會成為好友並開啟私訊；略過不會建立好友關係，也不會開啟聊天。</div>`;
+  return `<p class="request-intro muted">同意後即可開始一對一聊天。</p><div class="request-toolbar"><div class="segmented"><button class="${requestTab === 'received' ? 'selected' : ''}" data-action="request-tab" data-value="received">收到的邀請 <b>${pending.length}</b></button><button class="${requestTab === 'sent' ? 'selected' : ''}" data-action="request-tab" data-value="sent">我送出的邀請</button></div></div><div class="request-grid">${body || `<div class="empty-state">${requestTab === 'received' ? '目前沒有想認識你的邀請。' : '你還沒有送出邀請。'}</div>`}</div><div class="privacy-callout">💡 同意後會成為好友並開啟私訊；略過不會建立好友關係，也不會開啟聊天。</div>`;
 }
 
 
 
-function renderPeerDetailRow(label, values, emptyText = "尚未分享") {
+function renderPeerDetailRow(label, values, emptyText = "尚未分享", commonValues = []) {
   const items = [...new Set((Array.isArray(values) ? values : [values]).filter(Boolean))];
-  const valueMarkup = items.length ? items.map((value) => badge(value, "sage")).join("") : `<span class="muted small">${esc(emptyText)}</span>`;
+  const common = new Set(commonValues);
+  const valueMarkup = items.length ? items.map((value) => badge(common.has(value) ? `共同・${value}` : value, common.has(value) ? "green" : "sage")).join("") : `<span class="muted small">${esc(emptyText)}</span>`;
   return `<div class="peer-detail-row"><strong>${esc(label)}</strong><div>${valueMarkup}</div></div>`;
 }
 
-function renderPeerDetails(person, commonCourses = []) {
-  const interests = isPeerFieldPublic(person, 'interests') ? (person.shared?.length ? person.shared : (person.interests || [])) : [];
+function renderPeerDetails(person, commonCourses = null) {
+  const profile = service.state().profile;
+  const sharedCourses = commonCourses || getCommonProfileValues(person, profile, 'courses');
+  const interests = isPeerFieldPublic(person, 'interests') ? (person.interests || []) : [];
+  const commonInterests = getCommonProfileValues(person, profile, 'interests');
+  const commonClubs = getCommonProfileValues(person, profile, 'clubs');
+  const commonAvailability = getCommonProfileValues(person, profile, 'availability');
+  const commonPersonality = getCommonProfileValues(person, profile, 'personalityTags');
+  const commonAppearance = getCommonProfileValues(person, profile, 'appearanceTags');
+  const commonLanguages = getCommonProfileValues(person, profile, 'languages');
   const rows = [
-    isPeerFieldPublic(person, 'courses') ? renderPeerDetailRow("共同課程", commonCourses, "目前沒有共同課程") : renderPeerDetailRow("共同課程", [], "修課資料未公開"),
-    isPeerFieldPublic(person, 'clubs') ? renderPeerDetailRow("社團", person.clubs) : renderPeerDetailRow("社團", [], "社團資料未公開"),
-    isPeerFieldPublic(person, 'availability') ? renderPeerDetailRow("共同空堂", person.availability) : renderPeerDetailRow("共同空堂", [], "空堂資料未公開"),
-    renderPeerDetailRow("興趣", interests),
-    isPeerFieldPublic(person, 'languages') ? renderPeerDetailRow("語言", person.languages) : renderPeerDetailRow("語言", [], "語言資料未公開"),
+    isPeerFieldPublic(person, 'courses') ? renderPeerDetailRow("共同課程", sharedCourses, "目前沒有共同課程", sharedCourses) : renderPeerDetailRow("共同課程", [], "修課資料未公開"),
+    isPeerFieldPublic(person, 'clubs') ? renderPeerDetailRow("社團", person.clubs, "尚未分享", commonClubs) : renderPeerDetailRow("社團", [], "社團資料未公開"),
+    isPeerFieldPublic(person, 'availability') ? renderPeerDetailRow("共同空堂", commonAvailability, "目前沒有共同空堂", commonAvailability) : renderPeerDetailRow("共同空堂", [], "空堂資料未公開"),
+    renderPeerDetailRow("興趣", interests, "尚未分享", commonInterests),
+    isPeerFieldPublic(person, 'personalityTags') ? renderPeerDetailRow("個性", person.personalityTags, "尚未分享", commonPersonality) : renderPeerDetailRow("個性", [], "個性資料未公開"),
+    isPeerFieldPublic(person, 'appearanceTags') ? renderPeerDetailRow("外表", person.appearanceTags, "尚未分享", commonAppearance) : renderPeerDetailRow("外表", [], "外表資料未公開"),
+    isPeerFieldPublic(person, 'languages') ? renderPeerDetailRow("語言", person.languages, "尚未分享", commonLanguages) : renderPeerDetailRow("語言", [], "語言資料未公開"),
     isPeerFieldPublic(person, 'dorm') && person.dorm ? renderPeerDetailRow("宿舍", [person.dorm]) : ""
   ].join("");
   return `<div class="peer-detail-list">${rows}</div>`;
@@ -922,13 +966,13 @@ function profilePreviewRow(label, value) {
 }
 
 function renderPrivacyScopeSection(p) {
-  const fields = [['studentType','學生類型'],['courses','修課'],['dorm','宿舍'],['clubs','社團'],['availability','共同空堂'],['interests','興趣'],['languages','語言'],['personalityTags','個性標籤'],['appearanceTags','外表與穿搭'],['mbti','MBTI'],['zodiac','星座'],['religion','宗教信仰'],['education','學歷'],['hometown','家鄉']];
+  const fields = [['studentType','學生類型'],['courses','修課'],['dorm','宿舍'],['clubs','社團'],['availability','共同空堂'],['interests','興趣'],['languages','語言'],['personalityTags','個性標籤'],['appearanceTags','外表與穿搭'],['mbti','MBTI'],['zodiac','星座'],['religion','宗教信仰'],['hometown','家鄉']];
   const rows = fields.map(([key,label]) => profilePreviewRow(label, ({hidden:'僅自己', verified:'所有原型使用者', friends:'好友'})[p.privacy[key]] || '所有原型使用者')).join('');
   return `<section class="settings-card ig-profile-section"><header><h2>資料公開範圍</h2><button class="text-button ig-edit-button" type="button" data-action="edit-profile-section" data-section="privacy" aria-label="編輯資料公開範圍">編輯</button></header><div class="ig-profile-rows">${rows}</div></section>`;
 }
 
 function renderProfileCard(p) {
-  const rows = [profilePreviewRow('暱稱',p.nickname),profilePreviewRow('科系與年級',`${p.major}・${p.year}`),profilePreviewRow('性別',p.gender),profilePreviewRow('星座',p.zodiac),profilePreviewRow('MBTI',p.mbti),profilePreviewRow('宗教信仰',p.religion),profilePreviewRow('學歷',p.education),profilePreviewRow('家鄉',p.hometown),profilePreviewRow('興趣',p.interests),profilePreviewRow('語言',p.languages),profilePreviewRow('個性標籤',p.personalityTags),profilePreviewRow('外表與穿搭',p.appearanceTags)].join('');
+  const rows = [profilePreviewRow('暱稱',p.nickname),profilePreviewRow('科系與年級',`${p.major}・${p.year}`),profilePreviewRow('性別',p.gender),profilePreviewRow('星座',p.zodiac),profilePreviewRow('MBTI',p.mbti),profilePreviewRow('宗教信仰',p.religion),profilePreviewRow('家鄉',p.hometown),profilePreviewRow('興趣',p.interests),profilePreviewRow('語言',p.languages),profilePreviewRow('個性標籤',p.personalityTags),profilePreviewRow('外表與穿搭',p.appearanceTags)].join('');
   return `<section class="settings-card ig-profile-section"><header><h2>名片資訊</h2><button class="text-button ig-edit-button" type="button" data-action="edit-profile-section" data-section="card" aria-label="編輯名片資訊">編輯</button></header><div class="ig-profile-rows">${rows}</div></section>`;
 }
 
@@ -938,7 +982,7 @@ function renderCampusPreview(p) {
 }
 
 function renderPrivacyEditor(p) {
-  const fields = [['studentType','學生類型'],['courses','修課'],['dorm','宿舍'],['clubs','社團'],['availability','共同空堂'],['interests','興趣'],['languages','語言'],['personalityTags','個性標籤'],['appearanceTags','外表與穿搭'],['gender','性別'],['zodiac','星座'],['mbti','MBTI'],['religion','宗教信仰'],['education','學歷'],['hometown','家鄉']];
+  const fields = [['studentType','學生類型'],['courses','修課'],['dorm','宿舍'],['clubs','社團'],['availability','共同空堂'],['interests','興趣'],['languages','語言'],['personalityTags','個性標籤'],['appearanceTags','外表與穿搭'],['gender','性別'],['zodiac','星座'],['mbti','MBTI'],['religion','宗教信仰'],['hometown','家鄉']];
   return `<div class="profile-section-body"><p class="muted small">選擇各項資料可見的對象；預設為公開（所有原型使用者）。</p><div class="privacy-scope-list">${fields.map(([key,label]) => `<label class="privacy-scope-row"><strong>${label}</strong><select data-privacy="${key}" aria-label="${label}公開範圍"><option value="hidden" ${p.privacy[key] === 'hidden' ? 'selected' : ''}>僅自己（隱藏）</option><option value="verified" ${p.privacy[key] === 'verified' ? 'selected' : ''}>公開（所有原型使用者）</option><option value="friends" ${p.privacy[key] === 'friends' ? 'selected' : ''}>好友</option></select></label>`).join('')}</div></div>`;
 }
 
@@ -959,7 +1003,6 @@ function renderProfileCardEditor(p) {
       ${renderChoiceField({ id: 'zodiac-profile', kind: 'zodiac-profile', name: 'zodiac', label: '星座（必填）', selected: p.zodiac, placeholder: '選擇星座', hint: '必填' })}
       ${renderChoiceField({ id: 'mbti-profile', kind: 'mbti-profile', name: 'mbti', label: 'MBTI（必填）', selected: p.mbti, placeholder: '選擇 MBTI', hint: '必填' })}
       ${renderChoiceField({ id: 'religion-profile', kind: 'religion-profile', name: 'religion', label: '宗教信仰（必填）', selected: p.religion, placeholder: '選擇宗教信仰', hint: '必填' })}
-      ${renderChoiceField({ id: 'education-profile', kind: 'education-profile', name: 'education', label: '學歷（必填）', selected: p.education, placeholder: '選擇學歷', hint: '必填' })}
       ${renderChoiceField({ id: 'hometown-profile', kind: 'hometown-profile', name: 'hometown', label: '家鄉（必填）', selected: p.hometown, placeholder: '選擇家鄉', hint: '必填' })}
       ${renderLanguagePicker(p.languages)}
     </section>
@@ -1270,7 +1313,6 @@ function choicePickerConfig(kind, fieldId) {
     'clubs-profile': { title: '選擇社團', groups: clubGroups, multiple: true, searchPlaceholder: '搜尋社團或類別...' },
     'interests-search': { title: '選擇興趣', groups: interestSearchGroups(), multiple: true, allowOther: true, searchPlaceholder: '搜尋興趣...' },
     'religion-profile': { title: '選擇宗教信仰', groups: { '宗教信仰': profileBackgroundOptions.religion }, multiple: false },
-    'education-profile': { title: '選擇學歷', groups: { '學歷': profileBackgroundOptions.education }, multiple: false },
     'hometown-profile': { title: '選擇家鄉', groups: { '家鄉': profileBackgroundOptions.hometown }, multiple: false },
     'languages-profile': { title: '選擇可交流語言', groups: service.state().profile.customLanguageOptions?.length ? { ...languageGroups, '自訂語言': service.state().profile.customLanguageOptions } : languageGroups, multiple: true, allowOther: true, searchPlaceholder: '搜尋語言...' },
     'languages-search': { title: '選擇語言', groups: languageGroups, multiple: true, allowOther: true, searchPlaceholder: '搜尋語言...' },
@@ -1396,6 +1438,27 @@ function showProfile(id) {
   modal('匿名名片', `<div class="profile-modal"><div class="modal-avatar" style="--avatar-bg:${avatarBackground(p.avatarBg)}">${avatarCharacter(p.avatar)}</div><div><h2>${esc(p.nickname)}</h2><p>${isPeerFieldPublic(p, 'major') ? esc(p.major) : '科系未公開'}・${isPeerFieldPublic(p, 'year') ? esc(p.year) : '年級未公開'}</p>${badge('✓ 模擬學生帳號', 'green')}</div></div><h3>允許公開的共同點</h3><div class="chips">${shared.map((x) => badge(x, 'sage')).join('')}</div>${courses}<p class="field-note">真實姓名與照片預設不公開。</p>`, `<button class="btn outline" data-action="close-modal">關閉</button><button class="btn primary" data-action="modal-like" data-id="${id}">♡ 想認識</button>`);
 }
 
+function showRequestProfile(requestId, source = requestTab) {
+  const state = service.state();
+  const record = source === 'sent'
+    ? (state.outgoingInvites || []).find((invite) => invite.id === requestId)
+    : state.requests.find((invite) => invite.id === requestId);
+  if (!record) return;
+  const person = state.candidates.find((candidate) => candidate.id === (record.personId || '')) || state.candidates.find((candidate) => candidate.nickname === record.nickname);
+  const title = person?.nickname || record.nickname || '校園同學';
+  const major = person
+    ? `${isPeerFieldPublic(person, 'major') ? person.major : '科系未公開'}・${isPeerFieldPublic(person, 'year') ? person.year : '年級未公開'}`
+    : record.major || '科系資料未公開';
+  const profileBody = person
+    ? `<div class="profile-modal request-profile-heading">${avatar(person.avatar, 'modal-avatar', person.avatarBg)}<div><h2>${esc(title)}</h2><p>${esc(major)}</p>${badge('✓ 模擬學生帳號', 'green')}</div></div><div class="request-profile-details">${renderPeerDetails(person)}</div>`
+    : `<div class="profile-modal">${avatar(record.avatar, 'modal-avatar')}<div><h2>${esc(title)}</h2><p>${esc(major)}</p></div></div><p class="muted">這筆舊邀請沒有對應到完整模擬名片。</p>`;
+  let actions = '<button class="btn outline" data-action="close-modal">返回邀請列表</button>';
+  if (source === 'received' && record.status === 'pending') actions += `<button class="btn outline" data-action="decline-request" data-id="${esc(record.id)}">略過</button><button class="btn primary" data-action="accept-request" data-id="${esc(record.id)}">✓ 同意</button>`;
+  else if (source === 'sent' && record.status === 'pending') actions += `<button class="btn outline" data-action="cancel-invite" data-id="${esc(record.id)}">撤回邀請</button>`;
+  else if (source === 'received' && record.status === 'accepted') actions += `<button class="btn primary" data-action="request-open-chat" data-id="${esc(record.id)}">前往聊天</button>`;
+  modal(`匿名名片・${title}`, profileBody, actions);
+}
+
 function showActivity(id) {
   const state = service.state();
   const a = state.activities.find((x) => x.id === id);
@@ -1443,7 +1506,7 @@ async function handleAction(action, target) {
         const profile = service.state().profile;
         onboardingIsOptional = true;
         onboardingStepIndex = 2;
-        onboardingDraft = { basic: Object.fromEntries(['nickname','major','year','gender','zodiac','mbti','religion','education','hometown'].map((key) => [key, profile[key] || ''])) };
+        onboardingDraft = { basic: Object.fromEntries(['nickname','major','year','gender','zodiac','mbti','religion','hometown'].map((key) => [key, profile[key] || ''])) };
         onboardingCustomOptions = {};
         service.updateProfile({ onboardingComplete: false });
         render();
@@ -1517,13 +1580,25 @@ async function handleAction(action, target) {
         if (input) { input.value = ''; input.focus(); updateChoiceSearch(input); }
         break;
       }
-      case 'cancel-invite': service.cancelInvite(id); toast('已撤回邀請'); render(); break;
+      case 'cancel-invite': closeModal(); service.cancelInvite(id); toast('已撤回邀請'); render(); break;
       case 'back-explore': requestMode = false; render(); break;
       case 'reset-explore-queue': service.resetExploreQueue(); currentExploreCandidateId = null; render(); break;
       case 'skip': service.skipCandidate(id); render(); break;
       case 'like': case 'modal-like': service.sendInvite(id); closeModal(); toast('已送出想認識邀請'); render(); break;
-      case 'accept-request': service.respondToRequest(id, true); toast('已同意邀請，現在可以開始聊天'); render(); break;
-      case 'decline-request': service.respondToRequest(id, false); toast('已略過邀請'); render(); break;
+      case 'accept-request': closeModal(); service.respondToRequest(id, true); toast('已同意邀請，現在可以開始聊天'); render(); break;
+      case 'decline-request': closeModal(); service.respondToRequest(id, false); toast('已略過邀請'); render(); break;
+      case 'request-profile': showRequestProfile(id, target.dataset.source || requestTab); break;
+      case 'request-open-chat': {
+        const request = service.state().requests.find((item) => item.id === id);
+        const friend = service.state().friends.find((item) => item.nickname === request?.nickname);
+        closeModal(); requestMode = false; service.state().activeView = 'messages'; selectedFriendId = friend?.id || service.state().friends[0]?.id || null; render(); break;
+      }
+      case 'toggle-explore-tag-group': {
+        const key = `${id}:${target.dataset.group}`;
+        if (expandedExploreTagGroups.has(key)) expandedExploreTagGroups.delete(key); else expandedExploreTagGroups.add(key);
+        render();
+        break;
+      }
       case 'clear-filters': searchFilters = { major: '', course: [], dorm: '', club: '', interest: [], language: [], availability: [], studentType: '' }; searchHasRun = false; render(); break;
       case 'new-search': searchHasRun = false; render(); break;
       case 'open-course-picker': {
@@ -1743,12 +1818,12 @@ document.addEventListener('submit', async (event) => {
       const [macro, category] = field.dataset.tagGroup.split('::');
       tagSubcategories[macro][category] = [...field.querySelectorAll('[data-choice-values] input')].map((input) => input.value).filter(Boolean);
     });
-    const changes = { nickname: text('nickname'), major: text('major'), year: text('year'), gender: text('gender'), interests: list('interests'), languages: list('languages'), personalityTags: list('personalityTags'), appearanceTags: list('appearanceTags'), tagSubcategories, mbti: ['不知道','其他'].includes(text('mbti')) ? text('mbti') : text('mbti').toUpperCase(), zodiac: text('zodiac'), religion: text('religion'), education: text('education'), city: '', hometown: text('hometown') };
+    const changes = { nickname: text('nickname'), major: text('major'), year: text('year'), gender: text('gender'), interests: list('interests'), languages: list('languages'), personalityTags: list('personalityTags'), appearanceTags: list('appearanceTags'), tagSubcategories, mbti: ['不知道','其他'].includes(text('mbti')) ? text('mbti') : text('mbti').toUpperCase(), zodiac: text('zodiac'), religion: text('religion'), education: '', city: '', hometown: text('hometown') };
     try { changes.customTagOptions = JSON.parse(form.querySelector('[data-profile-tag-custom-options]')?.value || '{}'); }
     catch { changes.customTagOptions = service.state().profile.customTagOptions || {}; }
-    const requiredFields = ['nickname','major','year','gender','zodiac','mbti','religion','education','hometown'];
+    const requiredFields = ['nickname','major','year','gender','zodiac','mbti','religion','hometown'];
     if (requiredFields.some((key) => !String(changes[key] || '').trim())) {
-      toast('暱稱、科系、年級、性別、星座、MBTI、宗教信仰、學歷與家鄉皆為必填，請完成後再儲存。', 'error');
+      toast('暱稱、科系、年級、性別、星座、MBTI、宗教信仰與家鄉皆為必填，請完成後再儲存。', 'error');
       return;
     }
     service.updateProfile(changes);

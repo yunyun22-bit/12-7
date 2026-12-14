@@ -6,13 +6,13 @@ export const initialState = {
   profile: {
     nickname: '', major: '', year: '',
     age: '', gender: '', region: '', studentType: '', courses: [], dorm: '', clubs: [], availability: [], mbti: '', zodiac: '',
-    interests: [], languages: [], personalityTags: [], appearanceTags: [], bloodType: '', religion: '', education: '', workField: '', city: '', hometown: '',
+    interests: [], languages: [], personalityTags: [], appearanceTags: [], bloodType: '', religion: '', workField: '', city: '', hometown: '',
     avatar: '', avatarBg: '#CBE4F6', onboardingComplete: false, theme: 'forest', paused: false,
-    privacy: { major: 'verified', year: 'verified', interests: 'verified', languages: 'verified', personalityTags: 'verified', appearanceTags: 'verified', age: 'verified', gender: 'verified', region: 'verified', studentType: 'verified', courses: 'verified', dorm: 'verified', clubs: 'verified', availability: 'verified', mbti: 'verified', zodiac: 'verified', bloodType: 'verified', religion: 'verified', education: 'verified', workField: 'verified', city: 'verified', hometown: 'verified' }, privacyDefaultsVersion: 1
+    privacy: { major: 'verified', year: 'verified', interests: 'verified', languages: 'verified', personalityTags: 'verified', appearanceTags: 'verified', age: 'verified', gender: 'verified', region: 'verified', studentType: 'verified', courses: 'verified', dorm: 'verified', clubs: 'verified', availability: 'verified', mbti: 'verified', zodiac: 'verified', bloodType: 'verified', religion: 'verified', workField: 'verified', city: 'verified', hometown: 'verified' }, privacyDefaultsVersion: 1
   },
   candidates: [
-    { id: 'p1', nickname: '兔小方', avatar: 'rabbit', major: '英美語文學系', year: '大二', interests: ['學語言','咖啡廳','動漫'], personalityTags: ['慢熟','傾聽者'], appearanceTags: ['黑框眼鏡','極簡黑白灰'], mbti: 'INFP', zodiac: '雙魚', bloodType: '', religion: '', education: '大學', workField: '', city: '桃園', hometown: '', privacy: { interests:'verified',personalityTags:'verified',appearanceTags:'verified',mbti:'verified',zodiac:'verified',education:'verified',city:'verified' }, courses: ['英文會話'], clubs: ['國際親善大使 NCU Student Ambassador'], languages: ['中文', '英文'], studentType: '外籍生', dorm: '國際學舍', availability: ['週三第A節','週三第B節','週三第C節','週三第D節'], shared: ['英文交流', '咖啡'], },
-    { id: 'p2', nickname: '熊大哥', avatar: 'bear', major: '機械工程學系', year: '大三', interests: ['重訓','羽球','爬山'], personalityTags: ['隨和','人來瘋'], appearanceTags: ['有在健身','運動風'], mbti: 'ESTP', zodiac: '獅子', bloodType: '', religion: '', education: '大學', workField: '', city: '', hometown: '', privacy: { interests:'verified',personalityTags:'verified',appearanceTags:'verified',mbti:'verified',zodiac:'verified',education:'verified' }, courses: ['工程數學'], clubs: ['登山社 NCU Mountaineering Club'], languages: ['中文'], studentType: '本地生', dorm: '男9A舍', availability: ['週五第A節','週五第B節','週五第C節','週五第D節'], shared: ['羽球', '運動'], },
+    { id: 'p1', nickname: '兔小方', avatar: 'rabbit', major: '英美語文學系', year: '大二', interests: ['學語言','咖啡廳','動漫'], personalityTags: ['慢熟','傾聽者'], appearanceTags: ['黑框眼鏡','極簡黑白灰'], mbti: 'INFP', zodiac: '雙魚', bloodType: '', religion: '', workField: '', city: '桃園', hometown: '', privacy: { interests:'verified',personalityTags:'verified',appearanceTags:'verified',mbti:'verified',zodiac:'verified',city:'verified' }, courses: ['英文會話'], clubs: ['國際親善大使 NCU Student Ambassador'], languages: ['中文', '英文'], studentType: '外籍生', dorm: '國際學舍', availability: ['週三第A節','週三第B節','週三第C節','週三第D節'], shared: ['英文交流', '咖啡'], },
+    { id: 'p2', nickname: '熊大哥', avatar: 'bear', major: '機械工程學系', year: '大三', interests: ['重訓','羽球','爬山'], personalityTags: ['隨和','人來瘋'], appearanceTags: ['有在健身','運動風'], mbti: 'ESTP', zodiac: '獅子', bloodType: '', religion: '', workField: '', city: '', hometown: '', privacy: { interests:'verified',personalityTags:'verified',appearanceTags:'verified',mbti:'verified',zodiac:'verified' }, courses: ['工程數學'], clubs: ['登山社 NCU Mountaineering Club'], languages: ['中文'], studentType: '本地生', dorm: '男9A舍', availability: ['週五第A節','週五第B節','週五第C節','週五第D節'], shared: ['羽球', '運動'], },
     { id: 'p3', nickname: '貓小咪', avatar: 'cat', major: '企業管理學系', year: '大二', interests: ['桌遊','看電影','咖啡廳'], personalityTags: ['笑點低','選擇障礙'], appearanceTags: ['長髮','文青風'], mbti: 'ENFP', zodiac: '天秤', privacy: { interests:'verified',personalityTags:'verified',appearanceTags:'verified',mbti:'verified',zodiac:'verified' }, courses: ['資料結構'], clubs: ['奇幻桌遊社 Fantasy Board Game'], languages: ['中文', '英文'], studentType: '本地生', dorm: '女3舍', availability: ['週三第5節','週三第6節','週三第7節','週三第8節'], shared: ['桌遊', '咖啡'], },
     { id: 'p4', nickname: '小黃點', avatar: 'rabbit', major: '生命科學系', year: '大一', interests: ['動漫','攝影','日劇'], personalityTags: ['好相處','夜貓子'], appearanceTags: ['嬌小','日系穿搭'], mbti: 'ISFP', zodiac: '雙子', privacy: { interests:'verified',personalityTags:'verified',appearanceTags:'verified',mbti:'verified',zodiac:'verified' }, courses: ['普通生物學'], clubs: ['動畫社 NCUACG'], languages: ['中文', '日文'], studentType: '外籍生', dorm: '外宿', availability: ['週二第5節','週二第6節','週二第7節','週二第8節'], shared: ['動漫'], },
     { id: 'p5', nickname: '米粒', avatar: 'bear', major: '中國文學系', year: '大三', interests: ['看小說','看展覽','甜點控'], personalityTags: ['細節控','慢熟'], appearanceTags: ['黑框眼鏡','極簡黑白灰'], mbti: 'INFJ', zodiac: '巨蟹', privacy: { interests:'verified',personalityTags:'verified',appearanceTags:'verified',mbti:'verified',zodiac:'verified' }, courses: ['中國文學史'], clubs: ['文學研究社'], languages: ['中文','英文'], studentType: '本地生', dorm: '女14舍', availability: ['週二第5節','週二第6節','週四第7節'], shared: ['閱讀','看展'], },
@@ -29,9 +29,9 @@ export const initialState = {
     { id: 'p16', nickname: '承恩', avatar: 'bear', major: '數學系', year: '大一', interests: ['排球','Switch','無糖茶'], personalityTags: ['理性','好相處'], appearanceTags: ['短髮','運動風'], mbti: 'ISTP', zodiac: '天秤', privacy: { interests:'verified',personalityTags:'verified',appearanceTags:'verified',mbti:'verified',zodiac:'verified' }, courses: ['微積分'], clubs: ['排球社'], languages: ['中文'], studentType: '本地生', dorm: '男7舍', availability: ['週三第6節','週六'], shared: ['排球','遊戲'], }
   ],
   requests: [
-    { id: 'r1', nickname: '兔小方', avatar: 'rabbit', major: '英美語文學系・大二', shared: ['英文交流', '咖啡'], status: 'pending', age: '3 分鐘前' },
-    { id: 'r2', nickname: '熊大哥', avatar: 'bear', major: '機械工程學系・大三', shared: ['羽球', '運動'], status: 'pending', age: '18 分鐘前' },
-    { id: 'r3', nickname: '貓小咪', avatar: 'cat', major: '企業管理學系・大二', shared: ['桌遊', '電影'], status: 'pending', age: '42 分鐘前' }
+    { id: 'r1', personId: 'p1', nickname: '兔小方', avatar: 'rabbit', major: '英美語文學系・大二', shared: ['英文交流', '咖啡'], status: 'pending', age: '3 分鐘前' },
+    { id: 'r2', personId: 'p2', nickname: '熊大哥', avatar: 'bear', major: '機械工程學系・大三', shared: ['羽球', '運動'], status: 'pending', age: '18 分鐘前' },
+    { id: 'r3', personId: 'p3', nickname: '貓小咪', avatar: 'cat', major: '企業管理學系・大二', shared: ['桌遊', '電影'], status: 'pending', age: '42 分鐘前' }
   ],
   outgoingInvites: [],
   friends: [
@@ -60,16 +60,49 @@ const demoNames = ['晨光🌤️','海鹽拿鐵','小松鼠','慢慢來','阿�
 const demoMajors = ['資訊工程學系','英美語文學系','機械工程學系','生命科學系','企業管理學系','數學系','中國文學系','化學學系','物理學系','經濟學系','資訊管理學系','地球科學學系','電機工程學系','法國語文學系','財務金融學系','藝術學研究所'];
 const demoCourses = ['資料結構','程式設計','資料庫系統','計算機概論','工程數學','英文會話','普通生物學','微積分','線性代數','普通物理','普通化學','統計學','經濟學原理','管理學','大一國文','地球科學概論','天文學導論','日文（一）'];
 const demoInterests = ['羽球','桌遊','咖啡','動漫','攝影','登山','音樂','烘焙','慢跑','電影','語言交換','植物','閱讀','籃球','旅行','手作','志工服務','瑜伽','Kpop','貓咪'];
-const demoAvatars = ['bear','bear','bear','bat','bear','dog','dog','rabbit','rabbit','bat','bat','bat','rabbit','bear','cat','bear','bat','dog'];
+const demoAvailability = ['週一第5節','週一第A節','週二第6節','週二第B節','週三第5節','週三第A節','週四第7節','週四第C節','週五第6節','週五第B節','週六上午','週日晚上'];
 const demoLanguages = [['中文','英文'],['中文','日文'],['中文','韓文'],['英文','西班牙文'],['中文','越南文'],['中文','法文'],['英文','日文'],['中文','印尼文']];
-const addedCandidates = demoNames.map((nickname, i) => {
-  const interests = [...new Set([demoInterests[i % demoInterests.length], demoInterests[(i * 3 + 4) % demoInterests.length], demoInterests[(i * 7 + 9) % demoInterests.length]])];
-  const courses = [...new Set([demoCourses[i % demoCourses.length], demoCourses[(i * 5 + 3) % demoCourses.length], ...(i % 3 === 0 ? [demoCourses[(i * 7 + 8) % demoCourses.length]] : [])])];
-  const privacy = { major: i % 7 === 0 ? 'hidden' : 'verified', year: i % 9 === 0 ? 'hidden' : 'verified', courses: i % 4 === 0 ? 'hidden' : 'verified', interests: i % 8 === 0 ? 'hidden' : 'verified', languages: i % 6 === 0 ? 'hidden' : 'verified', clubs: i % 3 === 0 ? 'hidden' : 'verified', dorm: 'hidden', availability: i % 2 === 0 ? 'hidden' : 'verified', studentType: 'verified', personalityTags: i % 7 === 2 ? 'hidden' : 'verified', appearanceTags: i % 5 === 0 ? 'hidden' : 'verified', mbti: i % 4 === 1 ? 'hidden' : 'verified', zodiac: i % 6 === 2 ? 'hidden' : 'verified', religion: 'hidden', city: i % 4 === 3 ? 'hidden' : 'verified' };
-  return { id: `p${i + 17}`, nickname, avatar: demoAvatars[i % demoAvatars.length], major: demoMajors[i % demoMajors.length], year: ['大一','大二','大三','大四','碩士班'][i % 5], interests, personalityTags: [['慢熟','好相處'],['幽默','傾聽者'],['理性','好奇心強'],['熱情','真誠'],['安靜','細節控'],['樂觀','有同理心']][i % 6], appearanceTags: [['休閒風','黑框眼鏡'],['運動風','短髮'],['文青風','長髮'],['極簡黑白灰','高挑'],['日系穿搭','嬌小']][i % 5], courses, clubs: ['奇幻桌遊社 Fantasy Board Game','登山社 NCU Mountaineering Club','國際親善大使 NCU Student Ambassador','攝影社','羽球社'].slice(i % 5, i % 5 + 2), languages: demoLanguages[i % demoLanguages.length], studentType: i % 6 === 0 ? '外籍生' : '本地生', dorm: ['松苑','男九舍','女三舍','校外住宿'][i % 4], availability: [['週三下午'],['週五晚上'],['週二晚上'],['週六上午']][i % 4], shared: interests.slice(0, 2), gender: ['女性','男性','非二元','自我描述'][i % 4], mbti: ['INFP','ESTJ','ENFP','ISTP','INTJ'][i % 5], zodiac: ['雙魚','獅子','天秤','水瓶','金牛'][i % 5], city: ['桃園市','新北市','台北市','新竹市'][i % 4], religion: ['無宗教','佛教','基督宗教','其他'][i % 4], privacy };
+const demoNameParts = ['晨曦','拾光','小島','青檸','松果','晚風','月見','橘子','微雨','書桌','山嵐','星野','晴天','薄荷','烏龍','雲朵','麥芽','慢跑','路口','花火'];
+const usedDemoNicknames = new Set(initialState.candidates.map((person) => person.nickname));
+const addedDemoNames = [];
+for (const nickname of demoNames) {
+  if (usedDemoNicknames.has(nickname)) continue;
+  usedDemoNicknames.add(nickname);
+  addedDemoNames.push(nickname);
+}
+for (let serial = 1; addedDemoNames.length < 100 - initialState.candidates.length; serial++) {
+  const root = demoNameParts[(serial - 1) % demoNameParts.length];
+  const suffix = String(Math.floor((serial - 1) / demoNameParts.length) + 1).padStart(2, '0');
+  const nickname = `${root}${suffix}`;
+  if (usedDemoNicknames.has(nickname)) continue;
+  usedDemoNicknames.add(nickname);
+  addedDemoNames.push(nickname);
+}
+const demoClubs = ['奇幻桌遊社 Fantasy Board Game','登山社 NCU Mountaineering Club','國際親善大使 NCU Student Ambassador','攝影社','羽球社','動畫社 NCUACG','熱舞社','志工服務社','韓國文化研究社','動物關懷社','系學會','吉他社','排球社','電影研究社'];
+const demoPersonality = ['慢熟','好相處','幽默','傾聽者','理性','好奇心強','熱情','真誠','安靜','細節控','樂觀','有同理心','隨和','有主見','慢條斯理','行動派','容易共感','喜歡規劃'];
+const demoAppearance = ['休閒風','黑框眼鏡','運動風','短髮','文青風','長髮','極簡黑白灰','高挑','日系穿搭','嬌小','自然捲','襯衫控','笑眼','古著風','雀斑','馬尾'];
+const demoDorms = ['女14舍','國際學舍','男11舍','男5舍','男6舍','男7舍','男13舍','女1舍','女3舍','女2舍','女4舍','男3舍','男9A舍','男9B舍','男12舍','曦望居','中大會館','外宿'];
+const demoHometowns = ['台北市','新北市','桃園市','台中市','台南市','高雄市','基隆市','新竹市','嘉義市','新竹縣','苗栗縣','彰化縣','南投縣','屏東縣','宜蘭縣','花蓮縣','台東縣','澎湖縣','金門縣'];
+const demoAvatarRoles = ['cat','dog','bear','rabbit','bat','angel','person','person-alt'];
+const demoAvatarBackgrounds = ['#CBE4F6','#F7C6DF','#F7EEAC','#B8DC9E','#C4C4C4','#383838'];
+const pickValues = (values, start, count, stride = 1) => [...new Set(Array.from({ length: count }, (_, index) => values[(start + index * stride) % values.length]))];
+const addedCandidates = addedDemoNames.map((nickname, i) => {
+  const interests = pickValues(demoInterests, i * 3, 2 + i % 5, 7);
+  const courses = pickValues(demoCourses, i * 5, 1 + i % 5, 7);
+  const clubs = pickValues(demoClubs, i * 3, 1 + i % 4, 5);
+  const languages = pickValues(demoLanguages[i % demoLanguages.length], 0, 1 + i % demoLanguages[i % demoLanguages.length].length);
+  const availability = pickValues(demoAvailability, i * 2, 1 + i % 5, 5);
+  const personalityTags = pickValues(demoPersonality, i * 2, 1 + i % 4, 5);
+  const appearanceTags = pickValues(demoAppearance, i * 3, 1 + i % 4, 7);
+  const privacy = { major: i % 7 === 0 ? 'hidden' : 'verified', year: i % 9 === 0 ? 'hidden' : 'verified', courses: i % 4 === 0 ? 'hidden' : 'verified', interests: i % 8 === 0 ? 'hidden' : 'verified', languages: i % 6 === 0 ? 'hidden' : 'verified', clubs: i % 3 === 0 ? 'hidden' : 'verified', dorm: i % 5 === 0 ? 'hidden' : 'verified', availability: i % 2 === 0 ? 'hidden' : 'verified', studentType: 'verified', personalityTags: i % 7 === 2 ? 'hidden' : 'verified', appearanceTags: i % 5 === 0 ? 'hidden' : 'verified', mbti: i % 4 === 1 ? 'hidden' : 'verified', zodiac: i % 6 === 2 ? 'hidden' : 'verified', religion: i % 4 === 0 ? 'hidden' : 'verified', hometown: i % 4 === 3 ? 'hidden' : 'verified' };
+  return { id: `p${i + initialState.candidates.length + 1}`, nickname, avatar: demoAvatarRoles[(i * 5 + Math.floor(i / 8)) % demoAvatarRoles.length], avatarBg: demoAvatarBackgrounds[(i * 5 + Math.floor(i / 3)) % demoAvatarBackgrounds.length], major: demoMajors[i % demoMajors.length], year: ['大一','大二','大三','大四','碩士班','博士班'][i % 6], interests, personalityTags, appearanceTags, courses, clubs, languages, studentType: i % 6 === 0 ? '外籍生' : '本地生', dorm: demoDorms[i % demoDorms.length], availability, shared: interests.filter((tag) => tag.length > 0), gender: ['女性','男性','非二元','自我描述'][i % 4], mbti: ['INFP','ESTJ','ENFP','ISTP','INTJ','ISFJ','ENTP','ESFP'][i % 8], zodiac: ['雙魚','獅子','天秤','水瓶','金牛','巨蟹','牡羊','射手','處女','天蠍','摩羯','雙子'][i % 12], city: demoHometowns[i % demoHometowns.length], hometown: demoHometowns[(i * 5 + 3) % demoHometowns.length], religion: ['無宗教','佛教','道教','基督宗教','伊斯蘭教','其他'][i % 6], privacy };
 });
 initialState.candidates.push(...addedCandidates);
-initialState.requests.push(...addedCandidates.slice(0, 12).map((person, i) => ({ id: `r${i + 4}`, nickname: person.nickname, avatar: person.avatar, major: `${person.privacy.major === 'hidden' ? '科系未公開' : person.major}・${person.privacy.year === 'hidden' ? '年級未公開' : person.year}`, shared: person.privacy.interests === 'hidden' ? [] : person.shared, status: i < 7 ? 'pending' : i < 10 ? 'accepted' : 'declined', age: `${i + 2} 小時前` })));
+initialState.candidates.forEach((person, index) => {
+  person.avatar = demoAvatarRoles[(index * 5 + Math.floor(index / 8)) % demoAvatarRoles.length];
+  person.avatarBg = demoAvatarBackgrounds[(index * 5 + Math.floor(index / 3)) % demoAvatarBackgrounds.length];
+});
+initialState.requests.push(...addedCandidates.slice(0, 12).map((person, i) => ({ id: `r${i + 4}`, personId: person.id, nickname: person.nickname, avatar: person.avatar, major: `${person.privacy.major === 'hidden' ? '科系未公開' : person.major}・${person.privacy.year === 'hidden' ? '年級未公開' : person.year}`, shared: person.privacy.interests === 'hidden' ? [] : person.shared, status: i < 7 ? 'pending' : i < 10 ? 'accepted' : 'declined', age: `${i + 2} 小時前` })));
 initialState.friends.push(...addedCandidates.slice(7, 17).map((person, i) => {
   const turns = [['你也有修這學期的課嗎？','有，我正在整理課堂筆記，改天可以交流。','好呀，找時間在圖書館一起讀！'],['週末要不要參加社團活動？','聽起來不錯，可以跟我說活動內容嗎？','是輕鬆的桌遊聚會，歡迎一起來。'],['推薦你一間校園附近的咖啡店。','謝謝！最近想找適合讀書的地方。','那家窗邊位子很舒服，下次可以一起去。']][i % 3];
   const messages = turns.map((text, j) => ({ id: `dm-demo-${i}-${j}`, from: j % 2 === 0 ? 'them' : 'me', text, time: `${10 + j}:${String(12 + i + j * 3).padStart(2, '0')}`, sentAt: Date.now() - (turns.length - j) * 600000 }));
@@ -113,13 +146,16 @@ initialState.candidates.forEach((person, index) => {
   person.gender = person.gender || genders[index % genders.length];
   person.religion = person.religion || religions[index % religions.length];
   person.city = person.city === '桃園' ? '桃園市' : person.city || cities[index % cities.length];
+  person.hometown = person.hometown || demoHometowns[(index * 3 + 7) % demoHometowns.length];
+  person.dorm = person.dorm || demoDorms[(index * 5 + 2) % demoDorms.length];
   person.privacy = { ...person.privacy, gender: person.privacy?.gender || 'verified', mbti: person.privacy?.mbti || 'verified', zodiac: person.privacy?.zodiac || 'verified', religion: person.privacy?.religion || 'verified', city: person.privacy?.city || 'verified' };
   const completeGroups = (definitions, initialTags) => {
     const selections = Object.fromEntries(Object.entries(definitions).map(([category, options], categoryIndex) => {
       const matched = initialTags.filter((value) => options.includes(value));
-      return [category, matched.length ? matched : [options[(index * 5 + categoryIndex * 3) % options.length]]];
-    }));
-    return { selections, values: [...new Set([...initialTags, ...Object.values(selections).flat()])] };
+      const selected = index >= 16 ? matched : matched.length ? matched : [options[(index * 5 + categoryIndex * 3) % options.length]];
+      return [category, selected];
+    }).filter(([, values]) => values.length));
+    return { selections, values: index >= 16 ? [...new Set(initialTags)] : [...new Set([...initialTags, ...Object.values(selections).flat()])] };
   };
   const interests = completeGroups(interestGroups, tags.interests);
   const personality = completeGroups(personalityGroups, tags.personalityTags);

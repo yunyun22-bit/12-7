@@ -32,7 +32,7 @@ export const service = {
     if (repository.state.outgoingInvites.some((x) => x.personId === id && x.status === 'pending')) throw new Error('你已送出邀請，請等待對方回覆。');
     const major = person.privacy?.major === 'hidden' ? '科系未公開' : person.major;
     const year = person.privacy?.year === 'hidden' ? '年級未公開' : person.year;
-    const shared = person.privacy?.interests === 'hidden' ? [] : person.shared;
+    const shared = person.privacy?.interests === 'hidden' ? [] : [...new Set((person.interests || []).filter((tag) => (repository.state.profile.interests || []).includes(tag)))];
     repository.state.outgoingInvites.unshift({ id: makeId('i'), personId: id, nickname: person.nickname, avatar: person.avatar, major: `${major}・${year}`, shared, sentAt: Date.now(), status: 'pending' });
     if (!repository.state.dismissed.includes(id)) repository.state.dismissed.push(id);
     repository.save();
