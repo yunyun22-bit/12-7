@@ -1008,7 +1008,8 @@ textarea{resize:vertical;overflow:auto}
 .request-profile-details .peer-detail-row .badge{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .modal-body:has(.request-profile-details){padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 .chat-panel{min-height:0}
-.chat-messages{min-height:0;flex:1 1 auto;padding-bottom:calc(58px + 16px + env(safe-area-inset-bottom));scroll-padding-bottom:calc(58px + 16px + env(safe-area-inset-bottom))}
+.chat-messages{min-height:0;flex:1 1 auto;padding-bottom:16px;scroll-padding-bottom:16px}
+.chat-messages:has(.message-row) .message-row:first-child{margin-top:auto}
 .chat-panel>.composer,.chat-panel>.chat-footnote{flex:0 0 auto}
 @media(max-width:780px){
   .onboarding-avatar-view{height:100dvh;min-height:100svh;box-sizing:border-box;padding:env(safe-area-inset-top) 12px max(14px,env(safe-area-inset-bottom));overflow:hidden}
@@ -1041,7 +1042,9 @@ textarea{resize:vertical;overflow:auto}
   .explore-common-points{max-height:100px}
   .card-actions{position:sticky;z-index:4;bottom:0;margin:8px -4px 0;padding:7px 4px max(4px,env(safe-area-inset-bottom));background:var(--surface)}
   .card-actions .btn{min-height:46px}
-  .messages-layout.mobile-conversation-open .chat-messages{padding-bottom:calc(58px + 16px + env(safe-area-inset-bottom));scroll-padding-bottom:calc(58px + 16px + env(safe-area-inset-bottom))}
+  .messages-layout.mobile-conversation-open .chat-messages{padding-bottom:16px;scroll-padding-bottom:16px}
+  .featured-card>.featured-art .featured-avatar{flex-basis:88px;width:88px;height:88px;font-size:4rem}
+  .featured-heading-copy .explore-name-title h2{font-size:clamp(1.08rem,4.4vw,1.35rem)}
   .request-profile-details .peer-detail-row{grid-template-columns:minmax(104px,31%) minmax(0,1fr);gap:9px}
   .modal-body:has(.request-profile-details){padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 }

@@ -683,7 +683,12 @@ function validateOnboardingStep() {
   const step = getOnboardingSteps()[onboardingStepIndex];
   if (step.type === 'avatar') {
     const profile = service.state().profile;
-    if (!profile.avatar) { toast('請選擇一個頭貼角色。', 'error'); return false; }
+    const renderedRole = document.querySelector('#onboarding-form .avatar-option[aria-checked="true"]')?.dataset.value;
+    const selectedRole = avatarOptions.some(({ id }) => id === renderedRole)
+      ? renderedRole
+      : avatarOptions.some(({ id }) => id === profile.avatar) ? profile.avatar : avatarOptions[0]?.id;
+    if (!selectedRole) { toast('請選擇一個頭貼角色。', 'error'); return false; }
+    if (profile.avatar !== selectedRole) service.updateProfile({ avatar: selectedRole });
     return true;
   }
   if (step.type === 'basic') {
@@ -1511,7 +1516,7 @@ function showRequestProfile(requestId, source = requestTab) {
   if (source === 'received' && record.status === 'pending') actions += `<button class="btn outline" data-action="decline-request" data-id="${esc(record.id)}">略過</button><button class="btn primary" data-action="accept-request" data-id="${esc(record.id)}">✓ 同意</button>`;
   else if (source === 'sent' && record.status === 'pending') actions += `<button class="btn outline" data-action="cancel-invite" data-id="${esc(record.id)}">撤回邀請</button>`;
   else if (source === 'received' && record.status === 'accepted') actions += `<button class="btn primary" data-action="request-open-chat" data-id="${esc(record.id)}">前往聊天</button>`;
-  modal(`匿名名片・${title}`, profileBody, actions);
+  modal('邀請詳情', profileBody, actions);
 }
 
 function showActivity(id) {

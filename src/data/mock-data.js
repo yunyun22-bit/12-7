@@ -7,7 +7,7 @@ export const initialState = {
     nickname: '', major: '', year: '',
     age: '', gender: '', region: '', studentType: '', courses: [], dorm: '', clubs: [], availability: [], mbti: '', zodiac: '',
     interests: [], languages: [], personalityTags: [], appearanceTags: [], bloodType: '', religion: '', workField: '', city: '', hometown: '',
-    avatar: '', avatarBg: '#CBE4F6', onboardingComplete: false, theme: 'forest', paused: false,
+    avatar: 'cat', avatarBg: '#CBE4F6', onboardingComplete: false, theme: 'forest', paused: false,
     privacy: { major: 'verified', year: 'verified', interests: 'verified', languages: 'verified', personalityTags: 'verified', appearanceTags: 'verified', age: 'verified', gender: 'verified', region: 'verified', studentType: 'verified', courses: 'verified', dorm: 'verified', clubs: 'verified', availability: 'verified', mbti: 'verified', zodiac: 'verified', bloodType: 'verified', religion: 'verified', workField: 'verified', city: 'verified', hometown: 'verified' }, privacyDefaultsVersion: 1
   },
   candidates: [
@@ -65,8 +65,7 @@ const demoCourses = ['資料結構','程式設計','資料庫系統','計算機�
 const demoInterests = ['羽球','桌遊','咖啡','動漫','攝影','登山','音樂','烘焙','慢跑','電影','語言交換','植物','閱讀','籃球','旅行','手作','志工服務','瑜伽','Kpop','貓咪'];
 const demoAvailability = ['週一第5節','週一第A節','週二第6節','週二第B節','週三第5節','週三第A節','週四第7節','週四第C節','週五第6節','週五第B節','週六上午','週日晚上'];
 const demoLanguages = [['中文','英文'],['中文','日文'],['中文','韓文'],['英文','西班牙文'],['中文','越南文'],['中文','法文'],['英文','日文'],['中文','印尼文']];
-const demoNameParts = ['晨曦','拾光','小島','青檸','松果','晚風','月見','橘子','微雨','書桌','山嵐','星野','晴天','薄荷','烏龍','雲朵','麥芽','慢跑','路口','花火'];
-const demoNicknameEndings = ['散步','日常','咖啡','讀書','星空'];
+const demoAdditionalNames = ['予安','沐晴','芷妍','俊宇','宥廷','思妤','品妤','子謙','宇辰','昀蓁','詠晴','哲宇','宥安','庭瑄','皓翔','宜庭','語彤','立軒','采薇','柏叡','佳穎','冠廷','思涵','怡君','子晴','承翰','明哲','若琳','亭妤','妍希','冠宇','子瑜','小安','阿哲','蓁蓁','栗子','魚丸','阿澄','芋圓','小麥','Nina','Milo','Yuki','Alex','Emma','Ethan','Luna','Mia','Kevin','Iris','樂樂','暖暖','大福','小夏','予希','欣怡','家豪','宥蓁','依庭','以柔','欣妍','柏勳','承佑','昕妤','彥廷','佳恩','羽柔','晨宇','以諾','向陽'];
 const usedDemoNicknames = new Set(initialState.candidates.map((person) => person.nickname));
 const addedDemoNames = [];
 for (const nickname of demoNames) {
@@ -74,15 +73,11 @@ for (const nickname of demoNames) {
   usedDemoNicknames.add(nickname);
   addedDemoNames.push(nickname);
 }
-for (const ending of demoNicknameEndings) {
-  for (const root of demoNameParts) {
-    if (addedDemoNames.length >= 100 - initialState.candidates.length) break;
-    const nickname = `${root}${ending}`;
-    if (usedDemoNicknames.has(nickname)) continue;
-    usedDemoNicknames.add(nickname);
-    addedDemoNames.push(nickname);
-  }
+for (const nickname of demoAdditionalNames) {
   if (addedDemoNames.length >= 100 - initialState.candidates.length) break;
+  if (usedDemoNicknames.has(nickname)) continue;
+  usedDemoNicknames.add(nickname);
+  addedDemoNames.push(nickname);
 }
 const demoClubs = ['奇幻桌遊社 Fantasy Board Game','登山社 NCU Mountaineering Club','國際親善大使 NCU Student Ambassador','攝影社','羽球社','動畫社 NCUACG','熱舞社','志工服務社','韓國文化研究社','動物關懷社','系學會','吉他社','排球社','電影研究社'];
 const demoPersonality = ['慢熟','好相處','幽默','傾聽者','理性','好奇心強','熱情','真誠','安靜','細節控','樂觀','有同理心','隨和','有主見','慢條斯理','行動派','容易共感','喜歡規劃'];
@@ -91,6 +86,22 @@ const demoDorms = ['女14舍','國際學舍','男11舍','男5舍','男6舍','男
 const demoHometowns = ['台北市','新北市','桃園市','台中市','台南市','高雄市','基隆市','新竹市','嘉義市','新竹縣','苗栗縣','彰化縣','南投縣','屏東縣','宜蘭縣','花蓮縣','台東縣','澎湖縣','金門縣'];
 const demoAvatarRoles = ['cat','dog','bear','rabbit','bat','angel','person','person-alt'];
 const demoAvatarBackgrounds = ['#CBE4F6','#F7C6DF','#F7EEAC','#B8DC9E','#C4C4C4','#383838'];
+const appearanceExclusiveGroups = [
+  ['嬌小','高挑'],
+  ['偏瘦','骨感','紙片人','肉肉的','微胖','棉花糖'],
+  ['單眼皮','雙眼皮','內雙'],
+  ['長髮','及腰長髮','中長髮','鎖骨髮','短髮','耳下短髮','極短髮','寸頭']
+];
+function resolveExclusiveAppearanceTags(values, index) {
+  const result = [...new Set(values)];
+  for (const group of appearanceExclusiveGroups) {
+    const selected = group.filter((tag) => result.includes(tag));
+    if (selected.length < 2) continue;
+    const keep = selected[index % selected.length];
+    for (const tag of selected) if (tag !== keep) result.splice(result.indexOf(tag), 1);
+  }
+  return result;
+}
 function makeBalancedDemoValues(values, count, seed) {
   let state = seed >>> 0;
   const random = () => {
@@ -126,7 +137,30 @@ const variedAvatarBackgrounds = makeBalancedDemoValues(demoAvatarBackgrounds, in
 initialState.candidates.forEach((person, index) => {
   person.avatar = variedAvatarRoles[index];
   person.avatarBg = variedAvatarBackgrounds[index];
+  const matched = resolveExclusiveAppearanceTags(person.appearanceTags || [], index);
+  person.appearanceTags = matched;
+  for (const [category, values] of Object.entries(person.tagSubcategories?.appearanceTags || {})) {
+    person.tagSubcategories.appearanceTags[category] = resolveExclusiveAppearanceTags(values, index);
+  }
 });
+const candidateById = new Map(initialState.candidates.map((person) => [person.id, person]));
+for (const request of initialState.requests) {
+  const person = candidateById.get(request.personId);
+  if (!person) continue;
+  request.nickname = person.nickname;
+  request.avatar = person.avatar;
+  request.major = `${person.major}・${person.year}`;
+}
+for (const activity of initialState.activities) {
+  for (const request of activity.joinRequests || []) {
+    const person = candidateById.get(request.userId);
+    if (person) { request.nickname = person.nickname; request.avatar = person.avatar; }
+  }
+  for (const message of activity.messages || []) {
+    const person = initialState.candidates.find((candidate) => candidate.nickname === message.nickname);
+    if (person) message.avatar = person.avatar;
+  }
+}
 initialState.requests.push(...addedCandidates.slice(0, 12).map((person, i) => ({ id: `r${i + 4}`, personId: person.id, nickname: person.nickname, avatar: person.avatar, major: `${person.privacy.major === 'hidden' ? '科系未公開' : person.major}・${person.privacy.year === 'hidden' ? '年級未公開' : person.year}`, shared: person.privacy.interests === 'hidden' ? [] : person.shared, status: i < 7 ? 'pending' : i < 10 ? 'accepted' : 'declined', age: `${i + 2} 小時前` })));
 initialState.friends.push(...addedCandidates.slice(7, 17).map((person, i) => {
   const turns = [['你也有修這學期的課嗎？','有，我正在整理課堂筆記，改天可以交流。','好呀，找時間在圖書館一起讀！'],['週末要不要參加社團活動？','聽起來不錯，可以跟我說活動內容嗎？','是輕鬆的桌遊聚會，歡迎一起來。'],['推薦你一間校園附近的咖啡店。','謝謝！最近想找適合讀書的地方。','那家窗邊位子很舒服，下次可以一起去。']][i % 3];
