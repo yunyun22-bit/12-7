@@ -1,4 +1,4 @@
-import { repository } from '../data/data-access.js?v=invite-search-course-20261214';
+import { repository } from '../data/data-access.js?v=profile-activity-setup-20261214-r1';
 
 const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const clock = () => new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -75,6 +75,30 @@ function syncDemoScheduleMatches(state, keys) {
   }
 }
 
+function hasFriendForPerson(state, personId, nickname = '') {
+  return state.friends.some((friend) => personId
+    ? friend.personId === personId || (!friend.personId && nickname && friend.nickname === nickname)
+    : nickname && friend.nickname === nickname);
+}
+
+function reconcileInviteFriendState(state = repository.state) {
+  let changed = false;
+  for (const request of state.requests || []) {
+    if (request.status === 'pending' && hasFriendForPerson(state, request.personId, request.nickname)) {
+      request.status = 'accepted';
+      request.read = true;
+      changed = true;
+    }
+  }
+  for (const invite of state.outgoingInvites || []) {
+    if (invite.status === 'pending' && hasFriendForPerson(state, invite.personId, invite.nickname)) {
+      invite.status = 'accepted';
+      changed = true;
+    }
+  }
+  if (changed) repository.save();
+}
+
 export const service = {
   state: () => repository.state,
   signInSchoolEmail(email = 'student@g.ncu.edu.tw') {
@@ -85,9 +109,35 @@ export const service = {
   },
   signOut() { repository.state.session = null; repository.save(); },
   updateProfile(changes) {
-    Object.assign(repository.state.profile, changes);
+    const state = repository.state;
+    const previousNickname = state.profile.nickname;
+    Object.assign(state.profile, changes);
+    const nextNickname = state.profile.nickname;
+    if (nextNickname && nextNickname !== previousNickname) {
+      for (const activity of state.activities || []) {
+        const ownsActivity = activity.hostUserId === 'me' || (!activity.hostUserId && activity.host === previousNickname);
+        if (ownsActivity) {
+          activity.hostUserId = 'me';
+          activity.host = nextNickname;
+        }
+        for (const participant of activity.participants || []) {
+          if (participant.userId !== 'me') continue;
+          participant.nickname = nextNickname;
+          participant.avatar = state.profile.avatar || participant.avatar;
+          participant.avatarBg = state.profile.avatarBg || participant.avatarBg;
+        }
+        for (const request of activity.joinRequests || []) {
+          if (request.userId === 'me') {
+            request.nickname = nextNickname;
+            request.avatar = state.profile.avatar || request.avatar;
+            request.applicantProfile = { ...request.applicantProfile, nickname: nextNickname, avatar: state.profile.avatar || request.avatar };
+          }
+        }
+        for (const message of activity.messages || []) if (message.from === 'me') message.nickname = nextNickname;
+      }
+    }
     const scheduleKeys = ['courses', 'availability'].filter((key) => Array.isArray(changes[key]));
-    if (scheduleKeys.length) syncDemoScheduleMatches(repository.state, scheduleKeys);
+    if (scheduleKeys.length) syncDemoScheduleMatches(state, scheduleKeys);
     repository.save();
   },
   updatePrivacy(key, value) { repository.state.profile.privacy[key] = value; repository.save(); },
@@ -119,6 +169,7 @@ export const service = {
     if (!repository.state.session?.verified) throw new Error('請先模擬登入。');
     const person = repository.state.candidates.find((p) => p.id === id);
     if (!person) throw new Error('找不到這位同學。');
+    if (hasFriendForPerson(repository.state, id, person.nickname)) throw new Error('你們已經是好友，可以直接前往聊天。');
     if (repository.state.outgoingInvites.some((x) => x.personId === id && x.status === 'pending')) throw new Error('你已送出邀請，請等待對方回覆。');
     const major = person.privacy?.major === 'hidden' ? '科系未公開' : person.major;
     const year = person.privacy?.year === 'hidden' ? '年級未公開' : person.year;
@@ -151,7 +202,7 @@ export const service = {
       const outgoing = repository.state.outgoingInvites.find((invite) => invite.personId === req.personId && invite.status === 'pending');
       if (outgoing) outgoing.status = 'accepted';
     }
-    if (accept && !repository.state.friends.some((friend) => friend.personId === req.personId || (!friend.personId && friend.nickname === req.nickname))) {
+    if (accept && !hasFriendForPerson(repository.state, req.personId, req.nickname)) {
       const person = repository.state.candidates.find((candidate) => candidate.id === req.personId);
       repository.state.friends.unshift({ id: makeId('f'), personId: req.personId, nickname: person?.nickname || req.nickname, avatar: person?.avatar || req.avatar, avatarBg: person?.avatarBg, last: '你們已成為好友，打聲招呼吧！', time: '剛剛', unread: 0, messages: [] });
     }
@@ -285,13 +336,13 @@ export const service = {
     }
     repository.save();
   },
-  cancelActivity(id) { const activity = repository.state.activities.find((item) => item.id === id); if (activity?.host !== repository.state.profile.nickname) throw new Error('只有發起人可取消活動。'); if (activity.status !== 'open') return; activity.status = 'cancelled'; repository.save(); },
+  cancelActivity(id) { const activity = repository.state.activities.find((item) => item.id === id); if (!(activity?.hostUserId === 'me' || activity?.host === repository.state.profile.nickname)) throw new Error('只有發起人可取消活動。'); if (activity.status !== 'open') return; activity.status = 'cancelled'; repository.save(); },
   createActivity(data) {
     const limit = Number(data.limit);
     if (!Number.isSafeInteger(limit) || limit < 2) throw new Error('請填寫至少 2 人的活動人數上限。');
     const profile = repository.state.profile;
     const host = { userId: 'me', nickname: profile.nickname || '我', avatar: profile.avatar || 'cat', avatarBg: profile.avatarBg };
-    repository.state.activities.unshift({ id: makeId('a'), ...data, limit, members: 1, joined: true, participants: [host], waitlist: [], joinRequests: [], messages: [], status: 'open', host: profile.nickname || '我', createdAt: new Date().toISOString() });
+    repository.state.activities.unshift({ id: makeId('a'), ...data, limit, members: 1, joined: true, participants: [host], waitlist: [], joinRequests: [], messages: [], status: 'open', hostUserId: 'me', host: profile.nickname || '我', createdAt: new Date().toISOString() });
     repository.save();
   },
   report(target, reason = '') { repository.state.lastReport = { target, reason, createdAt: new Date().toISOString(), status: 'mock-received' }; repository.save(); },
@@ -299,3 +350,5 @@ export const service = {
   pauseDiscovery(value) { repository.state.profile.paused = value; repository.save(); },
   deleteAccount() { repository.reset(); }
 };
+
+reconcileInviteFriendState();

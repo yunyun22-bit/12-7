@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=invite-search-course-20261214';
+import { initialState } from './mock-data.js?v=profile-activity-setup-20261214-r1';
 
 export class MockRepository {
   constructor() {

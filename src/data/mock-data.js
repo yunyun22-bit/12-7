@@ -59,6 +59,9 @@ export const initialState = {
   theme: 'forest'
 };
 
+const seededOwnedActivity = initialState.activities.find((activity) => activity.id === 'a1');
+if (seededOwnedActivity) seededOwnedActivity.hostUserId = 'me';
+
 const demoNames = ['晨光🌤️','海鹽拿鐵','小松鼠','慢慢來','阿橘','薄荷糖','星河旅人','微糖紅茶','週三不加班','書頁間','青檸','小島日記','雨天聽團','宇宙系同學','三分球','晚風','毛球研究員','晨跑新手','可可','北極星','山系女孩','桌遊新手','藍莓鬆餅','橘子汽水','留白','小小工程師','旅途收藏家','森林散步','在地嚮導','月亮便當','雲朵','喜歡拍照','熱愛發問','咖哩飯'];
 const demoMajors = ['資訊工程學系','英美語文學系','機械工程學系','生命科學系','企業管理學系','數學系','中國文學系','化學學系','物理學系','經濟學系','資訊管理學系','地球科學學系','電機工程學系','法國語文學系','財務金融學系','藝術學研究所'];
 const demoCourses = ['資料結構','程式設計','資料庫系統','計算機概論','工程數學','英文會話','普通生物學','微積分','線性代數','普通物理','普通化學','統計學','經濟學原理','管理學','大一國文','地球科學概論','天文學導論','日文（一）'];
@@ -174,6 +177,20 @@ for (const friend of initialState.friends) {
   friend.nickname = person.nickname;
   friend.avatar = person.avatar;
   friend.avatarBg = person.avatarBg;
+}
+for (const friend of initialState.friends) {
+  const person = candidateById.get(friend.personId);
+  if (!person) continue;
+  const matchingRequests = initialState.requests.filter((request) => request.personId === person.id);
+  if (matchingRequests.length) {
+    matchingRequests.forEach((request) => { request.status = 'accepted'; request.read = true; });
+    continue;
+  }
+  initialState.requests.push({
+    id: `seed-accepted-${person.id}`, personId: person.id, nickname: person.nickname, avatar: person.avatar,
+    major: `${person.privacy?.major === 'hidden' ? '科系未公開' : person.major}・${person.privacy?.year === 'hidden' ? '年級未公開' : person.year}`,
+    shared: person.privacy?.interests === 'hidden' ? [] : person.shared || [], status: 'accepted', read: true, age: '已同意'
+  });
 }
 const addedActivities = [
   ['期中微積分共讀','讀書學習','📚','5/22（四）18:30－20:30','總圖 2 樓討論區','整理觀念與例題，歡迎帶問題來。'],['日文會話練習小聚','語言交流','🌏','5/23（五）19:00－20:00','語言中心交誼區','初學者也歡迎，輕鬆練日常會話。'],['新手羽球友善場','運動健身','🏸','5/24（六）14:00－16:00','校內體育館','沒有球拍也可以輪流借用。'],['校園夜景散步團','戶外活動','🏕️','5/24（六）18:30－19:30','中大湖入口集合','慢慢走公共步道，順便拍照。'],['週末桌遊交換桌','興趣交流','🎨','5/25（日）14:00－17:00','學生活動中心公共交誼區','帶一款桌遊來分享，也歡迎直接加入。'],['咖啡與書單交換','美食探索','🍜','5/26（一）16:00－17:00','校園咖啡店公共座位','交換最近讀到的書與咖啡推薦。'],['期末專題互助時段','校園生活','🎓','5/27（二）19:00－21:00','總圖小組討論室','一起腦力激盪，互相給專題建議。'],['志工經驗分享','志工服務','🤝','5/28（三）17:30－18:30','校內社團辦公室公共區','分享服務經驗與近期志工機會。'],['日落攝影散策','戶外活動','🏕️','5/29（四）17:00－18:30','中大湖周邊步道','手機攝影也可以，一起練構圖。'],['輕鬆瑜伽伸展','運動健身','🏸','5/30（五）18:00－19:00','校內草坪公共區','初學友善，請自備瑜伽墊或大毛巾。'],['動漫配樂分享會','興趣交流','🎨','5/31（六）15:00－16:30','學生活動中心討論室','聊喜歡的作品與配樂，避免劇透。']
