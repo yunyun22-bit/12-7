@@ -1,4 +1,4 @@
-import { initialState } from './mock-data.js?v=search-avatar-layout-20261214-r1';
+import { initialState } from './mock-data.js?v=nicecu-avatar-setup-20261214-r1';
 
 export class MockRepository {
   constructor() {

@@ -1297,6 +1297,56 @@ html[data-theme="dark"] .search-match-highlight{background:#74602c;color:#fff1b7
   .privacy-scope-list{gap:4px}
 }
 
+/* NiceCU brand, fast avatar assets, and onboarding cleanup. */
+.brand-wordmark{letter-spacing:.01em}
+.brand-i{position:relative;display:inline-block;width:.31em;height:.9em;vertical-align:-.02em}
+.brand-i-stem{position:absolute;left:50%;bottom:.06em;width:.09em;height:.53em;transform:translateX(-50%);border-radius:999px;background:currentColor}
+.brand-i-dot{position:absolute;top:.04em;left:50%;width:.15em;height:.15em;transform:translateX(-50%);border-radius:50%;background:#f3a05d}
+.login-card{display:grid;justify-items:center;text-align:center}
+.login-card .auth-brand{display:flex;justify-content:center;margin-bottom:18px}
+.login-card h1,.login-card>.muted{max-width:36ch;margin-inline:auto}
+.login-card .stack-form{width:100%;max-width:360px;margin:18px auto}
+.login-card .stack-form>label{text-align:left}
+.login-card .login-notice{width:100%;margin-top:12px}
+
+.sidebar{padding-inline:20px;border-right:1px solid var(--line)}
+.sidebar .app-brand-link{margin-left:7px;padding-left:0}
+.side-nav{padding-inline:5px;gap:7px}
+.sidebar .nav-item:nth-child(-n+2){padding-left:12px}
+
+.avatar,.featured-avatar,.avatar-preview,.avatar-option-art,.summary-avatar,.modal-avatar{border-radius:50%!important;overflow:hidden!important;clip-path:circle(50%);isolation:isolate}
+.avatar,.featured-avatar,.avatar-preview,.avatar-option-art,.summary-avatar,.modal-avatar{background:color-mix(in srgb,var(--avatar-bg,#CBE4F6) 58%,#102116 42%)}
+.avatar-background-option{background:color-mix(in srgb,var(--avatar-swatch) 58%,#102116 42%);color:#fff}
+.avatar-character{display:block;width:100%;height:100%;max-width:100%;max-height:100%;overflow:hidden}
+.featured-card>.featured-art .featured-avatar{flex:0 0 76px;width:76px;height:76px;aspect-ratio:1;border-radius:50%!important;overflow:hidden!important;clip-path:circle(50%);align-self:center}
+.avatar-option-art{flex:none}
+
+@media(max-width:780px){
+  .onboarding-avatar-view .onboarding-editor .avatar-preview{border-radius:50%!important;overflow:hidden!important;clip-path:circle(50%)}
+  .personal-setting-detail:has(.avatar-editor) .avatar-preview{border-radius:50%!important;overflow:hidden!important;clip-path:circle(50%)}
+  .featured-card>.featured-art .featured-avatar{flex-basis:80px;width:80px;height:80px}
+  .featured-heading-copy{align-self:center}
+  .featured-heading-copy .explore-name-title{align-items:center}
+  .featured-heading-copy .explore-major-line{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.35}
+  .featured-card>.featured-body{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;min-height:0;overflow:hidden}
+  .featured-body>.explore-tags{min-height:0;overflow:auto;overscroll-behavior:contain}
+  .featured-body>.explore-metadata{display:flex;align-items:flex-start;align-content:flex-start;flex-wrap:wrap;gap:5px 7px;min-width:0;min-height:0;max-height:none;overflow:visible;padding:5px 0 10px;line-height:1.4}
+  .featured-body>.explore-metadata>span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+  .featured-body>.card-actions{position:sticky;z-index:4;bottom:0;margin:0;padding:8px 2px max(8px,env(safe-area-inset-bottom));background:var(--surface)}
+}
+
+@media(min-width:781px){
+  .featured-card>.featured-art .featured-avatar{flex-basis:86px;width:86px;height:86px}
+  .featured-heading-copy{align-self:center}
+  .featured-heading-copy .explore-major-line{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+}
+
+.activity-category-label{display:inline-flex;align-items:center;flex:none;padding:5px 9px;border-radius:999px;background:var(--brand-soft);color:var(--brand);font-size:.64rem;font-weight:750;line-height:1.2}
+.activity-card-topline{min-height:30px;align-items:center;flex-wrap:wrap}
+.activity-card-topline>.activity-status{margin-left:0}
+.activity-bookmark.bookmark{position:static;top:auto;right:auto;display:grid;place-items:center;flex:none;width:30px;height:30px;margin-left:auto;border:1px solid var(--line);background:var(--surface);color:var(--brand)}
+.activity-card .activity-body{height:auto;min-height:0}
+
 @media(max-width:420px){
   .profile-card-editor{padding:10px}
   .profile-card-pane[data-profile-pane="personal"]{gap:8px}

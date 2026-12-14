@@ -1,5 +1,5 @@
-import { service } from './services/app-service.js?v=search-avatar-layout-20261214-r1';
-import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=search-avatar-layout-20261214-r1';
+import { service } from './services/app-service.js?v=nicecu-avatar-setup-20261214-r1';
+import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=nicecu-avatar-setup-20261214-r1';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js?v=profile-edit-partial-save-no-pagecount-20261210';
@@ -92,7 +92,7 @@ function getOnboardingDefinitions() {
 
 function getOnboardingSteps() {
   const definitions = getOnboardingDefinitions();
-  const steps = onboardingIsOptional ? definitions : definitions.filter((step) => ['avatar', 'basic', 'campus'].includes(step.type));
+  const steps = onboardingIsOptional ? definitions : definitions.filter((step) => ['avatar', 'basic'].includes(step.type));
   if (!window.matchMedia?.('(max-width: 600px)').matches) return steps;
   return steps.flatMap((step) => step.type === 'tagMacro'
     ? step.categories.map((category, index) => ({ ...step, categories: [category], mobileCategoryPage: true, lastCategoryPage: index === step.categories.length - 1 }))
@@ -624,17 +624,17 @@ function toast(message, kind = 'success') {
   setTimeout(() => { if (el.isConnected) el.remove(); }, 1800);
 }
 
-const brandElement = () => '<span class="brand-wordmark">nicecu</span>';
+const brandElement = () => '<span class="brand-wordmark" role="img" aria-label="NiceCU"><span aria-hidden="true">NiceC<span class="brand-i"><i class="brand-i-stem"></i><i class="brand-i-dot"></i></span>U</span></span>';
 const navigationIcons = {
   explore: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.8 10l6.7 2-6.7 2-1.8 6.5L10.2 14l-6.7-2 6.7-2L12 3.5Z"/><path d="m18.2 3 .6 2.2L21 6l-2.2.7-.6 2.1-.7-2.1-2.1-.7 2.1-.8.7-2.2Z"/></svg>',
   search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>',
-  activities: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15.2 4 9.7a4.1 4.1 0 0 1 7.2-2.6L12 8l.8-.9A4.1 4.1 0 0 1 20 9.7C20 15.2 12 20 12 20Z"/><path d="M12 10v6m-3-3h6"/></svg>',
+  activities: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>',
   messages: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v11H9l-5 3v-14Z"/><path d="M8 10h8m-8 3h5"/></svg>',
   personal: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.5-3.6 3.1-5.5 7-5.5s6.5 1.9 7 5.5"/></svg>',
   invite: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4.5 7 7.5 6 7.5-6"/></svg>',
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7M8 12h12"/></svg>'
 };
-const brandLink = (className = '') => `<a class="app-brand-link ${className}" href="#" data-nav="explore" aria-label="nicecu 首頁">${brandElement()}</a>`;
+const brandLink = (className = '') => `<a class="app-brand-link ${className}" href="#" data-nav="explore" aria-label="NiceCU 首頁">${brandElement()}</a>`;
 const navIcon = (name) => `<span class="nav-icon-wrap">${navigationIcons[name] || ''}</span>`;
 
 function navItem(id, label, glyph, active, count = 0) {
@@ -642,7 +642,7 @@ function navItem(id, label, glyph, active, count = 0) {
 }
 
 function authView() {
-  return `<main class="auth-wrap"><section class="auth-card login-card"><div class="auth-brand">${brandElement()}</div><p class="eyebrow">校園交友原型試用</p><h1>在共同生活圈，<br>認識新朋友。</h1><p class="muted">輸入中央大學學生信箱開始體驗。這是本機模擬登入，不會連接帳號服務或寄送郵件。</p><div class="auth-visual"><span class="auth-plant">🌿</span><span class="auth-pet">🦊</span><span class="auth-spark">✦</span></div><form id="school-email-login-form" class="stack-form"><label for="school-email">中央大學學生信箱</label><div class="input-icon">${icon('✉')}<input id="school-email" name="schoolEmail" type="email" required autocomplete="email" placeholder="name@g.ncu.edu.tw"></div><p class="field-note">僅接受 @g.ncu.edu.tw 格式；信箱資格不會在原型中實際驗證。</p><button class="btn primary full" type="submit">開始模擬體驗</button></form><div class="login-notice">個人資料與互動內容皆為虛構原型資料</div></section><p class="auth-foot">友誼為主｜匿名頭貼｜由你決定分享哪些資料</p></main>`;
+  return `<main class="auth-wrap"><section class="auth-card login-card"><div class="auth-brand">${brandElement()}</div><p class="eyebrow">校園交友原型試用</p><h1>在共同生活圈，<br>認識新朋友。</h1><p class="muted">輸入中央大學學生信箱開始體驗。這是本機模擬登入，不會連接帳號服務或寄送郵件。</p><form id="school-email-login-form" class="stack-form"><label for="school-email">中央大學學生信箱</label><div class="input-icon">${icon('✉')}<input id="school-email" name="schoolEmail" type="email" required autocomplete="email" placeholder="name@g.ncu.edu.tw"></div><p class="field-note">僅接受 @g.ncu.edu.tw 格式；信箱資格不會在原型中實際驗證。</p><button class="btn primary full" type="submit">開始模擬體驗</button></form><div class="login-notice">個人資料與互動內容皆為虛構原型資料</div></section><p class="auth-foot">友誼為主｜匿名頭貼｜由你決定分享哪些資料</p></main>`;
 }
 
 function onboardingView() {
@@ -799,7 +799,7 @@ function shell(content, active) {
   const blockedIds = new Set(state.blocked || []);
   const unreadInvites = state.requests.filter((r) => r.status === 'pending' && !r.read && !blockedIds.has(r.personId)).length;
   const inviteButton = `<button class="topbar-invites" data-action="open-requests" aria-label="想認識我" title="想認識我">${navigationIcons.invite}${unreadInvites ? `<i class="invite-count">${unreadInvites}</i>` : ''}</button>`;
-  const personalTitle = personalSettingSection ? ({ card: '名片資料', campus: '學生資料', avatar: '虛擬頭貼', privacy: '資料公開範圍', theme: '介面配色' }[personalSettingSection] || '個人設定') : '';
+  const personalTitle = personalSettingSection ? ({ card: '我的名片', campus: '學校資料', avatar: '虛擬頭貼', privacy: '資料公開範圍', theme: '介面配色' }[personalSettingSection] || '個人設定') : '';
   const topbarStart = requestMode
     ? `<div class="topbar-subpage"><button class="topbar-back" type="button" data-action="back-explore" aria-label="返回探索">${navigationIcons.back}</button><strong>想認識我</strong></div>`
     : active === 'personal' && personalSettingSection
@@ -1179,7 +1179,7 @@ function renderSearchResultTags(person, common) {
     return `<span class="search-result-tag ${isCommon ? 'is-common' : ''} ${filterMatch ? 'is-match' : ''}">${esc(lead)}${highlightSearchText(value, [searchKeyword, ...(filterMatch ? [value] : [])])}</span>`;
   });
   const shownKeys = new Set(shown.map((record) => `${record.key}:${record.label || ''}:${record.value}`));
-  const remaining = ordered.filter((record) => !shownKeys.has(`${record.key}:${record.label || ''}:${record.value}`)).length;
+  const remaining = ordered.filter((record) => keys.includes(record.key) && !shownKeys.has(`${record.key}:${record.label || ''}:${record.value}`)).length;
   const more = remaining ? `<button type="button" class="search-result-more" data-action="toggle-search-result-tags" data-id="${esc(person.id)}" aria-expanded="false">+${remaining}</button>` : expanded ? `<button type="button" class="search-result-more" data-action="toggle-search-result-tags" data-id="${esc(person.id)}" aria-expanded="true">收合</button>` : '';
   return `${tagChips.join('') || '<span class="muted tiny">尚未分享標籤</span>'}${more}`;
 }
@@ -1406,7 +1406,6 @@ function isActivityHost(activity, state = service.state()) {
 
 function renderActivityCard(activity, state, ended = false) {
   const category = normalizedActivityCategory(activity);
-  const categoryStyle = activityCategoryOptions[category]?.style || 'study';
   const participants = activity.participants || [];
   const memberAvatars = participants.slice(0, 5).map((person) => avatar(person.avatar || 'cat', 'tiny-avatar', person.avatarBg)).join('');
   const joinMode = activity.joinMode === '自由加入' ? '自由加入' : '需審核';
@@ -1416,9 +1415,8 @@ function renderActivityCard(activity, state, ended = false) {
   const isFull = Number(activity.members) >= Number(activity.limit);
   const activityStatus = `${ended ? '<span class="activity-status ended">已結束</span>' : ''}${isFull ? '<span class="activity-status full">已額滿</span>' : ''}`;
   const vacancyNotice = activity.availabilityNotice === 'me' ? '<span class="activity-status notified">有空位通知已送達</span>' : '';
-  const emoji = category === '桌遊' ? '🎲' : activity.emoji || activityCategoryOptions[category]?.emoji || '🎓';
   const ownAction = isHost ? `<button class="btn danger-btn small" data-action="cancel-activity" data-id="${esc(activity.id)}">取消活動</button>` : activityActionMarkup(activity, true);
-  return `<article class="activity-card ${ended ? 'activity-card-ended' : ''}"><div class="activity-illustration ${categoryStyle}"><span>${esc(emoji)}</span><span class="category-label">${esc(category)}</span><button class="bookmark" data-action="save-activity" data-id="${esc(activity.id)}" aria-label="收藏活動">♡</button></div><div class="activity-body"><div class="activity-card-topline"><span class="activity-kicker">${esc(joinMode)}</span>${activityStatus}</div><h2>${esc(activity.title)}</h2><p>${esc(activity.description)}</p>${vacancyNotice}<div class="activity-meta"><span>▦ ${esc(formatActivityDate(activity))}</span><span>⌖ ${esc(activity.place)}</span><span>♧ 參加人數 ${Number(activity.members) || 0} / ${Number(activity.limit) || 0}</span></div><div class="activity-participants"><span class="activity-participant-avatars">${memberAvatars}</span><span>${participants.length ? `參加者 ${participants.length} 位` : '尚無參加者'}</span></div><div class="activity-footer"><span class="host-avatar">${avatar(hostAvatarValue, 'tiny-avatar', isHost ? state.profile.avatarBg : undefined)}<span class="host-caption">發起人 ${esc(activity.host)}</span></span><div class="activity-actions"><button class="btn outline small" data-action="activity-detail" data-id="${esc(activity.id)}">查看詳情</button>${!ended && activity.joined ? `<button class="btn soft small" data-action="group-chat" data-id="${esc(activity.id)}">群聊</button>` : ''}${ended ? '' : ownAction}</div></div></div></article>`;
+  return `<article class="activity-card ${ended ? 'activity-card-ended' : ''}"><div class="activity-body"><div class="activity-card-topline"><span class="activity-category-label">${esc(category)}</span><span class="activity-kicker">${esc(joinMode)}</span>${activityStatus}<button class="bookmark activity-bookmark" data-action="save-activity" data-id="${esc(activity.id)}" aria-label="收藏活動">♡</button></div><h2>${esc(activity.title)}</h2><p>${esc(activity.description)}</p>${vacancyNotice}<div class="activity-meta"><span>▦ ${esc(formatActivityDate(activity))}</span><span>⌖ ${esc(activity.place)}</span><span>♧ 參加人數 ${Number(activity.members) || 0} / ${Number(activity.limit) || 0}</span></div><div class="activity-participants"><span class="activity-participant-avatars">${memberAvatars}</span><span>${participants.length ? `參加者 ${participants.length} 位` : '尚無參加者'}</span></div><div class="activity-footer"><span class="host-avatar">${avatar(hostAvatarValue, 'tiny-avatar', isHost ? state.profile.avatarBg : undefined)}<span class="host-caption">發起人 ${esc(activity.host)}</span></span><div class="activity-actions"><button class="btn outline small" data-action="activity-detail" data-id="${esc(activity.id)}">查看詳情</button>${!ended && activity.joined ? `<button class="btn soft small" data-action="group-chat" data-id="${esc(activity.id)}">群聊</button>` : ''}${ended ? '' : ownAction}</div></div></div></article>`;
 }
 
 function renderActivities() {
@@ -1502,7 +1500,7 @@ function avatarEditor(compact = false) {
 }
 
 function renderCampusProfile(p) {
-  return `<form id="campus-profile-form" class="profile-section-body"><div class="section-title"><div><h2>學生資料</h2><p class="muted small">搜尋配對條件可選填；寢室號碼與完整課表請勿填寫。</p></div><button class="btn primary small" type="submit">儲存偏好</button></div><div class="form-grid"><label class="field"><span>年齡（選填）</span><input name="age" type="number" min="16" max="99" value="${esc(p.age)}" placeholder="不填亦可"></label><label class="field"><span>性別（選填）</span><select name="gender"><option value="">不填</option>${['女性','男性','非二元','自我描述'].map((x) => `<option ${p.gender === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label class="field"><span>國家／地區（選填）</span><input name="region" value="${esc(p.region)}" placeholder="例：台灣"></label><label class="field"><span>學生類型</span><select name="studentType"><option value="" selected>請選擇</option>${['本地生','外籍生'].map((x) => `<option ${p.studentType === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>${renderCourseField('profile', p.courses, true)}<label class="field"><span>宿舍（選填）</span><select name="dorm"><option value="">不填</option>${dormOptions.map(([value, text]) => `<option value="${value}" ${p.dorm === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label>${renderClubPicker(p.clubs)}${renderAvailabilityPicker(p.availability)}</div></form>`;
+  return `<form id="campus-profile-form" class="profile-section-body"><div class="section-title"><div><h2>學校資料</h2><p class="muted small">科系、年級、修課與空堂用來找共同點；寢室號碼與完整課表請勿填寫。</p></div><button class="btn primary small" type="submit">儲存偏好</button></div><div class="form-grid"><label class="field"><span>年齡（選填）</span><input name="age" type="number" min="16" max="99" value="${esc(p.age)}" placeholder="不填亦可"></label><label class="field"><span>性別（選填）</span><select name="gender"><option value="">不填</option>${['女性','男性','非二元','自我描述'].map((x) => `<option ${p.gender === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label class="field"><span>國家／地區（選填）</span><input name="region" value="${esc(p.region)}" placeholder="例：台灣"></label><label class="field"><span>學生類型</span><select name="studentType"><option value="" selected>請選擇</option>${['本地生','外籍生'].map((x) => `<option ${p.studentType === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>${renderCourseField('profile', p.courses, true)}<label class="field"><span>宿舍（選填）</span><select name="dorm"><option value="">不填</option>${dormOptions.map(([value, text]) => `<option value="${value}" ${p.dorm === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label>${renderClubPicker(p.clubs)}${renderAvailabilityPicker(p.availability)}</div></form>`;
 }
 
 function profilePreviewRow(label, value) {
@@ -1518,12 +1516,12 @@ function renderPrivacyScopeSection(p) {
 
 function renderProfileCard(p) {
   const rows = [profilePreviewRow('暱稱',p.nickname),profilePreviewRow('科系與年級',`${p.major}・${p.year}`),profilePreviewRow('性別',p.gender),profilePreviewRow('星座',p.zodiac),profilePreviewRow('MBTI',p.mbti),profilePreviewRow('宗教信仰',p.religion),profilePreviewRow('家鄉',p.hometown),profilePreviewRow('興趣',p.interests),profilePreviewRow('語言',p.languages),profilePreviewRow('個性標籤',p.personalityTags),profilePreviewRow('外表與穿搭',p.appearanceTags)].join('');
-  return `<section class="settings-card ig-profile-section"><header><h2>名片資訊</h2><button class="text-button ig-edit-button" type="button" data-action="edit-profile-section" data-section="card" aria-label="編輯名片資訊">編輯</button></header><div class="ig-profile-rows">${rows}</div></section>`;
+  return `<section class="settings-card ig-profile-section"><header><h2>我的名片</h2><button class="text-button ig-edit-button" type="button" data-action="edit-profile-section" data-section="card" aria-label="編輯我的名片">編輯</button></header><div class="ig-profile-rows">${rows}</div></section>`;
 }
 
 function renderCampusPreview(p) {
   const rows = [profilePreviewRow('學生類型',p.studentType),profilePreviewRow('宿舍',p.dorm),profilePreviewRow('修課',p.courses),profilePreviewRow('社團',p.clubs),profilePreviewRow('共同空堂',p.availability)].join('');
-  return `<section class="settings-card ig-profile-section"><header><h2>學生資料</h2><button class="text-button ig-edit-button" type="button" data-action="edit-profile-section" data-section="campus" aria-label="編輯學生資料">編輯</button></header><div class="ig-profile-rows">${rows || '<p class="muted small">尚未填寫偏好</p>'}</div></section>`;
+  return `<section class="settings-card ig-profile-section"><header><h2>學校資料</h2><button class="text-button ig-edit-button" type="button" data-action="edit-profile-section" data-section="campus" aria-label="編輯學校資料">編輯</button></header><div class="ig-profile-rows">${rows || '<p class="muted small">尚未填寫偏好</p>'}</div></section>`;
 }
 
 function renderPrivacyPreviewTags(person) {
@@ -1562,7 +1560,7 @@ function renderProfileCardEditor(p) {
   const tagModel = profileTagEditorModel(p);
   return `<form id="profile-form" class="profile-section-body profile-card-editor" novalidate>
     <p class="muted small profile-optional-note">必填資料請完整填寫，儲存後可隨時修改；公開範圍請到「資料公開範圍」設定。</p>
-    <nav class="profile-card-tabs" role="tablist" aria-label="名片資料類別">
+    <nav class="profile-card-tabs" role="tablist" aria-label="名片欄位分類">
       <button type="button" class="profile-card-tab is-selected" role="tab" aria-selected="true" data-action="profile-card-category" data-category="personal">個人資料</button>
       <button type="button" class="profile-card-tab" role="tab" aria-selected="false" data-action="profile-card-category" data-category="other">其他</button>
     </nav>
@@ -1579,7 +1577,7 @@ function renderProfileCardEditor(p) {
       ${renderLanguagePicker(p.languages)}
     </section>
     <section class="profile-card-pane" role="tabpanel" data-profile-pane="other" hidden>
-      <nav class="profile-card-subtabs" role="tablist" aria-label="其他名片資料">
+      <nav class="profile-card-subtabs" role="tablist" aria-label="名片其他分類">
         <button type="button" class="profile-card-subtab is-selected" role="tab" aria-selected="true" data-action="profile-card-subcategory" data-category="interests">興趣</button>
         <button type="button" class="profile-card-subtab" role="tab" aria-selected="false" data-action="profile-card-subcategory" data-category="appearance">外貌</button>
         <button type="button" class="profile-card-subtab" role="tab" aria-selected="false" data-action="profile-card-subcategory" data-category="personality">個性</button>
@@ -1589,13 +1587,13 @@ function renderProfileCardEditor(p) {
       <div class="profile-card-other-pane" data-profile-other-pane="personality" hidden>${renderTagEditorGroup('個性', '💬', 'personality-tag', renderProfileTagEditor('personalityTags', p, tagModel))}</div>
     </section>
     <input type="hidden" data-profile-tag-custom-options value="${esc(JSON.stringify(tagModel.customOptions))}">
-    <div class="profile-edit-actions"><button class="btn primary" type="submit">儲存名片資料</button></div>
+    <div class="profile-edit-actions"><button class="btn primary" type="submit">儲存我的名片</button></div>
   </form>`;
 }
 
 function editProfileSection(section) {
   const p = service.state().profile;
-  const title = section === 'card' ? '編輯名片資訊' : section === 'campus' ? '編輯學生資料' : '編輯資料公開範圍';
+  const title = section === 'card' ? '編輯我的名片' : section === 'campus' ? '編輯學校資料' : '編輯資料公開範圍';
   let body = '';
   let actions = '<button type="button" class="btn outline" data-action="close-modal">取消</button>';
   if (section === 'card') {
@@ -1675,7 +1673,7 @@ function renderProfileCompletion(profile) {
   const suggestions = profileCompletionFields.filter(({ key }) => !profileFieldHasValue(profile, key)).slice(0, 3);
   const items = suggestions.length
     ? `<div class="profile-completion-suggestions"><strong>可以補充</strong>${suggestions.map((item) => `<button type="button" data-action="profile-completion-suggestion" data-field="${item.key}" data-section="${item.section}">${esc(item.suggestion)}<span aria-hidden="true">›</span></button>`).join('')}</div>`
-    : '<p class="profile-completion-done">名片資料已完整，之後也能隨時調整。</p>';
+    : '<p class="profile-completion-done">我的名片已完整，之後也能隨時調整。</p>';
   return `<section class="settings-card profile-completion-card"><div class="profile-completion-head"><div><h2>名片完整度</h2><p class="muted small">依目前已填寫的資料計算</p></div><strong>${percent}%</strong></div><div class="profile-completion-progress"><progress max="100" value="${percent}" aria-label="名片完成度 ${percent}%"></progress></div>${items}</section>`;
 }
 
@@ -1685,8 +1683,8 @@ function renderPersonal() {
   const currentTheme = themes[service.state().theme] || themes.forest;
   if (personalSettingSection) return renderPersonalSettingDetail(p, currentTheme);
   const entries = [
-    ['card','名片資料',`${p.nickname}・${p.major}・${p.year}`],
-    ['campus','學生資料',`${(p.courses || []).length} 門課程・${(p.clubs || []).length} 個社團`],
+    ['card','我的名片','別人看到的你：暱稱、興趣、個性、外貌'],
+    ['campus','學校資料','科系、年級、修課、空堂，用來找共同點'],
     ['avatar','虛擬頭貼','八種圖像角色與背景顏色'],
     ['privacy','資料公開範圍','管理其他人可查看的資料'],
     ['theme','介面配色',`目前：${currentTheme.label}`]
@@ -1695,7 +1693,7 @@ function renderPersonal() {
 }
 
 function renderPersonalSettingDetail(p, currentTheme) {
-  const configs = { card: ['名片資料', renderProfileCardEditor(p)], campus: ['學生資料', renderCampusProfile(p)], privacy: ['資料公開範圍', renderPrivacyEditor(p)], avatar: ['虛擬頭貼', `<section class="settings-card"><p class="muted small">從八種白色圖像角色中選擇匿名頭貼，不使用真人照片。</p>${avatarEditor()}</section>`], theme: ['介面配色', `<section class="settings-card"><p class="muted small">只改變你看到的頁面主題。</p><div class="theme-grid">${Object.entries(themes).map(([key, item]) => `<button type="button" class="theme-card ${service.state().theme === key ? 'chosen' : ''}" data-action="set-theme" data-value="${key}"><span class="theme-preview" style="--preview:${item.bg};--preview-brand:${item.main}"><i></i><i></i><i></i></span><strong>${item.label}</strong>${service.state().theme === key ? '<b>✓</b>' : ''}</button>`).join('')}</div><p class="muted small">目前套用：${currentTheme.label}</p></section>`] };
+  const configs = { card: ['我的名片', renderProfileCardEditor(p)], campus: ['學校資料', renderCampusProfile(p)], privacy: ['資料公開範圍', renderPrivacyEditor(p)], avatar: ['虛擬頭貼', `<section class="settings-card"><p class="muted small">從八種白色圖像角色中選擇匿名頭貼，不使用真人照片。</p>${avatarEditor()}</section>`], theme: ['介面配色', `<section class="settings-card"><p class="muted small">只改變你看到的頁面主題。</p><div class="theme-grid">${Object.entries(themes).map(([key, item]) => `<button type="button" class="theme-card ${service.state().theme === key ? 'chosen' : ''}" data-action="set-theme" data-value="${key}"><span class="theme-preview" style="--preview:${item.bg};--preview-brand:${item.main}"><i></i><i></i><i></i></span><strong>${item.label}</strong>${service.state().theme === key ? '<b>✓</b>' : ''}</button>`).join('')}</div><p class="muted small">目前套用：${currentTheme.label}</p></section>`] };
   const [title, body] = configs[personalSettingSection] || configs.card;
   const done = personalSettingSection === 'privacy' ? '<button class="btn primary" type="button" data-action="back-personal-setting">完成</button>' : personalSettingSection === 'avatar' ? '<button class="btn primary" type="button" data-action="save-avatar">儲存虛擬頭貼</button>' : '';
   return `<div class="personal-setting-detail">${body}${done ? `<div class="profile-edit-actions">${done}</div>` : ''}</div>`;
@@ -2812,7 +2810,7 @@ document.addEventListener('submit', async (event) => {
     const data = new FormData(form);
     const split = (key) => String(data.get(key) || '').split(/[、,，]/).map((x) => x.trim()).filter(Boolean);
     service.updateProfile({ age: String(data.get('age') || ''), gender: String(data.get('gender') || ''), region: String(data.get('region') || '').trim(), studentType: String(data.get('studentType')), courses: [...new Set(data.getAll('courses').map((x) => String(x).trim()).filter(Boolean))], dorm: String(data.get('dorm') || '').trim(), clubs: [...new Set(data.getAll('clubs').map((x) => String(x).trim()).filter(Boolean))], availability: [...new Set(data.getAll('availability').map((x) => String(x).trim()).filter(Boolean))] });
-    toast('學生資料已儲存'); if (form.closest('#modal-root')) closeModal(); render();
+    toast('學校資料已儲存'); if (form.closest('#modal-root')) closeModal(); render();
   }
   if (form.id === 'activity-form') {
     const d = new FormData(form);
