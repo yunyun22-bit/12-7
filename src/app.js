@@ -1,5 +1,5 @@
-import { service } from './services/app-service.js?v=messages-invites-20261214';
-import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=schedule-identity-20261214';
+import { service } from './services/app-service.js?v=invite-search-course-20261214';
+import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=invite-search-course-20261214';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js?v=profile-edit-partial-save-no-pagecount-20261210';
@@ -43,6 +43,7 @@ let onboardingIsOptional = false;
 let profileReminderTimer = null;
 let profileReminderShown = false;
 let personalSettingSection = '';
+let coursePickerState = null;
 const expandedExploreTagGroups = new Set();
 const expandedSearchTagCards = new Set();
 const courseCatalogPromise = loadCourseCatalog();
@@ -527,52 +528,79 @@ function updateCourseFieldSelection(field, selected) {
 
 function updateCoursePickerResults() {
   const root = document.querySelector('#modal-root');
-  const query = root?.querySelector('[data-course-filter="query"]')?.value.trim().toLocaleLowerCase() || '';
+  if (!root || !coursePickerState) return;
+  const query = root.querySelector('[data-course-filter="query"]')?.value.trim().toLocaleLowerCase() || '';
   const group = root?.querySelector('[data-course-filter="group"]')?.value || '';
   const college = root?.querySelector('[data-course-filter="college"]')?.value || '';
   const department = root?.querySelector('[data-course-filter="department"]')?.value || '';
   const kind = root?.querySelector('[data-course-filter="kind"]')?.value || '';
-  let count = 0;
-  for (const row of root?.querySelectorAll('[data-course-row]') || []) {
-    const colleges = row.dataset.colleges.split('、');
-    const departments = row.dataset.departments.split('、');
-    const matches = (!query || row.dataset.search.includes(query)) && (!group || row.dataset.group === group) && (!college || colleges.includes(college)) && (!department || departments.includes(department)) && (!kind || row.dataset.kind === kind);
-    row.hidden = !matches;
-    if (matches) count++;
+  const filtersActive = Boolean(group || college || department || kind);
+  const searching = Boolean(query || filtersActive);
+  const selected = new Set(coursePickerState.selected);
+  const matches = searching ? courseCatalog.filter((course) => {
+    const search = `${course.title} ${course.code} ${course.college} ${course.department} ${course.teachers.join(' ')} ${course.classTimes.join(' ')}`.toLocaleLowerCase();
+    const courseKind = course.courseType === 'REQUIRED' ? '必修' : course.courseType === 'ELECTIVE' ? '選修' : '其他';
+    const value = course.value || course.title;
+    const isSelected = selected.has(value) || selected.has(course.title);
+    return !isSelected && (!query || search.includes(query)) && (!group || course.group === group)
+      && (!college || String(course.college || '').split('、').includes(college))
+      && (!department || String(course.department || '').split('、').includes(department)) && (!kind || courseKind === kind);
+  }) : [];
+  const resultList = root.querySelector('.course-result-list');
+  const shown = matches.slice(0, 60);
+  if (resultList) {
+    resultList.innerHTML = shown.length ? shown.map((course) => {
+      const search = `${course.title} ${course.code} ${course.college} ${course.department} ${course.teachers.join(' ')} ${course.classTimes.join(' ')}`.toLocaleLowerCase();
+      const courseKind = course.courseType === 'REQUIRED' ? '必修' : course.courseType === 'ELECTIVE' ? '選修' : '其他';
+      const details = [course.group, course.department, `${course.credit ?? '—'} 學分`, courseKind, course.teachers.length ? `教師：${course.teachers.join('、')}` : '', course.classTimes.length ? `時段：${course.classTimes.join('、')}` : '未排時段'].filter(Boolean).join('・');
+      const value = course.value || course.title;
+      return `<label class="course-result" data-course-row data-search="${esc(search)}" data-group="${esc(course.group)}" data-colleges="${esc(course.college)}" data-departments="${esc(course.department)}" data-kind="${courseKind}"><input type="checkbox" name="course-option" value="${esc(value)}"><span class="course-result-main"><span class="course-result-title"><strong>${esc(course.title)}</strong><small>${esc(course.code)}</small></span><span class="course-result-meta">${esc(details)}</span></span></label>`;
+    }).join('') : `<p class="course-picker-empty muted small">${searching ? '沒有符合的課程，試試其他關鍵字或篩選條件。' : '輸入課名、課號、教師，或選擇篩選條件以顯示課程。'}</p>`;
   }
   const resultCount = root?.querySelector('[data-course-result-count]');
-  if (resultCount) resultCount.textContent = `找到 ${count} 門課程`;
+  if (resultCount) resultCount.textContent = searching ? `找到 ${matches.length} 門課程${matches.length > shown.length ? `，目前顯示前 ${shown.length} 門` : ''}` : '輸入關鍵字以搜尋課程';
 }
 
 function updateCoursePickerSelectionCount() {
   const root = document.querySelector('#modal-root');
-  const count = root?.querySelectorAll('input[name="course-option"]:checked').length || 0;
+  const count = coursePickerState?.selected.length || 0;
   const label = root?.querySelector('[data-course-selected-count]');
   if (label) label.textContent = `已選 ${count} 門`;
 }
 
+function renderCoursePickerSelectedMarkup() {
+  if (!coursePickerState) return '<span class="muted small">尚未選擇課程</span>';
+  return coursePickerState.selected.map((value) => {
+    const course = courseCatalog.find((item) => item.value === value || item.title === value);
+    const label = course ? `${course.title}・${course.code}` : value;
+    return `<span class="course-picker-selected-chip">${esc(label)}<button type="button" data-action="remove-course-picker-selection" data-value="${esc(value)}" aria-label="移除 ${esc(label)}">×</button></span>`;
+  }).join('') || '<span class="muted small">尚未選擇課程</span>';
+}
+
+function refreshCoursePickerSelection() {
+  const chips = document.querySelector('#modal-root [data-course-picker-selected-chips]');
+  if (chips) chips.innerHTML = renderCoursePickerSelectedMarkup();
+  updateCoursePickerSelectionCount();
+  updateCoursePickerResults();
+}
+
 function openCoursePicker(scope, selected = []) {
+  coursePickerState = { scope, selected: [...new Set(selected)] };
   const groups = [...new Set(courseCatalog.map((course) => course.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
   const colleges = [...new Set(courseCatalog.flatMap((course) => String(course.college || '').split('、').filter(Boolean)))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
   const departments = [...new Set(courseCatalog.flatMap((course) => course.department.split('、')).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
-  const rows = courseCatalog.map((course) => {
-    const search = `${course.title} ${course.code} ${course.college} ${course.department} ${course.teachers.join(' ')} ${course.classTimes.join(' ')}`.toLocaleLowerCase();
-    const courseKind = course.courseType === 'REQUIRED' ? '必修' : course.courseType === 'ELECTIVE' ? '選修' : '其他';
-    const details = [course.group, course.department, `${course.credit ?? '—'} 學分`, courseKind, course.teachers.length ? `教師：${course.teachers.join('、')}` : '', course.classTimes.length ? `時段：${course.classTimes.join('、')}` : '未排時段'].filter(Boolean).join('・');
-    const value = course.value || course.title;
-    const checked = selected.includes(value) || selected.includes(course.title);
-    return `<label class="course-result" data-course-row data-search="${esc(search)}" data-group="${esc(course.group)}" data-colleges="${esc(course.college)}" data-departments="${esc(course.department)}" data-kind="${courseKind}"><input type="checkbox" name="course-option" value="${esc(value)}" ${checked ? 'checked' : ''}><span class="course-result-main"><span class="course-result-title"><strong>${esc(course.title)}</strong><small>${esc(course.code)}</small></span><span class="course-result-meta">${esc(details)}</span></span></label>`;
-  }).join('');
+  const selectedMarkup = `<div class="course-picker-selected"><strong>已選課程</strong><div data-course-picker-selected-chips>${renderCoursePickerSelectedMarkup()}</div></div>`;
   const source = courseCatalogIsLive ? `中央大學課程資料${courseCatalogUpdatedAt ? `・更新於 ${new Date(courseCatalogUpdatedAt).toLocaleDateString('zh-TW')}` : ''}` : '目前顯示離線示範課程，網路恢復後會自動同步完整清單。';
-  modal('選擇課程', `<div class="course-picker-note">${esc(source)}。以學院、系所、通識課、體育課及必修／選修分類瀏覽；課程包含班別、課號、學分、教師與上課時段。</div><div class="course-filter-grid"><label class="field"><span>課程分類</span><select data-course-filter="group"><option value="">所有分類</option>${groups.map((group) => `<option value="${esc(group)}">${esc(group)}</option>`).join('')}</select></label><label class="field"><span>學院</span><select data-course-filter="college"><option value="">所有學院</option>${colleges.map((college) => `<option value="${esc(college)}">${esc(college)}</option>`).join('')}</select></label><label class="field"><span>系所</span><select data-course-filter="department"><option value="">所有系所</option>${departments.map((department) => `<option value="${esc(department)}">${esc(department)}</option>`).join('')}</select></label><label class="field"><span>課程性質</span><select data-course-filter="kind"><option value="">必修與選修</option><option value="必修">必修</option><option value="選修">選修</option></select></label><label class="field"><span>課名、課號、教師或時段</span><input type="search" data-course-filter="query" placeholder="輸入關鍵字" autocomplete="off"></label></div><div class="course-picker-results-head"><strong data-course-result-count>找到 ${courseCatalog.length} 門課程</strong><span data-course-selected-count>已選 ${selected.length} 門</span></div><div class="course-result-list">${rows}</div>`, `<button class="btn outline" data-action="close-modal">取消</button><button class="btn primary" data-action="confirm-course-picker" data-scope="${scope}">完成選擇</button>`);
+  modal('選擇課程', `<div class="course-picker-note">${esc(source)}。開啟後先搜尋課名、課號、教師或時段。</div>${selectedMarkup}<label class="field course-picker-search"><span>搜尋課程</span><input type="search" data-course-filter="query" placeholder="輸入關鍵字開始搜尋" autocomplete="off"></label><details class="course-picker-filters"><summary>依分類縮小範圍</summary><div class="course-filter-grid"><label class="field"><span>課程分類</span><select data-course-filter="group"><option value="">所有分類</option>${groups.map((group) => `<option value="${esc(group)}">${esc(group)}</option>`).join('')}</select></label><label class="field"><span>學院</span><select data-course-filter="college"><option value="">所有學院</option>${colleges.map((college) => `<option value="${esc(college)}">${esc(college)}</option>`).join('')}</select></label><label class="field"><span>系所</span><select data-course-filter="department"><option value="">所有系所</option>${departments.map((department) => `<option value="${esc(department)}">${esc(department)}</option>`).join('')}</select></label><label class="field"><span>課程性質</span><select data-course-filter="kind"><option value="">必修與選修</option><option value="必修">必修</option><option value="選修">選修</option></select></label></div></details><div class="course-picker-results-head"><strong data-course-result-count>輸入關鍵字以搜尋課程</strong><span data-course-selected-count>已選 ${coursePickerState.selected.length} 門</span></div><div class="course-result-list"><p class="course-picker-empty muted small">輸入課名、課號、教師，或選擇篩選條件以顯示課程。</p></div>`, `<button class="btn outline" data-action="close-modal">取消</button><button class="btn primary" data-action="confirm-course-picker" data-scope="${scope}">完成選擇</button>`);
   document.querySelector('#modal-root .modal')?.classList.add('course-picker-modal');
 }
 
 function confirmCoursePicker(scope) {
   const field = document.querySelector(`[data-course-field="${scope}"]`);
   if (!field) return;
-  const selected = [...document.querySelectorAll('#modal-root input[name="course-option"]:checked')].map((input) => input.value);
+  const selected = [...new Set(coursePickerState?.selected || [])];
   updateCourseFieldSelection(field, selected);
+  coursePickerState = null;
   closeModal();
 }
 const icon = (glyph) => `<span class="icon" aria-hidden="true">${glyph}</span>`;
@@ -823,8 +851,10 @@ function renderExplore() {
     currentExploreCandidateId = candidate?.id || null;
     restoredExploreCandidateId = null;
   }
-  if (!candidate) return `<section class="explore-empty-state"><div class="explore-empty-icon" aria-hidden="true">⌖</div><h2>今天先看到這裡</h2><p>略過的人明天會重新加入探索；已送出邀請或封鎖的人不會再出現。</p><div class="explore-empty-actions"><button class="btn primary" data-nav="search">去搜尋找人</button><button class="btn outline" data-nav="activities">去揪團看活動</button></div></section>${notices}`;
-  return `${s.profile.paused ? `<div class="notice-banner">⏸ 你已暫停出現在推薦與搜尋中。<button class="text-button" data-action="resume-discovery">恢復曝光</button></div>` : ''}<div class="explore-grid"><article class="profile-card featured-card"><div class="featured-art" style="--avatar-bg:${avatarBackground(candidate.avatarBg)}"><span class="featured-avatar">${avatarCharacter(candidate.avatar)}</span><div class="featured-heading-copy"><div class="explore-name-title"><h2 title="${esc(candidate.nickname)}">${esc(candidate.nickname)}</h2><button type="button" class="badge light explore-verified-badge" data-action="verified-explainer">✓ 認證</button></div><p class="explore-major-line">${isPeerFieldPublic(candidate, 'major') ? esc(candidate.major) : '科系未公開'}・${isPeerFieldPublic(candidate, 'year') ? esc(candidate.year) : '年級未公開'}${renderExploreCardGender(candidate)}</p></div><button type="button" class="candidate-menu-button" data-action="candidate-safety-menu" data-id="${esc(candidate.id)}" aria-label="人物卡選單" title="人物卡選單">⋯</button></div><div class="featured-body">${renderExploreCommonPoints(candidate, s.profile)}${renderExploreTags(candidate, s.profile)}${renderExploreCardMetadata(candidate)}<div class="card-actions"><button class="btn outline" data-action="skip" data-id="${candidate.id}">略過</button><button class="btn primary" data-action="like" data-id="${candidate.id}">♡　想認識</button></div></div></article></div>${notices}`;
+  const header = '<div class="page-head explore-page-heading"><div><h1>探索</h1><p class="muted">從共同的校園生活開始認識新朋友</p></div></div>';
+  if (!candidate) return `${header}<section class="explore-empty-state"><div class="explore-empty-icon" aria-hidden="true">⌖</div><h2>今天先看到這裡</h2><p>略過的人明天會重新加入探索；已送出邀請或封鎖的人不會再出現。</p><div class="explore-empty-actions"><button class="btn primary" data-nav="search">去搜尋找人</button><button class="btn outline" data-nav="activities">去揪團看活動</button></div></section>${notices}`;
+  const displayName = personDisplayName(candidate);
+  return `${header}${s.profile.paused ? `<div class="notice-banner">⏸ 你已暫停出現在推薦與搜尋中。<button class="text-button" data-action="resume-discovery">恢復曝光</button></div>` : ''}<div class="explore-grid"><article class="profile-card featured-card"><div class="featured-art" style="--avatar-bg:${avatarBackground(candidate.avatarBg)}"><span class="featured-avatar">${avatarCharacter(candidate.avatar)}</span><div class="featured-heading-copy"><div class="explore-name-title"><h2 title="${esc(displayName)}">${esc(displayName)}</h2><button type="button" class="badge light explore-verified-badge" data-action="verified-explainer">✓ 認證</button></div><p class="explore-major-line">${isPeerFieldPublic(candidate, 'major') ? esc(candidate.major) : '科系未公開'}・${isPeerFieldPublic(candidate, 'year') ? esc(candidate.year) : '年級未公開'}${renderExploreCardGender(candidate)}</p></div><button type="button" class="candidate-menu-button" data-action="candidate-safety-menu" data-id="${esc(candidate.id)}" aria-label="人物卡選單" title="人物卡選單">⋯</button></div><div class="featured-body">${renderExploreCommonPoints(candidate, s.profile)}${renderExploreTags(candidate, s.profile)}${renderExploreCardMetadata(candidate)}<div class="card-actions"><button class="btn outline" data-action="skip" data-id="${candidate.id}">略過</button><button class="btn primary" data-action="like" data-id="${candidate.id}">♡　想認識</button></div></div></article></div>${notices}`;
 }
 
 function renderExploreGender(person) {
@@ -843,9 +873,10 @@ function renderExploreBackground(person) {
 
 function renderExploreCardMetadata(person) {
   const fields = [['zodiac','星座'],['mbti','MBTI'],['religion','宗教'],['hometown','家鄉'],['languages','語言'],['dorm','宿舍']];
+  const withLabels = arguments[1] === true;
   const values = fields.filter(([key]) => isExploreFieldPublic(person, key) && (Array.isArray(person[key]) ? person[key].length : person[key])).map(([key, label]) => {
     const value = Array.isArray(person[key]) ? person[key].join('、') : person[key];
-    const prefix = ['languages', 'dorm'].includes(key) ? `${label}：` : '';
+    const prefix = withLabels || ['languages', 'dorm'].includes(key) ? `${label}：` : '';
     return `<span aria-label="${label}：${esc(value)}">${prefix}${esc(value)}</span>`;
   });
   return values.length ? `<div class="explore-backgrounds explore-metadata" aria-label="公開的基本資料">${values.join('')}</div>` : '';
@@ -903,26 +934,31 @@ function renderRequests() {
   const blockedIds = new Set(state.blocked || []);
   const reqs = state.requests.filter((request) => request.status !== 'declined' && !blockedIds.has(request.personId));
   const pending = reqs.filter((r) => r.status === 'pending');
+  const acceptedReceived = reqs.filter((r) => r.status === 'accepted');
   const sent = (state.outgoingInvites || []).filter((invite) => !blockedIds.has(invite.personId));
-  const sentStatusOf = (invite) => invite.status === 'cancelled' ? 'cancelled' : invite.status === 'accepted' || state.friends.some((friend) => friend.nickname === invite.nickname) ? 'accepted' : 'pending';
+  const sentStatusOf = (invite) => invite.status === 'cancelled' ? 'cancelled' : invite.status === 'accepted' || state.friends.some((friend) => friend.personId === invite.personId || (!friend.personId && friend.nickname === invite.nickname)) ? 'accepted' : 'pending';
   const sentCounts = { pending: 0, accepted: 0, cancelled: 0 };
   sent.forEach((invite) => { sentCounts[sentStatusOf(invite)] += 1; });
   const list = requestTab === 'received' ? reqs : sent.filter((invite) => sentStatusOf(invite) === sentInviteStatus);
-  const body = list.map((r) => {
-    const accepted = requestTab === 'received' ? r.status === 'accepted' : sentStatusOf(r) === 'accepted';
-    const itemStatus = requestTab === 'received' ? r.status : sentStatusOf(r);
-    const status = itemStatus === 'pending' ? (requestTab === 'received' ? (r.age || '待回覆') : '待回覆') : accepted ? '已同意' : '已撤回';
-    const actions = requestTab === 'received' && r.status === 'pending' ? `<button class="btn primary small" data-action="accept-request" data-id="${r.id}">✓ 同意</button><button class="btn outline small" data-action="decline-request" data-id="${r.id}">略過</button>` : requestTab === 'received' && accepted ? '<button class="btn soft small" data-nav="messages">前往聊天</button>' : requestTab === 'sent' && itemStatus === 'pending' ? `<button class="btn outline small" data-action="cancel-invite" data-id="${r.id}">撤回邀請</button>` : `<span class="muted small">${status}</span>`;
-    const person = state.candidates.find((candidate) => candidate.id === r.personId) || state.candidates.find((candidate) => candidate.nickname === r.nickname);
+  const renderCards = (cards, source) => cards.map((r) => {
+    const accepted = source === 'received' ? r.status === 'accepted' : sentStatusOf(r) === 'accepted';
+    const itemStatus = source === 'received' ? r.status : sentStatusOf(r);
+    const status = itemStatus === 'pending' ? '待回覆' : accepted ? '已同意' : '已撤回';
+    const actions = source === 'received' && r.status === 'pending' ? `<button class="btn primary small" data-action="accept-request" data-id="${esc(r.id)}">✓ 同意</button><button class="btn outline small" data-action="decline-request" data-id="${esc(r.id)}">略過</button>` : source === 'received' && accepted ? '<button class="btn soft small" data-nav="messages">前往聊天</button>' : source === 'sent' && itemStatus === 'pending' ? `<button class="btn outline small" data-action="cancel-invite" data-id="${esc(r.id)}">撤回邀請</button>` : `<span class="muted small">${status}</span>`;
+    const person = state.candidates.find((candidate) => candidate.id === r.personId) || state.candidates.find((candidate) => !r.personId && candidate.nickname === r.nickname);
     const shared = person ? [...new Set(['interests','courses','clubs','languages'].flatMap((key) => getCommonProfileValues(person, state.profile, key)))].slice(0, 3) : (r.shared || []);
     const profileId = person?.id || '';
-    return `<article class="request-card"><button class="request-card-open" type="button" data-action="request-profile" data-id="${esc(r.id)}" data-peer-id="${esc(profileId)}" data-source="${requestTab}" aria-label="查看${esc(r.nickname)}的名片">${avatar(person?.avatar || r.avatar, 'request-avatar', person?.avatarBg || '')}<span class="request-main"><span class="name-line"><strong class="request-name">${esc(r.nickname)}</strong>${badge(status, accepted ? 'green' : itemStatus === 'cancelled' ? 'sand' : 'light')}</span><span class="request-major">${esc(r.major)}</span><span class="chips">${shared.map((x) => badge(`共同：${x}`, 'sage')).join('')}</span><small class="request-card-hint">查看完整名片</small></span></button><div class="request-actions">${actions}</div></article>`;
+    const displayName = person ? personDisplayName(person) : r.nickname;
+    const major = person ? `${isPeerFieldPublic(person, 'major') ? person.major : '科系未公開'}・${isPeerFieldPublic(person, 'year') ? person.year : '年級未公開'}` : r.major;
+    return `<article class="request-card"><button class="request-card-open" type="button" data-action="request-profile" data-id="${esc(r.id)}" data-peer-id="${esc(profileId)}" data-source="${source}" aria-label="查看${esc(displayName)}的名片">${avatar(person?.avatar || r.avatar, 'request-avatar', person?.avatarBg || '')}<span class="request-main"><span class="name-line"><strong class="request-name">${esc(displayName)}</strong>${badge(status, accepted ? 'green' : itemStatus === 'cancelled' ? 'sand' : 'light')}</span><span class="request-major">${esc(major)}</span><span class="chips">${shared.map((x) => badge(`共同：${x}`, 'sage')).join('')}</span><small class="request-card-hint">查看完整名片</small></span></button><div class="request-actions">${actions}</div></article>`;
   }).join('');
   const sentTabs = requestTab === 'sent' ? `<div class="segmented sent-invite-tabs" aria-label="送出邀請狀態">${[['pending','待回覆'],['accepted','已同意'],['cancelled','已撤回']].map(([value,label]) => `<button class="${sentInviteStatus === value ? 'selected' : ''}" data-action="sent-invite-status" data-value="${value}">${label} <b>${sentCounts[value]}</b></button>`).join('')}</div>` : '';
-  const empty = requestTab === 'received'
-    ? `<div class="empty-state"><span class="empty-state-icon" aria-hidden="true">♡</span><strong>目前沒有待回覆的邀請</strong><p>去探索看看，認識更多同學。</p><button class="btn primary small" data-nav="explore">前往探索</button></div>`
-    : `<div class="empty-state"><span class="empty-state-icon" aria-hidden="true">✉</span><strong>${sentInviteStatus === 'pending' ? '還沒有待回覆的邀請' : sentInviteStatus === 'accepted' ? '還沒有已同意的邀請' : '還沒有撤回的邀請'}</strong><p>${sentInviteStatus === 'pending' ? '去探索看看，送出一份認識邀請。' : '你可以回到探索繼續認識新同學。'}</p><button class="btn primary small" data-nav="explore">前往探索</button></div>`;
-  return `<p class="request-intro muted">同意後即可開始一對一聊天。</p><div class="request-toolbar"><div class="segmented"><button class="${requestTab === 'received' ? 'selected' : ''}" data-action="request-tab" data-value="received">收到的邀請 <b>${pending.length}</b></button><button class="${requestTab === 'sent' ? 'selected' : ''}" data-action="request-tab" data-value="sent">我送出的邀請 <b>${sent.length}</b></button></div></div>${sentTabs}<div class="request-grid">${body || empty}</div><div class="privacy-callout">💡 同意後會成為好友並開啟私訊；略過不會建立好友關係，也不會開啟聊天。</div>`;
+  const pendingEmpty = '<div class="empty-state request-section-empty"><span class="empty-state-icon" aria-hidden="true">♡</span><strong>目前沒有待回覆邀請</strong><p>仍可查看下方已同意的邀請，或去探索認識更多同學。</p><button class="btn primary small" data-nav="explore">前往探索</button></div>';
+  const acceptedEmpty = '<p class="request-section-empty-note muted small">目前沒有已同意的邀請。</p>';
+  const receivedBody = `<section class="request-section"><header><h3>待回覆 <b>${pending.length}</b></h3></header>${renderCards(pending, 'received') || pendingEmpty}</section><section class="request-section"><header><h3>已同意 <b>${acceptedReceived.length}</b></h3></header>${renderCards(acceptedReceived, 'received') || acceptedEmpty}</section>`;
+  const sentEmpty = `<div class="empty-state"><span class="empty-state-icon" aria-hidden="true">✉</span><strong>${sentInviteStatus === 'pending' ? '還沒有待回覆的邀請' : sentInviteStatus === 'accepted' ? '還沒有已同意的邀請' : '還沒有撤回的邀請'}</strong><p>${sentInviteStatus === 'pending' ? '去探索看看，送出一份認識邀請。' : '你可以回到探索繼續認識新同學。'}</p><button class="btn primary small" data-nav="explore">前往探索</button></div>`;
+  const body = requestTab === 'received' ? receivedBody : renderCards(list, 'sent') || sentEmpty;
+  return `<p class="request-intro muted">同意後即可開始一對一聊天。</p><div class="request-toolbar"><div class="segmented"><button class="${requestTab === 'received' ? 'selected' : ''}" data-action="request-tab" data-value="received">收到的邀請 <b>${reqs.length}</b></button><button class="${requestTab === 'sent' ? 'selected' : ''}" data-action="request-tab" data-value="sent">我送出的邀請 <b>${sent.length}</b></button></div></div>${sentTabs}<div class="request-grid">${body}</div><div class="privacy-callout">💡 同意後會成為好友並開啟私訊；略過不會建立好友關係，也不會開啟聊天。</div>`;
 }
 
 
@@ -963,6 +999,27 @@ const searchFilterArrayKeys = new Set(['course', 'availability', 'interest', 'la
 
 function normalizeSearchValue(value) { return String(value || '').toLocaleLowerCase().trim(); }
 function isNegativePreferenceTag(value) { return /^(?:不(?:喝|吃|喜歡|愛|碰|玩|看|參加|使用)|沒(?:喝|吃|有在)|無咖啡(?:因)?)/u.test(String(value || '').trim()); }
+
+function resolveFriendPerson(friend, state = service.state()) {
+  return state.candidates.find((person) => person.id === friend.personId)
+    || state.candidates.find((person) => person.nickname === friend.nickname)
+    || friend;
+}
+
+function personDisplayName(person, peers = service.state().candidates) {
+  const nickname = String(person?.nickname || '校園同學');
+  const namesakes = peers.filter((item) => item.nickname === nickname);
+  if (namesakes.length < 2) return nickname;
+  const visibleMajor = person?.major && person.privacy?.major !== 'hidden' ? person.major : '';
+  const visibleYear = person?.year && person.privacy?.year !== 'hidden' ? person.year : '';
+  let suffix = [visibleMajor, visibleYear].filter(Boolean).join('・');
+  const majorIsPublic = person?.privacy?.major !== 'hidden';
+  const yearIsPublic = person?.privacy?.year !== 'hidden';
+  const exactNamesakes = namesakes.filter((item) => item.major === person?.major && item.year === person?.year
+    && (item.privacy?.major !== 'hidden') === majorIsPublic && (item.privacy?.year !== 'hidden') === yearIsPublic);
+  if (!suffix || exactNamesakes.length > 1) suffix = `${suffix ? `${suffix}・` : ''}#${person?.id || '同名'}`;
+  return `${nickname}・${suffix}`;
+}
 
 function searchCandidateFields(person) {
   return {
@@ -1009,7 +1066,8 @@ function searchCommonSummary(person, profile = service.state().profile) {
 function searchActivityTime(person) {
   const timestamp = Date.parse(person.lastActiveAt || '');
   if (Number.isFinite(timestamp)) return timestamp;
-  const friend = service.state().friends.find((item) => item.nickname === person.nickname);
+  const friend = service.state().friends.find((item) => item.personId === person.id)
+    || service.state().friends.find((item) => !item.personId && item.nickname === person.nickname);
   return Math.max(0, ...(friend?.messages || []).map((message) => Number(message.sentAt) || 0));
 }
 
@@ -1087,13 +1145,17 @@ function renderSearchResultTags(person, common) {
     return Number(b.filterMatch || bMatch) - Number(a.filterMatch || aMatch) || Number(b.common) - Number(a.common) || keys.indexOf(a.key) - keys.indexOf(b.key);
   });
   const expanded = expandedSearchTagCards.has(person.id);
-  const shown = expanded ? ordered : ordered.slice(0, 3);
+  const visibleMatches = ordered.filter(({ value, filterMatch }) => filterMatch
+    || (searchKeyword && normalizeSearchValue(value).includes(normalizeSearchValue(searchKeyword)))
+    || filterTerms.some((term) => normalizeSearchValue(value).includes(normalizeSearchValue(term))));
+  const shown = expanded ? ordered : [...visibleMatches, ...ordered.filter((record) => !visibleMatches.includes(record)).slice(0, Math.max(0, 3 - visibleMatches.length))];
   const tagChips = shown.map(({ key, value, label, common: isCommon, filterMatch }) => {
     const isMatch = Boolean((searchKeyword && normalizeSearchValue(value).includes(normalizeSearchValue(searchKeyword))) || filterTerms.some((term) => normalizeSearchValue(value).includes(normalizeSearchValue(term))));
     const lead = filterMatch ? `符合${label}・` : isCommon ? `${label || '共同'}・` : `${labels[key]}・`;
     return `<span class="search-result-tag ${isCommon ? 'is-common' : ''} ${isMatch || filterMatch ? 'is-match' : ''}">${esc(lead)}${highlightSearchText(value, [searchKeyword, ...filterTerms, ...(filterMatch ? [value] : [])])}</span>`;
   });
-  const remaining = Math.max(0, ordered.length - shown.length);
+  const shownKeys = new Set(shown.map((record) => `${record.key}:${record.label || ''}:${record.value}`));
+  const remaining = ordered.filter((record) => !shownKeys.has(`${record.key}:${record.label || ''}:${record.value}`)).length;
   const more = remaining ? `<button type="button" class="search-result-more" data-action="toggle-search-result-tags" data-id="${esc(person.id)}" aria-expanded="false">+${remaining}</button>` : expanded ? `<button type="button" class="search-result-more" data-action="toggle-search-result-tags" data-id="${esc(person.id)}" aria-expanded="true">收合</button>` : '';
   return `${tagChips.join('') || '<span class="muted tiny">尚未分享標籤</span>'}${more}`;
 }
@@ -1112,12 +1174,14 @@ function renderSearchResultCard(person) {
   const common = searchCommonSummary(person, profile);
   const major = isPeerFieldPublic(person, 'major') ? person.major : '科系未公開';
   const year = isPeerFieldPublic(person, 'year') ? person.year : '年級未公開';
-  const outgoing = (service.state().outgoingInvites || []).find((invite) => invite.personId === person.id && invite.status === 'pending');
-  const matchingName = highlightSearchText(person.nickname, [searchKeyword]);
+  const state = service.state();
+  const outgoing = (state.outgoingInvites || []).find((invite) => invite.personId === person.id && invite.status === 'pending');
+  const alreadyFriend = state.friends.some((friend) => friend.personId === person.id || (!friend.personId && friend.nickname === person.nickname));
+  const matchingName = highlightSearchText(personDisplayName(person), [searchKeyword]);
   const majorMarkup = highlightSearchText(major, [searchFilters.major]);
   const yearMarkup = highlightSearchText(year, [searchFilters.year]);
   const activeTime = formatActiveTimeAgo(searchActivityTime(person));
-  return `<article class="result-card" data-peer-card data-peer-id="${esc(person.id)}"><button type="button" class="search-result-open" data-action="search-profile" data-id="${esc(person.id)}">${avatar(person.avatar, 'result-avatar', person.avatarBg)}<span class="result-info"><strong class="result-name">${matchingName} ${badge('✓ 認證', 'light')}</strong><span class="result-major">${majorMarkup}・${yearMarkup}${renderExploreCardGender(person)}</span><span class="search-active-time">${esc(activeTime)}</span><span class="search-common-summary"><span>共同課程 ${common.courses.length}</span><span>共同空堂 ${common.availability.length}</span><span>共同社團 ${common.clubs.length}</span><span>共同興趣 ${common.interests.length}</span></span><span class="search-open-hint">查看完整名片　›</span></span></button><div class="search-result-tags">${renderSearchResultTags(person, common)}</div><div class="result-card-actions"><button class="btn primary small" data-action="search-like" data-id="${esc(person.id)}" ${outgoing ? 'disabled aria-label="已送出邀請"' : ''}>${outgoing ? '已送出' : '♡　想認識'}</button></div></article>`;
+  return `<article class="result-card" data-peer-card data-peer-id="${esc(person.id)}"><button type="button" class="search-result-open" data-action="search-profile" data-id="${esc(person.id)}">${avatar(person.avatar, 'result-avatar', person.avatarBg)}<span class="result-info"><strong class="result-name">${matchingName} ${badge('✓ 認證', 'light')}</strong><span class="result-major">${majorMarkup}・${yearMarkup}${renderExploreCardGender(person)}</span><span class="search-active-time">${esc(activeTime)}</span><span class="search-common-summary"><span>共同課程 ${common.courses.length}</span><span>共同空堂 ${common.availability.length}</span><span>共同社團 ${common.clubs.length}</span><span>共同興趣 ${common.interests.length}</span></span><span class="search-open-hint">查看完整名片　›</span></span></button><div class="search-result-tags">${renderSearchResultTags(person, common)}</div><div class="result-card-actions"><button class="btn primary small" data-action="search-like" data-id="${esc(person.id)}" ${outgoing || alreadyFriend ? 'disabled' : ''}>${outgoing ? '已送出' : alreadyFriend ? '已配對' : '♡　想認識'}</button></div></article>`;
 }
 
 function highlightSearchText(value, terms = []) {
@@ -1365,14 +1429,19 @@ function renderMessages() {
     if (!selectedGroupId || !groups.some((activity) => activity.id === selectedGroupId)) selectedGroupId = groups[0]?.id || null;
     const group = groups.find((activity) => activity.id === selectedGroupId);
     const groupItems = groups.length ? groups.map((activity) => `<button class="group-item ${selectedGroupId === activity.id ? 'chosen' : ''}" data-action="group-chat" data-id="${activity.id}"><span class="group-avatar">${activity.emoji}</span><span><strong>${esc(activity.title)}</strong><small>${activity.status === 'archived' ? '已封存・唯讀' : '活動群組・成員 ' + activity.members + ' 人'}</small></span></button>`).join('') : '<div class="empty-state"><span class="empty-state-icon" aria-hidden="true">♧</span><strong>目前沒有活動群聊</strong><p>加入揪團活動後，就能在這裡交流。</p><button class="btn primary small" data-nav="activities">去揪團看看</button></div>';
-    const messages = (group?.messages || []).map((message) => `<div class="message-row ${message.from === 'me' ? 'mine' : ''}">${message.from !== 'me' ? avatar(message.avatar || '🐰', 'tiny-avatar') : ''}<div class="message-content"><small class="group-sender">${esc(message.nickname || '同學')}</small><div class="bubble">${esc(message.text)}</div><div class="message-meta">${esc(message.time)}</div></div></div>`).join('') || '<div class="chat-empty"><span class="empty-state-icon" aria-hidden="true">✉</span><p>還沒有群組訊息，傳一句話開始聊天吧。</p></div>';
+    const messages = (group?.messages || []).map((message) => `<div class="message-row ${message.from === 'me' ? 'mine' : ''}">${message.from !== 'me' ? avatar(message.avatar || '🐰', 'tiny-avatar') : ''}<div class="message-content"><small class="group-sender">${esc(message.nickname || '同學')}</small><div class="bubble">${esc(message.text)}</div><div class="message-meta">${esc(message.time)}</div></div></div>`).join('') || '<div class="chat-empty"><span class="empty-state-icon" aria-hidden="true">✉</span><p>還沒有群組訊息，去揪團看看其他活動。</p><button type="button" class="btn primary small" data-nav="activities">前往揪團</button></div>';
     const groupChat = group ? `<section class="chat-panel"><div class="chat-head"><button class="mobile-chat-back" data-action="back-messages-list" aria-label="返回訊息列表">‹</button><span><strong>${esc(group.title)}</strong><small>${group.status === 'archived' ? '活動已封存・唯讀' : '活動群組・成員 ' + group.members + ' 人'}</small></span><button class="icon-button" data-action="report-group" data-id="${group.id}" aria-label="檢舉">⚑</button></div><div class="chat-messages">${messages}</div>${group.status !== 'open' ? '<div class="archive-notice">此活動已結束或取消，群聊目前為唯讀。</div>' : `${renderEmojiPicker()}<form id="group-message-form" class="composer" data-group="${group.id}"><input name="message" autocomplete="off" placeholder="傳送群組訊息…" maxlength="1000" aria-label="傳送群組訊息"><button type="button" class="composer-emoji" data-action="emoji-menu" aria-label="選擇表情" aria-expanded="false">☺</button><button class="send-button" type="submit" aria-label="傳送訊息">➤</button></form>`}<p class="chat-footnote">活動結束 72 小時後封存，30 天後刪除。</p></section>` : '<section class="chat-panel"><div class="empty-state"><span class="empty-state-icon" aria-hidden="true">♧</span><strong>還沒有活動群聊</strong><p>去揪團看看，加入活動後就能開始交流。</p><button class="btn primary small" data-nav="activities">前往揪團</button></div></section>';
     return `<div class="messages-layout ${mobileChatOpen ? 'mobile-conversation-open' : 'mobile-inbox-only'}"><aside class="inbox-panel">${inboxHeader}<div class="group-inbox">${groupItems}</div></aside>${groupChat}</div>`;
   }
 
-  const friendItems = s.friends.length ? s.friends.map((friend) => `<div class="inbox-item-wrap"><button class="inbox-item ${selectedFriendId === friend.id ? 'chosen' : ''}" data-action="select-friend" data-id="${friend.id}">${avatar(friend.avatar)}<span class="inbox-copy"><strong>${esc(friend.nickname)}</strong><small>${esc(friend.last || '你們已成為好友，打聲招呼吧！')}</small></span><span class="inbox-time">${esc(friend.time)}${friend.unread ? `<i>${friend.unread}</i>` : ''}</span></button><button class="friend-row-options" data-action="friend-options" data-id="${friend.id}" aria-label="管理 ${esc(friend.nickname)}" title="好友管理">···</button></div>`).join('') : '<div class="empty-state"><span class="empty-state-icon" aria-hidden="true">✉</span><strong>目前沒有訊息</strong><p>去探索看看，認識新朋友後就能開始聊天。</p><button class="btn primary small" data-nav="explore">去探索看看</button></div>';
+  const friendItems = s.friends.length ? s.friends.map((friend) => {
+    const person = resolveFriendPerson(friend, s);
+    const displayName = personDisplayName(person);
+    return `<div class="inbox-item-wrap"><button class="inbox-item ${selectedFriendId === friend.id ? 'chosen' : ''}" data-action="select-friend" data-id="${friend.id}">${avatar(person.avatar || friend.avatar, '', person.avatarBg || friend.avatarBg)}<span class="inbox-copy"><strong>${esc(displayName)}</strong><small>${esc(friend.last || '你們已成為好友，打聲招呼吧！')}</small></span><span class="inbox-time">${esc(friend.time)}${friend.unread ? `<i>${friend.unread}</i>` : ''}</span></button><button class="friend-row-options" data-action="friend-options" data-id="${friend.id}" aria-label="管理 ${esc(displayName)}" title="好友管理">···</button></div>`;
+  }).join('') : '<div class="empty-state"><span class="empty-state-icon" aria-hidden="true">✉</span><strong>目前沒有訊息</strong><p>去探索看看，認識新朋友後就能開始聊天。</p><button class="btn primary small" data-nav="explore">去探索看看</button></div>';
   const chatMessages = selected?.messages.map((message) => `<div class="message-row ${message.from === 'me' ? 'mine' : ''}">${message.from !== 'me' ? avatar(selected.avatar, 'tiny-avatar') : ''}<div class="message-content"><div class="bubble ${message.recalled ? 'recalled' : ''}">${esc(message.text)}</div><div class="message-meta">${esc(message.time)} ${message.recalled ? '' : message.from === 'me' && Date.now() - (message.sentAt || 0) <= 5 * 60 * 1000 ? '<button data-action="recall-message" data-friend="' + selected.id + '" data-id="' + message.id + '" title="送出五分鐘內可收回">收回</button>' : ''}</div></div></div>`).join('') || '';
-  const friendsChat = selected ? `<section class="chat-panel"><div class="chat-head"><button class="mobile-chat-back" data-action="back-messages-list" aria-label="返回訊息列表">‹</button><span><strong>${esc(selected.nickname)}</strong><small>好友・匿名名片</small></span><button class="icon-button" data-action="chat-options" data-id="${selected.id}">···</button></div><div class="icebreaker">✦ 破冰話題推薦 <button class="text-button" data-action="new-icebreaker">換一題</button><p>你們都喜歡羽球，要不要聊聊？</p></div><div class="chat-messages">${chatMessages || '<div class="chat-empty">打聲招呼，開始認識新朋友吧！<div class="suggested-greeting"><button class="pill" data-action="quick-message" data-value="嗨！很開心認識你！">嗨，很開心認識你</button><button class="pill" data-action="quick-message" data-value="你最近在忙什麼課程呢？">聊聊最近的課程</button></div></div>'}</div>${renderEmojiPicker()}<form id="message-form" class="composer"><input name="message" autocomplete="off" placeholder="輸入訊息…" maxlength="1000" aria-label="輸入訊息"><button type="button" class="composer-emoji" data-action="emoji-menu" aria-label="選擇表情" aria-expanded="false">☺</button><button class="send-button" type="submit" aria-label="傳送訊息">➤</button></form><p class="chat-footnote">訊息僅限好友間文字與 Emoji；送出後 5 分鐘內可收回。</p></section>` : '<section class="chat-panel"><div class="empty-state"><span class="empty-state-icon" aria-hidden="true">♡</span><strong>還沒有訊息</strong><p>前往探索送出邀請，成為好友後就能聊天。</p><button class="btn primary small" data-nav="explore">前往探索</button></div></section>';
+  const selectedPerson = selected ? resolveFriendPerson(selected, s) : null;
+  const friendsChat = selected ? `<section class="chat-panel"><div class="chat-head"><button class="mobile-chat-back" data-action="back-messages-list" aria-label="返回訊息列表">‹</button><span><strong>${esc(personDisplayName(selectedPerson))}</strong><small>好友・匿名名片</small></span><button class="icon-button" data-action="chat-options" data-id="${selected.id}">···</button></div><div class="icebreaker">✦ 破冰話題推薦 <button class="text-button" data-action="new-icebreaker">換一題</button><p>你們都喜歡羽球，要不要聊聊？</p></div><div class="chat-messages">${chatMessages || '<div class="chat-empty">打聲招呼，開始認識新朋友吧！<div class="suggested-greeting"><button class="pill" data-action="quick-message" data-value="嗨！很開心認識你！">嗨，很開心認識你</button><button class="pill" data-action="quick-message" data-value="你最近在忙什麼課程呢？">聊聊最近的課程</button></div></div>'}</div>${renderEmojiPicker()}<form id="message-form" class="composer"><input name="message" autocomplete="off" placeholder="輸入訊息…" maxlength="1000" aria-label="輸入訊息"><button type="button" class="composer-emoji" data-action="emoji-menu" aria-label="選擇表情" aria-expanded="false">☺</button><button class="send-button" type="submit" aria-label="傳送訊息">➤</button></form><p class="chat-footnote">訊息僅限好友間文字與 Emoji；送出後 5 分鐘內可收回。</p></section>` : '<section class="chat-panel"><div class="empty-state"><span class="empty-state-icon" aria-hidden="true">♡</span><strong>還沒有訊息</strong><p>前往探索送出邀請，成為好友後就能聊天。</p><button class="btn primary small" data-nav="explore">前往探索</button></div></section>';
   return `<div class="messages-layout ${mobileChatOpen ? 'mobile-conversation-open' : 'mobile-inbox-only'}"><aside class="inbox-panel">${inboxHeader}<div class="inbox-list">${friendItems}</div></aside>${friendsChat}</div>`;
 }
 function avatarEditor(compact = false) {
@@ -1427,7 +1496,7 @@ function previewOwnExploreCard(profile) {
   const year = isPeerFieldPublic(person, 'year') ? person.year : '年級未公開';
   const gender = renderExploreCardGender(person);
   const tags = renderPrivacyPreviewTags(person);
-  const metadata = renderExploreCardMetadata(person);
+  const metadata = renderExploreCardMetadata(person, true);
   const card = `<article class="profile-card featured-card profile-privacy-preview"><div class="featured-art" style="--avatar-bg:${avatarBackground(person.avatarBg)}"><span class="featured-avatar">${avatarCharacter(person.avatar)}</span><div class="featured-heading-copy"><div class="explore-name-title"><h2>${esc(person.nickname || '匿名同學')}</h2>${badge('✓ 認證','light')}</div><p class="explore-major-line">${esc(major)}・${esc(year)}${gender}</p></div></div><div class="featured-body"><section class="explore-common-points is-empty"><h3>你們的共同點</h3><p>共同課程、空堂與興趣會依對方資料比對。</p></section>${tags ? `<section class="explore-tags" aria-label="公開標籤">${tags}</section>` : ''}${metadata}</div></article>`;
   modal('預覽別人看到的我', card, '<button class="btn primary" data-action="close-modal">關閉</button>');
   document.querySelector('#modal-root .modal')?.classList.add('profile-privacy-preview-modal');
@@ -1645,7 +1714,7 @@ function modal(title, body, actions = '') {
   markRequiredLabels(root);
 }
 
-function closeModal() { document.querySelector('#modal-root')?.replaceChildren(); choiceParentModalHTML = null; profileTagParentModalHTML = null; profileTagPanelState = null; }
+function closeModal() { document.querySelector('#modal-root')?.replaceChildren(); choiceParentModalHTML = null; profileTagParentModalHTML = null; profileTagPanelState = null; coursePickerState = null; }
 
 function captureModalHTML(root) {
   const clone = root.cloneNode(true);
@@ -1964,7 +2033,7 @@ function showProfile(id) {
   if (!p) return;
   const shared = isPeerFieldPublic(p, 'interests') ? (p.shared || []) : [];
   const courses = isPeerFieldPublic(p, 'courses') ? `<p>公開修課：${esc((p.courses || []).join('、') || '尚未填寫')}</p>` : '<p class="field-note">修課資料未公開。</p>';
-  modal('匿名名片', `<div class="profile-modal"><div class="modal-avatar" style="--avatar-bg:${avatarBackground(p.avatarBg)}">${avatarCharacter(p.avatar)}</div><div><h2>${esc(p.nickname)}</h2><p>${isPeerFieldPublic(p, 'major') ? esc(p.major) : '科系未公開'}・${isPeerFieldPublic(p, 'year') ? esc(p.year) : '年級未公開'}</p>${badge('✓ 模擬學生帳號', 'green')}</div></div><h3>允許公開的共同點</h3><div class="chips">${shared.map((x) => badge(x, 'sage')).join('')}</div>${courses}<p class="field-note">真實姓名與照片預設不公開。</p>`, `<button class="btn outline" data-action="close-modal">關閉</button><button class="btn primary" data-action="modal-like" data-id="${id}">♡ 想認識</button>`);
+  modal('匿名名片', `<div class="profile-modal"><div class="modal-avatar" style="--avatar-bg:${avatarBackground(p.avatarBg)}">${avatarCharacter(p.avatar)}</div><div><h2>${esc(personDisplayName(p))}</h2><p>${isPeerFieldPublic(p, 'major') ? esc(p.major) : '科系未公開'}・${isPeerFieldPublic(p, 'year') ? esc(p.year) : '年級未公開'}</p>${badge('✓ 模擬學生帳號', 'green')}</div></div><h3>允許公開的共同點</h3><div class="chips">${shared.map((x) => badge(x, 'sage')).join('')}</div>${courses}<p class="field-note">真實姓名與照片預設不公開。</p>`, `<button class="btn outline" data-action="close-modal">關閉</button><button class="btn primary" data-action="modal-like" data-id="${id}">♡ 想認識</button>`);
 }
 
 function showSearchProfile(id) {
@@ -1984,7 +2053,7 @@ function showSearchProfile(id) {
   ].join('');
   const major = isPeerFieldPublic(person, 'major') ? person.major : '科系未公開';
   const year = isPeerFieldPublic(person, 'year') ? person.year : '年級未公開';
-  modal('完整名片', `<div class="profile-modal"><div class="modal-avatar" style="--avatar-bg:${avatarBackground(person.avatarBg)}">${avatarCharacter(person.avatar)}</div><div><h2>${esc(person.nickname)}</h2><p>${esc(major)}・${esc(year)}</p>${badge('✓ 模擬學生帳號', 'green')}</div></div><section class="search-profile-details"><h3>基本資料</h3><div class="peer-detail-list">${basics}</div><h3>興趣與生活</h3><div class="peer-detail-list">${details}</div></section>`, `<button type="button" class="btn outline" data-action="close-modal">關閉</button><button type="button" class="btn primary" data-action="search-like" data-id="${esc(id)}">♡ 想認識</button>`);
+  modal('完整名片', `<div class="profile-modal"><div class="modal-avatar" style="--avatar-bg:${avatarBackground(person.avatarBg)}">${avatarCharacter(person.avatar)}</div><div><h2>${esc(personDisplayName(person))}</h2><p>${esc(major)}・${esc(year)}</p>${badge('✓ 模擬學生帳號', 'green')}</div></div><section class="search-profile-details"><h3>基本資料</h3><div class="peer-detail-list">${basics}</div><h3>興趣與生活</h3><div class="peer-detail-list">${details}</div></section>`, `<button type="button" class="btn outline" data-action="close-modal">關閉</button><button type="button" class="btn primary" data-action="search-like" data-id="${esc(id)}">♡ 想認識</button>`);
 }
 
 function showRequestProfile(requestId, source = requestTab) {
@@ -1993,14 +2062,14 @@ function showRequestProfile(requestId, source = requestTab) {
     ? (state.outgoingInvites || []).find((invite) => invite.id === requestId)
     : state.requests.find((invite) => invite.id === requestId);
   if (!record) return;
-  const sentAccepted = source === 'sent' && (record.status === 'accepted' || state.friends.some((friend) => friend.nickname === record.nickname));
-  const person = state.candidates.find((candidate) => candidate.id === (record.personId || '')) || state.candidates.find((candidate) => candidate.nickname === record.nickname);
-  const title = person?.nickname || record.nickname || '校園同學';
+  const person = state.candidates.find((candidate) => candidate.id === (record.personId || '')) || state.candidates.find((candidate) => !record.personId && candidate.nickname === record.nickname);
+  const sentAccepted = source === 'sent' && (record.status === 'accepted' || state.friends.some((friend) => friend.personId === record.personId || (!friend.personId && friend.nickname === record.nickname)));
+  const title = person ? personDisplayName(person) : record.nickname || '校園同學';
   const major = person
     ? `${isPeerFieldPublic(person, 'major') ? person.major : '科系未公開'}・${isPeerFieldPublic(person, 'year') ? person.year : '年級未公開'}`
     : record.major || '科系資料未公開';
   const profileBody = person
-    ? `<div class="profile-modal request-profile-heading">${avatar(person.avatar, 'modal-avatar', person.avatarBg)}<div><h2>${esc(title)}</h2><p>${esc(major)}</p>${badge('✓ 模擬學生帳號', 'green')}</div></div><div class="request-profile-details">${renderPeerDetails(person)}</div>`
+    ? `<div class="profile-modal request-profile-heading">${avatar(person.avatar, 'modal-avatar', person.avatarBg)}<div><h2>${esc(personDisplayName(person))}</h2><p>${esc(major)}</p>${badge('✓ 模擬學生帳號', 'green')}</div></div><div class="request-profile-details">${renderPeerDetails(person)}</div>`
     : `<div class="profile-modal">${avatar(record.avatar, 'modal-avatar')}<div><h2>${esc(title)}</h2><p>${esc(major)}</p></div></div><p class="muted">這筆舊邀請沒有對應到完整模擬名片。</p>`;
   let actions = '<button class="btn outline" data-action="close-modal">返回邀請列表</button>';
   if (source === 'received' && record.status === 'pending') actions += `<button class="btn outline" data-action="decline-request" data-id="${esc(record.id)}">略過</button><button class="btn primary" data-action="accept-request" data-id="${esc(record.id)}">✓ 同意</button>`;
@@ -2097,7 +2166,7 @@ function clearInviteFeedback() {
 }
 
 function showMatchSuccess(person) {
-  modal('配對成功', `<div class="match-success-content">${avatar(person.avatar, 'match-success-avatar', person.avatarBg)}<h3>${esc(person.nickname)}</h3><p>你們互相想認識，可以開始聊天了。</p></div>`, `<button type="button" class="btn outline" data-action="match-continue-exploring">繼續探索</button><button type="button" class="btn primary" data-action="match-start-chat" data-id="${esc(person.id)}">開始聊天</button>`);
+  modal('配對成功', `<div class="match-success-content">${avatar(person.avatar, 'match-success-avatar', person.avatarBg)}<h3>${esc(personDisplayName(person))}</h3><p>你們互相想認識，可以開始聊天了。</p></div>`, `<button type="button" class="btn outline" data-action="match-continue-exploring">繼續探索</button><button type="button" class="btn primary" data-action="match-start-chat" data-id="${esc(person.id)}">開始聊天</button>`);
 }
 
 function movePastCandidate(id, { blocked = false, notInterested = false } = {}) {
@@ -2336,6 +2405,12 @@ async function handleAction(action, target) {
         break;
       }
       case 'confirm-course-picker': confirmCoursePicker(target.dataset.scope); break;
+      case 'remove-course-picker-selection': {
+        if (!coursePickerState) break;
+        coursePickerState.selected = coursePickerState.selected.filter((value) => value !== target.dataset.value);
+        refreshCoursePickerSelection();
+        break;
+      }
       case 'remove-course': {
         const field = document.querySelector(`[data-course-field="${target.dataset.scope}"]`);
         const selected = [...(field?.querySelectorAll('[data-course-values] input') || [])].map((input) => input.value).filter((value) => value !== target.dataset.course);
@@ -2643,7 +2718,18 @@ document.addEventListener('submit', async (event) => {
 document.addEventListener('change', (event) => {
   if (event.target.matches('#search-sort')) { searchSort = event.target.value; refreshSearchView(); return; }
   if (event.target.matches('#modal-root [data-course-filter="group"], #modal-root [data-course-filter="college"], #modal-root [data-course-filter="department"], #modal-root [data-course-filter="kind"]')) { updateCoursePickerResults(); return; }
-  if (event.target.matches('#modal-root input[name="course-option"]')) { updateCoursePickerSelectionCount(); return; }
+  if (event.target.matches('#modal-root input[name="course-option"]')) {
+    if (!coursePickerState) return;
+    const list = event.target.closest('.course-result-list');
+    const scrollTop = list?.scrollTop || 0;
+    const value = event.target.value;
+    if (event.target.checked) coursePickerState.selected = [...new Set([...coursePickerState.selected, value])];
+    else coursePickerState.selected = coursePickerState.selected.filter((item) => item !== value);
+    refreshCoursePickerSelection();
+    const nextList = document.querySelector('#modal-root .course-result-list');
+    if (nextList) nextList.scrollTop = scrollTop;
+    return;
+  }
   if (event.target.matches('#onboarding-form input[name="wizardCourse"]')) {
     const field = event.target.closest('[data-course-field]');
     const available = new Set([...field.querySelectorAll('input[name="wizardCourse"]')].map((input) => input.value));

@@ -1,4 +1,4 @@
-import { repository } from '../data/data-access.js?v=schedule-identity-20261214';
+import { repository } from '../data/data-access.js?v=invite-search-course-20261214';
 
 const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const clock = () => new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -151,8 +151,9 @@ export const service = {
       const outgoing = repository.state.outgoingInvites.find((invite) => invite.personId === req.personId && invite.status === 'pending');
       if (outgoing) outgoing.status = 'accepted';
     }
-    if (accept && !repository.state.friends.some((friend) => friend.nickname === req.nickname)) {
-      repository.state.friends.unshift({ id: makeId('f'), nickname: req.nickname, avatar: req.avatar, last: '你們已成為好友，打聲招呼吧！', time: '剛剛', unread: 0, messages: [] });
+    if (accept && !repository.state.friends.some((friend) => friend.personId === req.personId || (!friend.personId && friend.nickname === req.nickname))) {
+      const person = repository.state.candidates.find((candidate) => candidate.id === req.personId);
+      repository.state.friends.unshift({ id: makeId('f'), personId: req.personId, nickname: person?.nickname || req.nickname, avatar: person?.avatar || req.avatar, avatarBg: person?.avatarBg, last: '你們已成為好友，打聲招呼吧！', time: '剛剛', unread: 0, messages: [] });
     }
     repository.save();
   },
