@@ -1575,3 +1575,24 @@ html[data-theme="dark"] .search-match-highlight{background:#74602c;color:#fff1b7
   .main-area:has(.messages-layout)>.topbar::before{content:"訊息";position:absolute;top:50%;left:calc(max(0px, (100% - 1120px)/2) + clamp(20px,4vw,56px));transform:translateY(-50%);font-size:1.15rem;font-weight:750;letter-spacing:-.03em;color:var(--ink)}
   .main-area:has(.messages-layout)>.topbar .top-actions{position:static;margin-left:auto;pointer-events:auto}
 }
+
+/* Explore tags use real wrapped rows instead of a fixed item count. */
+.main-area:has(.explore-grid) .explore-tag-group[data-tag-group]{display:block;min-height:0;height:auto;margin:0;padding:3px 0;overflow:visible}
+.main-area:has(.explore-grid) .explore-tag-group[data-tag-group]>h3{display:inline;margin:0 5px 0 0;font-size:.64rem;line-height:1.8;white-space:nowrap;vertical-align:middle}
+.main-area:has(.explore-grid) .explore-tag-group[data-tag-group]>div{display:inline;max-height:none;min-height:0;height:auto;overflow:visible}
+.main-area:has(.explore-grid) .explore-tag[hidden],.main-area:has(.explore-grid) .explore-tag-more[hidden]{display:none!important}
+.main-area:has(.explore-grid) .explore-tag-group[data-tag-group] .explore-tag,.main-area:has(.explore-grid) .explore-tag-group[data-tag-group] .explore-tag-more{display:inline-flex;align-items:center;vertical-align:middle;height:25px;min-height:25px;max-height:25px;margin:0 4px 3px 0;padding:3px 8px;font-size:.68rem;line-height:1.1}
+
+@media(min-width:781px){
+  .main-area:has(.explore-grid) .featured-card{width:min(100%,720px);max-width:720px;margin-inline:auto;justify-self:center}
+}
+
+@media(max-width:780px){
+  .main-area:has(.explore-grid) .explore-tag-group[data-tag-group]{padding:1px 0}
+  .main-area:has(.explore-grid) .explore-tag-group[data-tag-group]>h3{margin-right:3px;font-size:.53rem;line-height:1.6}
+  .main-area:has(.explore-grid) .explore-tag-group[data-tag-group] .explore-tag,.main-area:has(.explore-grid) .explore-tag-group[data-tag-group] .explore-tag-more{height:22px;min-height:22px;max-height:22px;margin:0 3px 2px 0;padding:2px 6px;font-size:.55rem;line-height:1}
+}
+
+@media(max-width:780px) and (max-height:720px){
+  .main-area:has(.explore-grid) .card-actions{position:sticky;z-index:25;bottom:calc(64px + env(safe-area-inset-bottom));margin:2px -2px 0;padding:5px 2px;background:var(--surface)}
+}

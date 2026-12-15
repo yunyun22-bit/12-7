@@ -48,6 +48,7 @@ let coursePickerState = null;
 let firebaseAuthMode = 'login';
 const expandedExploreTagGroups = new Set();
 const expandedSearchTagCards = new Set();
+let exploreTagFitFrame = 0;
 const courseCatalogPromise = loadCourseCatalog();
 
 const profileBackgroundOptions = {
@@ -950,26 +951,88 @@ function getVisibleTagRecords(person) {
 
 function renderExploreTags(person, profile = service.state().profile) {
   const allTags = getVisibleTagRecords(person);
-  const limits = { interests: 8, personalityTags: 5, appearanceTags: 5 };
   const groups = exploreTagGroups.map(([key, label]) => {
-    const commonInterests = key === 'interests' ? new Set(getCommonProfileValues(person, profile, 'interests')) : null;
-    const values = allTags.filter((tag) => tag.key === key && (!commonInterests || !commonInterests.has(tag.value)));
+    const values = allTags.filter((tag) => tag.key === key);
     if (!values.length) return '';
     const common = new Set(getCommonProfileValues(person, profile, key));
     const ordered = [...values].sort((a, b) => Number(common.has(b.value)) - Number(common.has(a.value)));
     const expandedKey = `${person.id}:${key}`;
     const expanded = expandedExploreTagGroups.has(expandedKey);
-    const cap = limits[key];
-    const visible = expanded ? ordered : ordered.slice(0, cap);
-    const remaining = ordered.length - visible.length;
-    const chips = visible.map(({ style: tagStyle, value, colorGroup }) => {
+    const chips = ordered.map(({ style: tagStyle, value, colorGroup }) => {
       const isCommon = common.has(value);
-      return `<span class="explore-tag ${tagStyle} ${tagStyle === 'interest-tag' ? `interest-color-${colorGroup}` : ''} ${isCommon ? 'is-common' : ''}" ${isCommon ? 'title="你們共同的標籤"' : ''}>${isCommon ? '<b>共同</b> ' : ''}#${esc(value)}</span>`;
+      return `<span class="explore-tag ${tagStyle} ${tagStyle === 'interest-tag' ? `interest-color-${colorGroup}` : ''} ${isCommon ? 'is-common' : ''}" data-explore-chip ${isCommon ? 'title="你們共同的標籤"' : ''}>${isCommon ? '<b>共同</b> ' : ''}#${esc(value)}</span>`;
     }).join('');
-    const more = remaining > 0 ? `<button class="explore-tag-more" type="button" data-action="toggle-explore-tag-group" data-id="${esc(person.id)}" data-group="${key}" aria-expanded="false">+${remaining}</button>` : expanded ? `<button class="explore-tag-more" type="button" data-action="toggle-explore-tag-group" data-id="${esc(person.id)}" data-group="${key}" aria-expanded="true">收合</button>` : '';
-    return `<section class="explore-tag-group ${expanded ? 'is-expanded' : ''}"><h3>${label}</h3><div>${chips}${more}</div></section>`;
+    const more = `<button class="explore-tag-more" type="button" data-tag-overflow data-action="toggle-explore-tag-group" data-id="${esc(person.id)}" data-group="${key}" aria-expanded="${expanded}" ${expanded ? '' : 'hidden'}>${expanded ? '收合' : ''}</button>`;
+    return `<section class="explore-tag-group ${expanded ? 'is-expanded' : ''}" data-tag-group="${key}"><h3>${label}</h3><div>${chips}${more}</div></section>`;
   }).join('');
   return groups ? `<section class="explore-tags" aria-label="公開標籤">${groups}</section>` : '';
+}
+
+function exploreTagRowsForViewport(key) {
+  if (!window.matchMedia('(max-width: 780px)').matches) return key === 'interests' ? 3 : Number.POSITIVE_INFINITY;
+  if (key === 'interests') return window.innerHeight < 720 ? 3 : 4;
+  return 2;
+}
+
+function getExploreChipRows(elements) {
+  const tops = [];
+  return elements.map((element) => {
+    const top = element.getBoundingClientRect().top;
+    let row = tops.findIndex((value) => Math.abs(value - top) <= 3);
+    if (row < 0) { row = tops.length; tops.push(top); }
+    return row;
+  });
+}
+
+function fitExploreTagGroups() {
+  exploreTagFitFrame = 0;
+  document.querySelectorAll('.explore-tag-group[data-tag-group]').forEach((group) => {
+    const chips = [...group.querySelectorAll('[data-explore-chip]')];
+    const more = group.querySelector('[data-tag-overflow]');
+    if (!chips.length || !more) return;
+    chips.forEach((chip) => { chip.hidden = false; });
+    more.hidden = true;
+    if (group.classList.contains('is-expanded')) {
+      more.textContent = '收合';
+      more.setAttribute('aria-expanded', 'true');
+      more.hidden = false;
+      return;
+    }
+
+    const rowBudget = exploreTagRowsForViewport(group.dataset.tagGroup);
+    const rows = getExploreChipRows(chips);
+    let visibleCount = Number.isFinite(rowBudget) ? rows.filter((row) => row < rowBudget).length : chips.length;
+    let remaining = chips.length - visibleCount;
+    if (remaining === 1) visibleCount = chips.length;
+    chips.forEach((chip, index) => { chip.hidden = index >= visibleCount; });
+    remaining = chips.length - visibleCount;
+    if (remaining < 2) return;
+
+    while (remaining >= 2) {
+      more.textContent = `+${remaining}`;
+      more.setAttribute('aria-expanded', 'false');
+      more.hidden = false;
+      const visibleItems = chips.filter((chip) => !chip.hidden);
+      const finalRows = getExploreChipRows([...visibleItems, more]);
+      if (finalRows.every((row) => row < rowBudget)) return;
+      const lastVisible = visibleItems.at(-1);
+      if (!lastVisible) return;
+      lastVisible.hidden = true;
+      visibleCount -= 1;
+      remaining = chips.length - visibleCount;
+      if (remaining === 1) {
+        chips.forEach((chip) => { chip.hidden = false; });
+        more.hidden = true;
+        return;
+      }
+    }
+    more.hidden = true;
+  });
+}
+
+function scheduleExploreTagFit() {
+  if (exploreTagFitFrame) cancelAnimationFrame(exploreTagFitFrame);
+  exploreTagFitFrame = requestAnimationFrame(fitExploreTagGroups);
 }
 
 
@@ -1826,6 +1889,7 @@ function scrollActivePageToTop() {
 function render() {
   applyTheme();
   app.innerHTML = page();
+  scheduleExploreTagFit();
   service.watchView(service.state().activeView, selectedFriendId, selectedGroupId);
   markRequiredLabels();
   renderInlineThemeOptions();
@@ -3015,6 +3079,7 @@ window.addEventListener('appstatechange', () => {
   applyTheme();
   if (service.isFirebaseMode() && service.state().firebaseStatus === 'error') render();
 });
+window.addEventListener('resize', scheduleExploreTagFit);
 window.addEventListener('firebaseauthchange', () => render());
 window.addEventListener('firebaseerror', (event) => toast(event.detail?.message || '資料同步失敗，請稍後重試。', 'error'));
 render();
