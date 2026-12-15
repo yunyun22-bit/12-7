@@ -14,6 +14,15 @@ let productionCreateError = null;
 
 after(async () => testEnv.cleanup());
 
+async function assertInitSucceeds(label, operation) {
+  try {
+    return await assertSucceeds(operation);
+  } catch (error) {
+    console.error(`LOGIN_INITIALIZATION_FAILED: ${label}`, error);
+    throw error;
+  }
+}
+
 function firstLoginPayload(uid, email, overrides = {}) {
   const profile = structuredClone(initialState.profile);
   const fields = ['avatar','nickname','major','year','courses','availability','clubs','interests','personalityTags','appearanceTags','languages','gender','zodiac','mbti','religion','hometown'];
@@ -202,26 +211,26 @@ test('first-login initialization writes users, publicProfiles, friendProfiles an
   profile.nickname = '小安';
   const userPayload = firstLoginPayload(uid, email, { profile });
 
-  await assertSucceeds(getDoc(doc(db, 'users', uid)));
-  await assertSucceeds(getDoc(doc(db, 'blocks', uid)));
-  await assertSucceeds(getDocs(query(collection(db, 'publicProfiles'), orderBy('nickname'), limit(24))));
-  await assertSucceeds(getDocs(query(collection(db, 'groups'), orderBy('startsAt'), limit(24))));
-  await assertSucceeds(getDocs(query(collection(db, 'invitations'), where('fromUid', '==', uid), limit(100))));
-  await assertSucceeds(getDocs(query(collection(db, 'invitations'), where('toUid', '==', uid), limit(100))));
-  await assertSucceeds(getDocs(query(collection(db, 'chats'), where('participants', 'array-contains', uid), limit(50))));
+  await assertInitSucceeds('users/{uid} get before create', getDoc(doc(db, 'users', uid)));
+  await assertInitSucceeds('blocks/{uid} get before create', getDoc(doc(db, 'blocks', uid)));
+  await assertInitSucceeds('publicProfiles collection query', getDocs(query(collection(db, 'publicProfiles'), orderBy('nickname'), limit(24))));
+  await assertInitSucceeds('groups collection query', getDocs(query(collection(db, 'groups'), orderBy('startsAt'), limit(24))));
+  await assertInitSucceeds('outgoing invitations query', getDocs(query(collection(db, 'invitations'), where('fromUid', '==', uid), limit(100))));
+  await assertInitSucceeds('incoming invitations query', getDocs(query(collection(db, 'invitations'), where('toUid', '==', uid), limit(100))));
+  await assertInitSucceeds('chats collection query', getDocs(query(collection(db, 'chats'), where('participants', 'array-contains', uid), limit(50))));
 
-  await assertSucceeds(setDoc(doc(db, 'users', uid), userPayload, { merge: true }));
+  await assertInitSucceeds('users/{uid} create', setDoc(doc(db, 'users', uid), userPayload, { merge: true }));
   const publicPayload = buildPublicProfileDocument({ uid, profile, lastActiveAt: serverTimestamp() });
-  await assertSucceeds(setDoc(doc(db, 'publicProfiles', uid), publicPayload, { merge: false }));
+  await assertInitSucceeds('publicProfiles/{uid} create', setDoc(doc(db, 'publicProfiles', uid), publicPayload, { merge: false }));
   const friendPayload = buildFriendProfileDocument({ uid, profile });
-  await assertSucceeds(setDoc(doc(db, 'friendProfiles', uid), friendPayload, { merge: false }));
+  await assertInitSucceeds('friendProfiles/{uid} create', setDoc(doc(db, 'friendProfiles', uid), friendPayload, { merge: false }));
   const blocksPayload = buildBlocksDocument({ uid, blockedUids: [], updatedAt: serverTimestamp() });
-  await assertSucceeds(setDoc(doc(db, 'blocks', uid), blocksPayload, { merge: true }));
+  await assertInitSucceeds('blocks/{uid} create', setDoc(doc(db, 'blocks', uid), blocksPayload, { merge: true }));
 
-  await assertSucceeds(getDoc(doc(db, 'users', uid)));
-  await assertSucceeds(getDoc(doc(db, 'publicProfiles', uid)));
-  await assertSucceeds(getDoc(doc(db, 'friendProfiles', uid)));
-  await assertSucceeds(getDoc(doc(db, 'blocks', uid)));
+  await assertInitSucceeds('users/{uid} get after create', getDoc(doc(db, 'users', uid)));
+  await assertInitSucceeds('publicProfiles/{uid} get after create', getDoc(doc(db, 'publicProfiles', uid)));
+  await assertInitSucceeds('friendProfiles/{uid} get after create', getDoc(doc(db, 'friendProfiles', uid)));
+  await assertInitSucceeds('blocks/{uid} get after create', getDoc(doc(db, 'blocks', uid)));
 });
 
 test('first post-login invitation, chat, group and report writes stay within the Rules expression limit', async () => {
