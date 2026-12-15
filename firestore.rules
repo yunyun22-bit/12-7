@@ -141,6 +141,28 @@ service cloud.firestore {
         && data.unreadByUid[data.participants[1]] is int
         && data.unreadByUid[data.participants[1]] >= 0 && data.unreadByUid[data.participants[1]] <= 1000;
     }
+    function chatPeerUid(participants, uid) {
+      return participants[0] == uid ? participants[1] : participants[0];
+    }
+    function validChatUpdate(chatId) {
+      let prior = resource.data;
+      let current = request.resource.data;
+      let uid = request.auth.uid;
+      let peerUid = chatPeerUid(prior.participants, uid);
+      let currentPeerUnread = current.unreadByUid[peerUid];
+      let priorPeerUnread = prior.unreadByUid[peerUid];
+      return uid in prior.participants
+        && validChat(current, chatId)
+        && current.participants == prior.participants
+        && current.diff(prior).affectedKeys().hasOnly(['lastMessage','lastAt','unreadByUid'])
+        && current.unreadByUid[uid] == 0
+        && ((current.lastAt != prior.lastAt
+              && current.lastAt == request.time
+              && currentPeerUnread == priorPeerUnread + 1)
+          || (current.lastMessage == prior.lastMessage
+              && current.lastAt == prior.lastAt
+              && currentPeerUnread == priorPeerUnread));
+    }
     function validMessage(data) {
       return data.keys().hasOnly(['senderUid','content','createdAt','recalled'])
         && data.senderUid == request.auth.uid
@@ -310,21 +332,7 @@ service cloud.firestore {
       allow create: if canUseApp() && validChat(request.resource.data, chatId)
         && exists(/databases/$(database)/documents/invitations/$(chatId))
         && get(/databases/$(database)/documents/invitations/$(chatId)).data.status == 'accepted';
-      allow update: if canUseApp() && request.auth.uid in resource.data.participants
-        && validChat(request.resource.data, chatId)
-        && request.resource.data.participants == resource.data.participants
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage','lastAt','unreadByUid'])
-        && request.resource.data.unreadByUid[request.auth.uid] == 0
-        && ((request.resource.data.lastAt != resource.data.lastAt
-              && request.resource.data.lastAt == request.time
-              && request.resource.data.unreadByUid[resource.data.participants[0] == request.auth.uid ? resource.data.participants[1] : resource.data.participants[0]]
-                == resource.data.unreadByUid[resource.data.participants[0] == request.auth.uid ? resource.data.participants[1] : resource.data.participants[0]] + 1)
-          || (request.resource.data.lastMessage == resource.data.lastMessage
-              && request.resource.data.lastAt == resource.data.lastAt
-              && request.resource.data.unreadByUid[resource.data.participants[0] == request.auth.uid ? resource.data.participants[1] : resource.data.participants[0]]
-                == resource.data.unreadByUid[resource.data.participants[0] == request.auth.uid ? resource.data.participants[1] : resource.data.participants[0]]
-              && request.resource.data.unreadByUid[resource.data.participants[0] == request.auth.uid ? resource.data.participants[1] : resource.data.participants[0]]
-                == resource.data.unreadByUid[resource.data.participants[0] == request.auth.uid ? resource.data.participants[1] : resource.data.participants[0]]));
+      allow update: if canUseApp() && validChatUpdate(chatId);
       allow delete: if canUseApp() && request.auth.uid in resource.data.participants;
       match /messages/{messageId} {
         function parentChat() { return get(/databases/$(database)/documents/chats/$(chatId)); }
