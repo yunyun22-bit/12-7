@@ -950,8 +950,7 @@ function getVisibleTagRecords(person) {
 
 function renderExploreTags(person, profile = service.state().profile) {
   const allTags = getVisibleTagRecords(person);
-  const compactPhone = window.matchMedia?.('(max-width: 780px)').matches;
-  const limits = compactPhone ? { interests: 3, personalityTags: 2, appearanceTags: 2 } : { interests: 8, personalityTags: 5, appearanceTags: 5 };
+  const limits = { interests: 8, personalityTags: 5, appearanceTags: 5 };
   const groups = exploreTagGroups.map(([key, label]) => {
     const commonInterests = key === 'interests' ? new Set(getCommonProfileValues(person, profile, 'interests')) : null;
     const values = allTags.filter((tag) => tag.key === key && (!commonInterests || !commonInterests.has(tag.value)));
