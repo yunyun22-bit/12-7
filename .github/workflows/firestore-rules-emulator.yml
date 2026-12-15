@@ -30,4 +30,34 @@ jobs:
       - name: Install pinned Firebase test tools
         run: npm install --no-save firebase@13.5.1 @firebase/rules-unit-testing@6.0.0 firebase-tools@15.40.0
       - name: Run Firestore Emulator tests
-        run: npx firebase-tools emulators:exec --only firestore --project demo-nicecu-users-create "node --test tests/firestore-rules-emulator.test.mjs"
+        shell: bash
+        run: |
+          set -o pipefail
+          npx firebase-tools --debug emulators:exec --only firestore --project demo-nicecu-users-create "node --test tests/firestore-rules-emulator.test.mjs" 2>&1 | tee firestore-rules-emulator.log
+          test_status=${PIPESTATUS[0]}
+          echo "$test_status" > firestore-rules-emulator.exit
+          exit 0
+      - name: Publish emulator diagnostics
+        if: always()
+        shell: bash
+        run: |
+          if [ -f firestore-rules-emulator.log ]; then
+            tail -n 250 firestore-rules-emulator.log >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Emulator command produced no log file." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Emulator exit code: $(cat firestore-rules-emulator.exit 2>/dev/null || echo unavailable)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firestore-rules-emulator-diagnostics
+          path: |
+            firestore-rules-emulator.log
+            firestore-rules-emulator.exit
+          if-no-files-found: warn
+      - name: Fail job when emulator tests fail
+        if: always()
+        shell: bash
+        run: test "$(cat firestore-rules-emulator.exit 2>/dev/null || echo 1)" = "0"

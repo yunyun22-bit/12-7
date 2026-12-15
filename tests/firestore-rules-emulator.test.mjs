@@ -9,6 +9,7 @@ import { buildPrivateUserDocument } from '../src/firebase/private-user-document.
 const projectId = 'demo-nicecu-users-create';
 const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
 const testEnv = await initializeTestEnvironment({ projectId, firestore: { rules } });
+let productionCreateError = null;
 
 after(async () => testEnv.cleanup());
 
@@ -34,30 +35,38 @@ function firstLoginPayload(uid, email, overrides = {}) {
   });
 }
 
-function reportCreateInputs(uid, email, payload) {
+function reportCreateInputs(uid, email, payload, claims) {
   const validProfileKeys = new Set(['nickname','major','year','age','gender','region','studentType','courses','dorm','clubs','availability','mbti','zodiac','interests','languages','personalityTags','appearanceTags','bloodType','religion','workField','city','hometown','avatar','avatarBg','onboardingComplete','onboardingVersion','theme','paused','privacy','privacyDefaultsVersion','tagSubcategories','customTagOptions','customLanguageOptions']);
+  const validPrivacyKeys = new Set(['major','year','age','gender','region','studentType','courses','dorm','clubs','availability','mbti','zodiac','interests','languages','personalityTags','appearanceTags','bloodType','religion','workField','city','hometown']);
   const validPrivacyScopes = new Set(['hidden','verified','friends']);
-  const shortLimits = { nickname:20, major:80, year:20, gender:40, studentType:40, dorm:80, mbti:8, zodiac:12, religion:80, hometown:80, city:80, bloodType:8, region:80, workField:80 };
+  const shortLimits = { nickname:20, major:80, year:20, age:20, gender:40, studentType:40, dorm:80, mbti:8, zodiac:12, religion:80, hometown:80, city:80, bloodType:8, region:80, workField:80 };
   const listLimits = { courses:100, clubs:80, availability:100, interests:80, languages:20, personalityTags:60, appearanceTags:60 };
+  const profile = payload.profile || {};
+  const privacyEntries = Object.entries(profile.privacy || {});
   const report = [
-    { condition: 'email_verified claim', result: true },
+    { condition: 'email_verified claim is boolean true', result: claims.email_verified === true },
     { condition: '@g.ncu.edu.tw email regex', result: /^[A-Za-z0-9._%+-]+@g\.ncu\.edu\.tw$/.test(email) },
     { condition: 'bannedEmails document absent', result: true },
     { condition: 'auth.uid equals path uid', result: payload.uid === uid },
     { condition: 'top-level keys hasOnly', result: Object.keys(payload).every((key) => ['uid','email','profile','theme','notifications','completion','discovery','createdAt','lastActiveAt','termsAcceptedAt'].includes(key)) },
-    { condition: 'uid equals document path', result: payload.uid === uid },
+    { condition: 'uid equals path uid', result: payload.uid === uid },
     { condition: 'email equals token email and <=120 chars', result: payload.email === email && payload.email.length <= 120 },
-    { condition: 'profile keys hasOnly', result: Object.keys(payload.profile).every((key) => validProfileKeys.has(key)) },
-    { condition: 'profile string lengths', result: Object.entries(shortLimits).every(([key, max]) => !(key in payload.profile) || (typeof payload.profile[key] === 'string' && payload.profile[key].length <= max)) },
-    { condition: 'profile list lengths', result: Object.entries(listLimits).every(([key, max]) => !(key in payload.profile) || (Array.isArray(payload.profile[key]) && payload.profile[key].length <= max)) },
-    { condition: 'avatar role and background', result: ['cat','dog','bear','rabbit','bat','angel','person','person-alt'].includes(payload.profile.avatar) && /^#[0-9A-Fa-f]{6}$/.test(payload.profile.avatarBg) },
-    { condition: 'privacy keys and values', result: Object.entries(payload.profile.privacy).every(([key, value]) => ['major','year','age','gender','region','studentType','courses','dorm','clubs','availability','mbti','zodiac','interests','languages','personalityTags','appearanceTags','bloodType','religion','workField','city','hometown'].includes(key) && validPrivacyScopes.has(value)) },
+    { condition: 'profile keys hasOnly', result: Object.keys(profile).every((key) => validProfileKeys.has(key)) },
+    ...Object.entries(shortLimits).map(([key, max]) => ({ condition: `profile.${key}: optional string <=${max}`, result: !(key in profile) || (typeof profile[key] === 'string' && profile[key].length <= max) })),
+    ...Object.entries(listLimits).map(([key, max]) => ({ condition: `profile.${key}: optional list <=${max}`, result: !(key in profile) || (Array.isArray(profile[key]) && profile[key].length <= max) })),
+    { condition: 'profile.avatar role and avatarBg hex color', result: ['cat','dog','bear','rabbit','bat','angel','person','person-alt'].includes(profile.avatar) && typeof profile.avatarBg === 'string' && /^#[0-9A-Fa-f]{6}$/.test(profile.avatarBg) },
+    { condition: 'profile.privacy is a map with allowed keys', result: profile.privacy && typeof profile.privacy === 'object' && !Array.isArray(profile.privacy) && privacyEntries.every(([key]) => validPrivacyKeys.has(key)) },
+    { condition: 'profile.privacy values are allowed scopes', result: privacyEntries.every(([, value]) => validPrivacyScopes.has(value)) },
+    { condition: 'profile.theme enum (when present)', result: !('theme' in profile) || ['milk','forest','violet','blue','pink','dark'].includes(profile.theme) },
+    { condition: 'profile version fields are bounded integers', result: (!('onboardingVersion' in profile) || (Number.isInteger(profile.onboardingVersion) && profile.onboardingVersion <= 10)) && (!('privacyDefaultsVersion' in profile) || (Number.isInteger(profile.privacyDefaultsVersion) && profile.privacyDefaultsVersion <= 10)) },
+    { condition: 'profile booleans are booleans', result: (!('onboardingComplete' in profile) || typeof profile.onboardingComplete === 'boolean') && (!('paused' in profile) || typeof profile.paused === 'boolean') },
+    { condition: 'profile custom option maps/lists have allowed shape', result: (!('customLanguageOptions' in profile) || (Array.isArray(profile.customLanguageOptions) && profile.customLanguageOptions.length <= 20)) && (!('tagSubcategories' in profile) || (profile.tagSubcategories && typeof profile.tagSubcategories === 'object' && !Array.isArray(profile.tagSubcategories) && Object.keys(profile.tagSubcategories).length <= 30)) && (!('customTagOptions' in profile) || (profile.customTagOptions && typeof profile.customTagOptions === 'object' && !Array.isArray(profile.customTagOptions) && Object.keys(profile.customTagOptions).length <= 30)) },
     { condition: 'theme enum', result: ['milk','forest','violet','blue','pink','dark'].includes(payload.theme) },
-    { condition: 'notifications booleans', result: ['invitations','messages'].every((key) => typeof payload.notifications[key] === 'boolean') && Object.keys(payload.notifications).length === 2 },
+    { condition: 'notifications exact keys and booleans', result: payload.notifications && Object.keys(payload.notifications).length === 2 && ['invitations','messages'].every((key) => typeof payload.notifications[key] === 'boolean') },
     { condition: 'completion number 0..100', result: typeof payload.completion === 'number' && payload.completion >= 0 && payload.completion <= 100 },
-    { condition: 'discovery lists <=300', result: ['dismissed','skippedToday','notInterested'].every((key) => Array.isArray(payload.discovery[key]) && payload.discovery[key].length <= 300) },
+    { condition: 'discovery exact keys and lists <=300', result: payload.discovery && Object.keys(payload.discovery).every((key) => ['dismissed','skippedToday','notInterested'].includes(key)) && ['dismissed','skippedToday','notInterested'].every((key) => Array.isArray(payload.discovery[key]) && payload.discovery[key].length <= 300) },
     { condition: 'termsAcceptedAt is Timestamp', result: payload.termsAcceptedAt instanceof Timestamp },
-    { condition: 'createdAt and lastActiveAt share serverTimestamp transform', result: payload.createdAt === payload.lastActiveAt }
+    { condition: 'createdAt and lastActiveAt share serverTimestamp transform (emulator checks request.time)', result: payload.createdAt === payload.lastActiveAt }
   ];
   console.table(report);
   return report;
@@ -69,9 +78,17 @@ test('actual first-login users create succeeds with the production document buil
   const db = testEnv.authenticatedContext(uid, { email, email_verified: true }).firestore();
   const payload = firstLoginPayload(uid, email);
 
-  const report = reportCreateInputs(uid, email, payload);
+  const report = reportCreateInputs(uid, email, payload, { email_verified: true });
+  console.log('Full synthetic first-login payload from the production builder (no password):');
+  console.dir(payload, { depth: 10 });
   assert.ok(report.every((item) => item.result), 'all client-verifiable create predicates should pass before emulator request');
-  await assertSucceeds(setDoc(doc(db, 'users', uid), payload, { merge: true }));
+  try {
+    await assertSucceeds(setDoc(doc(db, 'users', uid), payload, { merge: true }));
+  } catch (error) {
+    productionCreateError = error;
+    console.error('Production users/create failed in emulator; running staged rule isolation next.', error);
+    throw error;
+  }
   const saved = await assertSucceeds(getDoc(doc(db, 'users', uid)));
   assert.equal(saved.exists(), true);
   assert.equal(saved.data().uid, uid);
@@ -79,6 +96,50 @@ test('actual first-login users create succeeds with the production document buil
   assert.equal(saved.data().termsAcceptedAt instanceof Timestamp, true);
   assert.equal(saved.data().createdAt instanceof Timestamp, true);
   assert.equal(saved.data().lastActiveAt instanceof Timestamp, true);
+});
+
+test('if production create is denied, progressively isolates the users create condition in Rules Emulator', async () => {
+  if (!productionCreateError) {
+    console.log('Staged isolation skipped: the exact production create rule accepted the builder payload.');
+    return;
+  }
+
+  const sourceRule = /allow create: if isOwner\(uid\) && validPrivateUser\(request\.resource\.data, uid\)\s*&& request\.resource\.data\.createdAt == request\.time\s*&& request\.resource\.data\.lastActiveAt == request\.time;/;
+  const stages = [
+    ['owner gate only (auth, verified school email, not banned, same uid)', 'allow create: if isOwner(uid);'],
+    ['owner gate + complete validPrivateUser schema', 'allow create: if isOwner(uid) && validPrivateUser(request.resource.data, uid);'],
+    ['schema + createdAt == request.time', 'allow create: if isOwner(uid) && validPrivateUser(request.resource.data, uid) && request.resource.data.createdAt == request.time;'],
+    ['full create rule + lastActiveAt == request.time', 'allow create: if isOwner(uid) && validPrivateUser(request.resource.data, uid) && request.resource.data.createdAt == request.time && request.resource.data.lastActiveAt == request.time;']
+  ];
+  const results = [];
+
+  for (let index = 0; index < stages.length; index += 1) {
+    const [condition, replacement] = stages[index];
+    assert.match(rules, sourceRule, 'users create rule changed; update the staged diagnostic replacement before relying on it');
+    const variantRules = rules.replace(sourceRule, replacement);
+    const variantProjectId = `${projectId}-isolate-${index}`;
+    const variantEnv = await initializeTestEnvironment({ projectId: variantProjectId, firestore: { rules: variantRules } });
+    const uid = `isolation-user-${index}`;
+    const email = `isolation${index}@g.ncu.edu.tw`;
+    const db = variantEnv.authenticatedContext(uid, { email, email_verified: true }).firestore();
+    const payload = firstLoginPayload(uid, email);
+    let accepted = false;
+    let errorText = '';
+    try {
+      await setDoc(doc(db, 'users', uid), payload, { merge: true });
+      accepted = true;
+    } catch (error) {
+      errorText = `${error.code || 'unknown'}: ${error.message}`;
+    } finally {
+      await variantEnv.cleanup();
+    }
+    results.push({ condition, result: accepted ? 'PASS' : 'DENIED', error: errorText });
+    if (!accepted) break;
+  }
+
+  console.table(results);
+  console.log('Staged create condition results:', JSON.stringify(results, null, 2));
+  assert.ok(results.length > 0, 'staged Rules Emulator isolation should run after a denied production create');
 });
 
 test('users create rejects the exact first-login document when a required create condition is invalid', async () => {
