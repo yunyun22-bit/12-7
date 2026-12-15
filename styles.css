@@ -1549,4 +1549,14 @@ html[data-theme="dark"] .search-match-highlight{background:#74602c;color:#fff1b7
   .main-area:has(.explore-grid) .featured-heading-copy .explore-name-title h2{flex:1 1 auto;min-width:0;max-width:none;margin:0;font-size:.98rem;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal}
   .main-area:has(.explore-grid) .featured-heading-copy .explore-name-title>.badge{flex:0 1 auto;min-width:0;max-width:92px;padding:3px 6px;font-size:.55rem;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .main-area:has(.explore-grid) .featured-heading-copy .explore-verified-badge{flex:0 0 auto;max-width:70px}
+  .profile-completion-card{order:1}
+  .personal-setting-list{order:2}
+}
+
+@media(min-width:781px){
+  .main-area:has(.explore-grid)>.page-content{display:flex;flex-direction:column}
+  .main-area:has(.explore-grid) .explore-page-heading{order:0}
+  .main-area:has(.explore-grid) .notice-banner{order:1}
+  .main-area:has(.explore-grid) .explore-grid{order:2}
+  .main-area:has(.explore-grid) .explore-notifications{order:3;margin:8px auto 0}
 }

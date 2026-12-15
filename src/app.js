@@ -630,7 +630,7 @@ function toast(message, kind = 'success') {
   }, 2000);
 }
 
-const brandElement = () => '<span class="brand-wordmark" role="img" aria-label="NiceCU"><span aria-hidden="true">N<span class="brand-i"><i class="brand-i-stem"></i><i class="brand-i-dot"></i></span>ceCU</span></span>';
+const brandElement = () => '<span class="brand-wordmark" role="img" aria-label="NiceCU"><span aria-hidden="true">NiceCU</span></span>';
 const navigationIcons = {
   explore: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.8 10l6.7 2-6.7 2-1.8 6.5L10.2 14l-6.7-2 6.7-2L12 3.5Z"/><path d="m18.2 3 .6 2.2L21 6l-2.2.7-.6 2.1-.7-2.1-2.1-.7 2.1-.8.7-2.2Z"/></svg>',
   search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>',
@@ -912,13 +912,13 @@ function renderExploreBackground(person) {
 
 function renderExploreCardMetadata(person) {
   const academic = [['major','科系',person.major],['year','年級',person.year],['gender','性別',person.gender]]
-    .filter(([key, , value]) => isExploreFieldPublic(person, key) && value);
-  const details = [['zodiac','星座'],['religion','宗教'],['hometown','家鄉'],['mbti','MBTI'],['languages','語言'],['dorm','宿舍'],['courses','修課']]
+    .filter(([key, , value]) => isExploreFieldPublic(person, key) && value && !(key === 'gender' && value === '自我描述'));
+  const details = [['zodiac','星座'],['religion','宗教'],['hometown','家鄉'],['mbti','MBTI'],['languages','語言']]
     .filter(([key]) => isExploreFieldPublic(person, key) && (Array.isArray(person[key]) ? person[key].length : person[key]) && !(key === 'religion' && person.religion === '不公開'))
     .map(([key, label]) => {
       const raw = Array.isArray(person[key]) ? person[key] : [person[key]];
-      const value = key === 'courses' ? `${raw.length} 門` : key === 'languages' ? raw.slice(0, 2).join('、') + (raw.length > 2 ? ` +${raw.length - 2}` : '') : raw.join('、');
-      const fullValue = key === 'courses' ? raw.map(normalizeCourseTitle).join('、') : raw.join('、');
+      const value = key === 'religion' && raw.includes('其他') ? '其他宗教' : key === 'languages' ? raw.slice(0, 2).join('、') + (raw.length > 2 ? ` +${raw.length - 2}` : '') : raw.join('、');
+      const fullValue = value;
       return { label, value, fullValue };
     });
   const lineOne = academic.map(([, label, value]) => `<span aria-label="${label}：${esc(value)}">${esc(value)}</span>`).join('<i aria-hidden="true">·</i>');
