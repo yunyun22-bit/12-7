@@ -3,7 +3,9 @@ export { firebaseAppCheckSiteKey };
 
 export const schoolEmailPattern = /^[^\s@]+@g\.ncu\.edu\.tw$/i;
 export const firebaseSetupError = 'Firebase 設定尚未完成；目前仍使用示範模式。';
-export const firebaseConfigured = hasFirebaseConfig() && Boolean(firebaseAppCheckSiteKey.trim());
+// App Check is optional during initial Firebase rollout. When a site key is
+// available it is initialized; its absence must not force demo mode.
+export const firebaseConfigured = hasFirebaseConfig();
 export let firebaseEnabled = false;
 export let firebaseInitError = '';
 export let firebaseClient = null;
@@ -12,17 +14,18 @@ if (firebaseConfigured) {
  try {
   const version = '11.10.0';
   const base = `https://www.gstatic.com/firebasejs/${version}`;
-  const [appSdk, authSdk, firestoreSdk, appCheckSdk] = await Promise.all([
+  const sdkPromises = [
     import(`${base}/firebase-app.js`),
     import(`${base}/firebase-auth.js`),
-    import(`${base}/firebase-firestore.js`),
-    import(`${base}/firebase-app-check.js`)
-  ]);
+    import(`${base}/firebase-firestore.js`)
+  ];
+  if (firebaseAppCheckSiteKey.trim()) sdkPromises.push(import(`${base}/firebase-app-check.js`));
+  const [appSdk, authSdk, firestoreSdk, appCheckSdk] = await Promise.all(sdkPromises);
   const app = appSdk.initializeApp(firebaseConfig);
   const auth = authSdk.getAuth(app);
   const db = firestoreSdk.getFirestore(app);
   let appCheck = null;
-  if (firebaseAppCheckSiteKey) {
+  if (firebaseAppCheckSiteKey.trim()) {
     appCheck = appCheckSdk.initializeAppCheck(app, {
       provider: new appCheckSdk.ReCaptchaV3Provider(firebaseAppCheckSiteKey),
       isTokenAutoRefreshEnabled: true

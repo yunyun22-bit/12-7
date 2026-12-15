@@ -1,5 +1,5 @@
 import { initialState } from './mock-data.js?v=nicecu-firebase-prototype-20261215';
-import { firebaseAppCheckSiteKey, firebaseConfigured, firebaseEnabled, firebaseInitError } from '../firebase/firebase-client.js';
+import { firebaseConfigured, firebaseEnabled, firebaseInitError } from '../firebase/firebase-client.js';
 import { hasFirebaseConfig } from '../../firebase-config.js';
 
 export class MockRepository {
@@ -40,8 +40,6 @@ if (firebaseEnabled) {
   }
 } else if (firebaseConfigured && firebaseInitError) {
   firebaseNotice = 'Firebase SDK 無法載入；目前使用示範模式。';
-} else if (hasFirebaseConfig() && !firebaseAppCheckSiteKey.trim()) {
-  firebaseNotice = 'Firebase App Check 尚未設定；目前仍使用示範模式。';
 }
 
 export const repository = repositoryInstance;

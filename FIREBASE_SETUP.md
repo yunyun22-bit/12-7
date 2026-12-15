@@ -1,6 +1,6 @@
 # NiceCU Firebase 設定（Spark）
 
-目前 `firebase-config.js` 仍是空白設定，因此網站保持現有示範登入與模擬資料，不會連線 Firebase。設定完成前先不要填佔位字。
+`firebase-config.js` 已填入 NiceCU Web App config，網站會啟用 Firebase Authentication 與 Firestore。若 Firebase SDK 載入失敗，仍會退回示範模式。App Check site key 目前留空，因此 App Check 尚未啟用。
 
 ## Firebase 主控台逐步設定
 
@@ -10,8 +10,8 @@
 4. **建構 → Firestore Database → 建立資料庫**，選正式（Production）模式並選擇使用者主要所在區域。區域建立後不能變更。
 5. Firestore → **規則**，將本專案根目錄 [firestore.rules](./firestore.rules) 全文貼入並按 **發布**。規則會檢查登入、已驗證的 `@g.ncu.edu.tw` 信箱及 `bannedEmails/{email}` 是否存在；前端不會讀取停權名單。一般使用者不能讀寫 `bannedEmails`；文件 ID 使用小寫學校信箱。
 6. 專案設定（齒輪）→ **一般 → 您的應用程式 → 新增應用程式 → Web**。註冊 Web App 後複製 Firebase SDK config。將 `apiKey`、`authDomain`、`projectId`、`storageBucket`、`messagingSenderId`、`appId` 分別貼到根目錄 [firebase-config.js](./firebase-config.js#L4-L11) 相同欄位的引號內。這是前端公開設定，不要貼服務帳號金鑰、私鑰或密碼。
-7. **App Check → Apps → Web app → Register**，選 reCAPTCHA v3。reCAPTCHA 管理頁允許網域填 `yunyun22-bit.github.io`，把產生的 **site key** 貼到 [firebase-config.js](./firebase-config.js#L13-L14) 的 `firebaseAppCheckSiteKey`。App Check 註冊後，先確認有效請求，再到 Firestore 的 App Check 頁面啟用 enforcement。
-8. 回到網站強制重新整理。只有 config 與 App Check site key 都填好且 SDK 載入成功時，網站才切換 Firebase；否則仍留在示範模式。Firebase Authentication 的驗證信寄送量受免費方案限制，請先確認 Firebase Console 顯示的當期額度。
+7. **App Check → Apps → Web app → Register**，選 reCAPTCHA v3。reCAPTCHA 管理頁允許網域填 `yunyun22-bit.github.io`，之後把產生的 **site key** 貼到 [firebase-config.js](./firebase-config.js#L13-L14) 的 `firebaseAppCheckSiteKey`。App Check 註冊後，先確認有效請求，再到 Firestore 的 App Check 頁面啟用 enforcement。site key 留空時 Firebase 仍會啟動，但不會初始化 App Check。
+8. 回到網站強制重新整理。有效 config 且 SDK 載入成功時網站會切換 Firebase；若 config 缺漏或初始化失敗，仍留在示範模式。Firebase Authentication 的驗證信寄送量受免費方案限制，請先確認 Firebase Console 顯示的當期額度。
 
 ## 資料模型
 
@@ -27,7 +27,7 @@ GitHub Pages 不需要 Firebase Hosting。此原型不使用 Cloud Functions、C
 
 ## 尚待主控台完成
 
-- 建立 Firebase 專案、啟用 Email/Password、建立 Firestore、部署安全規則。
-- 註冊 Web App 並貼入 config；註冊 App Check reCAPTCHA v3 並貼入 site key。
+- 專案、Email/Password、正式 Firestore 與安全規則已由使用者完成設定。
+- App Check reCAPTCHA v3 site key 尚未提供；填入前不會啟用 App Check，請在啟用 enforcement 前先補上 site key。
 - 用兩個已驗證學校信箱實際驗收邀請、聊天、活動和封鎖流程；本機沒有 Firebase Emulator 設定，Rules 尚待在 Firebase 主控台／Emulator 驗證後再公開使用。
 - Spark 純前端無法安全執行完整的跨文件級聯刪除：刪除帳號會刪除本人文件、邀請、封鎖資料、本人訊息和聊天索引；聊天中由對方送出的訊息及活動子集合需要有管理權限的清理流程。若要完整遞迴刪除，需可信任後端或逐筆由管理員清理；本次架構不使用 Cloud Functions。
