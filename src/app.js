@@ -921,8 +921,8 @@ function renderExploreCardMetadata(person) {
       const fullValue = key === 'courses' ? raw.map(normalizeCourseTitle).join('、') : raw.join('、');
       return { label, value, fullValue };
     });
-  const lineOne = academic.map(([key, label, value]) => `<span aria-label="${label}：${esc(value)}">${label} ${esc(value)}</span>`).join('<i aria-hidden="true">·</i>');
-  const lineTwo = details.map(({ label, value, fullValue }) => `<span aria-label="${label}：${esc(fullValue)}" title="${label}：${esc(fullValue)}">${label} ${esc(value)}</span>`).join('<i aria-hidden="true">·</i>');
+  const lineOne = academic.map(([, label, value]) => `<span aria-label="${label}：${esc(value)}">${esc(value)}</span>`).join('<i aria-hidden="true">·</i>');
+  const lineTwo = details.map(({ label, value, fullValue }) => `<span aria-label="${label}：${esc(fullValue)}" title="${label}：${esc(fullValue)}">${esc(value)}</span>`).join('<i aria-hidden="true">·</i>');
   return lineOne || lineTwo ? `<div class="explore-metadata" aria-label="公開的基本資料">${lineOne ? `<div class="explore-metadata-line explore-metadata-primary">${lineOne}</div>` : ''}${lineTwo ? `<div class="explore-metadata-line explore-metadata-secondary">${lineTwo}</div>` : ''}</div>` : '';
 }
 

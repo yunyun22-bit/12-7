@@ -1505,3 +1505,33 @@ html[data-theme="dark"] .search-match-highlight{background:#74602c;color:#fff1b7
   .main-area:has(.explore-grid) .card-actions .btn{min-height:38px;padding:7px 9px;font-size:.78rem}
   .main-area:has(.explore-grid) .explore-empty-state+.explore-notifications{position:static;transform:none;width:100%;margin:0}
 }
+
+/* Round thirteen: use natural flow for explore content and place the personal summary first. */
+.explore-metadata-primary,.explore-metadata-secondary{font-size:.7rem;font-weight:650;color:var(--ink)}
+.explore-metadata-secondary{max-height:none;overflow:visible}
+
+@media(max-width:780px){
+  .personal-layout{display:flex;flex-direction:column;gap:12px}
+  .personal-main,.personal-side{display:contents}
+  .profile-summary{order:0;width:100%;max-width:none;margin:0}
+  .personal-setting-list{order:1}
+  .profile-completion-card{order:2}
+  .safety-settings{display:none}
+
+  .app-shell:has(.explore-grid){height:auto;min-height:100dvh;overflow:visible}
+  .main-area:has(.explore-grid){display:block;height:auto;min-height:calc(100dvh - 64px - env(safe-area-inset-bottom));overflow:visible}
+  .main-area:has(.explore-grid)>.page-content{display:flex;height:auto;min-height:calc(100dvh - 124px - env(safe-area-inset-bottom));overflow:visible;padding:8px 12px calc(82px + env(safe-area-inset-bottom));gap:7px}
+  .main-area:has(.explore-grid) .explore-grid{display:block;flex:none;height:auto!important;min-height:0;overflow:visible}
+  .main-area:has(.explore-grid) .featured-card{display:flex;flex:none;height:auto;max-height:none;min-height:0;overflow:visible;padding:8px}
+  .main-area:has(.explore-grid) .featured-body{display:flex;flex:none;flex-direction:column;align-items:stretch;gap:5px;height:auto;min-height:0;overflow:visible;padding:5px 2px 2px}
+  .main-area:has(.explore-grid) .featured-body>.explore-metadata{display:grid!important;flex:none;gap:3px;overflow:visible}
+  .main-area:has(.explore-grid) .explore-metadata-primary,.main-area:has(.explore-grid) .explore-metadata-secondary{font-size:.64rem;font-weight:650;line-height:1.25;color:var(--ink);max-height:none;overflow:visible}
+  .main-area:has(.explore-grid) .explore-metadata-line{flex-wrap:wrap;overflow:visible}
+  .main-area:has(.explore-grid) .explore-metadata-line>span{flex:0 1 auto;overflow:visible;text-overflow:clip;white-space:normal}
+  .main-area:has(.explore-grid) .explore-common-points,.main-area:has(.explore-grid) .explore-common-points.is-empty{flex:none;max-height:none;overflow:visible;margin:0;padding:5px 0 2px}
+  .main-area:has(.explore-grid) .explore-common-points.is-empty p{font-size:.62rem;line-height:1.35;overflow:visible;display:block;-webkit-line-clamp:unset;-webkit-box-orient:initial}
+  .main-area:has(.explore-grid) .explore-tags{flex:none;min-height:0;height:auto;overflow:visible;margin:0;padding:0;gap:3px}
+  .main-area:has(.explore-grid) .explore-tag-group{height:auto;max-height:none;overflow:visible;padding:1px 0}
+  .main-area:has(.explore-grid) .explore-tag-group>div,.main-area:has(.explore-grid) .explore-tag-group.is-expanded>div{max-height:none;overflow:visible;flex-wrap:wrap}
+  .main-area:has(.explore-grid) .card-actions{position:static;flex:none;margin:2px 0 0;padding:4px 0 0}
+}
