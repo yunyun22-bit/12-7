@@ -1535,3 +1535,18 @@ html[data-theme="dark"] .search-match-highlight{background:#74602c;color:#fff1b7
   .main-area:has(.explore-grid) .explore-tag-group>div,.main-area:has(.explore-grid) .explore-tag-group.is-expanded>div{max-height:none;overflow:visible;flex-wrap:wrap}
   .main-area:has(.explore-grid) .card-actions{position:static;flex:none;margin:2px 0 0;padding:4px 0 0}
 }
+
+/* Mobile only: align the skip notice and explore-card heading without overlays. */
+@media(max-width:780px){
+  .main-area:has(.explore-grid) .explore-notifications{width:100%;margin:0;gap:4px}
+  .main-area:has(.explore-grid) .skip-undo-banner{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:38px;height:auto;margin:0;padding:5px 10px;border:1px solid #d9e8dc;border-radius:11px;background:#f1f7f1;color:#355b43;box-shadow:none;font-size:.72rem;line-height:1.2;text-align:left}
+  .main-area:has(.explore-grid) .skip-undo-banner>span{flex:1 1 auto;min-width:0;text-align:left}
+  .main-area:has(.explore-grid) .skip-undo-banner>button{flex:0 0 auto;min-width:58px;min-height:30px;margin:0;padding:4px 10px;border:0;border-radius:8px;background:#dcecdf;color:#1d5b45;font-size:.72rem;line-height:1.1;font-weight:750;white-space:nowrap}
+  .main-area:has(.explore-grid) .featured-card>.featured-art{align-items:center;gap:7px;padding:4px 42px 4px 4px}
+  .main-area:has(.explore-grid) .featured-card>.featured-art .featured-avatar{flex:0 0 50px;width:50px;height:50px;font-size:2.4rem}
+  .main-area:has(.explore-grid) .featured-heading-copy{display:flex;flex:1 1 auto;align-items:center;min-width:0;width:auto}
+  .main-area:has(.explore-grid) .featured-heading-copy .explore-name-title{display:flex;flex:1 1 auto;flex-wrap:nowrap;align-items:center;gap:5px;width:100%;min-width:0}
+  .main-area:has(.explore-grid) .featured-heading-copy .explore-name-title h2{flex:1 1 auto;min-width:0;max-width:none;margin:0;font-size:.98rem;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal}
+  .main-area:has(.explore-grid) .featured-heading-copy .explore-name-title>.badge{flex:0 1 auto;min-width:0;max-width:92px;padding:3px 6px;font-size:.55rem;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .main-area:has(.explore-grid) .featured-heading-copy .explore-verified-badge{flex:0 0 auto;max-width:70px}
+}
