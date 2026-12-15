@@ -9,7 +9,7 @@ const dormOptions = [['女14舍','女14舍'],['國際學舍','國際學舍'],['�
 const dormGroups = { '中央宿舍': dormOptions.filter(([value]) => value !== '外宿').map(([value]) => value), '其他住宿': ['外宿'] };
 const app = document.querySelector('#app');
 const toastRoot = document.querySelector('#toast-root');
-const APP_VERSION = '1.1.1';
+const APP_VERSION = '1.1.2';
 const SEARCH_PAGE_SIZE = 24;
 let searchResultsVisible = SEARCH_PAGE_SIZE;
 let loadingSearchMore = false;
@@ -789,7 +789,8 @@ function shell(content, active) {
     : active === 'personal' && personalSettingSection
       ? `<div class="topbar-subpage"><button class="topbar-back" type="button" data-action="back-personal-setting" aria-label="返回個人設定">${navigationIcons.back}</button><strong>${personalTitle}</strong></div>`
       : brandLink('topbar-brand');
-  return `<div class="app-shell ${active === 'personal' ? 'personal-view' : ''}"><aside class="sidebar">${brandLink('sidebar-brand')}<nav class="side-nav">${navItem('explore', '探索', 'explore', active, unreadInvites)}${navItem('search', '搜尋', 'search', active)}${navItem('activities', '揪團', 'activities', active)}${navItem('messages', '訊息', 'messages', active, unread)}${navItem('personal', '個人', 'personal', active)}</nav></aside><main class="main-area"><header class="topbar">${topbarStart}<div class="top-actions">${inviteButton}</div></header><section class="page-content">${content}</section><footer class="app-footer"><span>所有人物與內容均為虛構資料</span><nav aria-label="政策文件"><a href="./privacy-policy.html">隱私政策</a><a href="./terms-of-service.html">使用條款</a></nav><span class="app-version">v${APP_VERSION}</span></footer></main><nav class="mobile-nav">${navItem('explore', '探索', 'explore', active, unreadInvites)}${navItem('search', '搜尋', 'search', active)}${navItem('activities', '揪團', 'activities', active)}${navItem('messages', '訊息', 'messages', active, unread)}${navItem('personal', '個人', 'personal', active)}</nav><div id="modal-root"></div></div>`;
+  const dataWarning = (state.firebaseWarnings || []).length ? `<div class="privacy-callout firebase-optional-warning" role="status"><strong>部分資料暫時無法讀取</strong><p>${(state.firebaseWarnings || []).map((warning) => `${esc(warning.path)}（${esc(warning.code)}）`).join('<br>')}</p><small>登入仍可使用，對應清單可能暫時顯示為空白。</small></div>` : '';
+  return `<div class="app-shell ${active === 'personal' ? 'personal-view' : ''}"><aside class="sidebar">${brandLink('sidebar-brand')}<nav class="side-nav">${navItem('explore', '探索', 'explore', active, unreadInvites)}${navItem('search', '搜尋', 'search', active)}${navItem('activities', '揪團', 'activities', active)}${navItem('messages', '訊息', 'messages', active, unread)}${navItem('personal', '個人', 'personal', active)}</nav></aside><main class="main-area"><header class="topbar">${topbarStart}<div class="top-actions">${inviteButton}</div></header>${dataWarning}<section class="page-content">${content}</section><footer class="app-footer"><span>所有人物與內容均為虛構資料</span><nav aria-label="政策文件"><a href="./privacy-policy.html">隱私政策</a><a href="./terms-of-service.html">使用條款</a></nav><span class="app-version">v${APP_VERSION}</span></footer></main><nav class="mobile-nav">${navItem('explore', '探索', 'explore', active, unreadInvites)}${navItem('search', '搜尋', 'search', active)}${navItem('activities', '揪團', 'activities', active)}${navItem('messages', '訊息', 'messages', active, unread)}${navItem('personal', '個人', 'personal', active)}</nav><div id="modal-root"></div></div>`;
 }
 
 function isPeerFieldPublic(person, key) { return person.privacy?.[key] !== 'hidden'; }

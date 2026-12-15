@@ -307,7 +307,13 @@ service cloud.firestore {
       allow delete: if isOwner(uid);
     }
     match /invitations/{id} {
-      allow get, list: if canUseApp() && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      // A direct get of a deterministic pair ID must be able to return
+      // nonexistence. Existing documents remain readable only by participants.
+      allow get: if canUseApp() && (resource == null
+        || resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      // Firestore rules are not filters. The caller must constrain each query
+      // by fromUid or toUid so every possible result is owned by that user.
+      allow list: if canUseApp() && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
       allow create: if canUseApp() && validInvitation(request.resource.data, id)
         && request.resource.data.fromUid == request.auth.uid && request.resource.data.status == 'pending'
         && request.resource.data.recipientRead == false

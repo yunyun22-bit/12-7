@@ -135,6 +135,7 @@ export class FirebaseRepository {
     this.state.firebaseError = '';
     this.state.firebaseErrorCode = '';
     this.state.firebaseErrorPath = '';
+    this.state.firebaseWarnings = [];
     if (!schoolEmailPattern.test(email)) {
       await authSdk.signOut(auth);
       this.reportError(new Error('請只使用 @g.ncu.edu.tw 學校信箱。'));
@@ -159,6 +160,7 @@ export class FirebaseRepository {
       }
 
       this.state.firebaseStatus = 'loading';
+      this.state.firebaseWarnings = [];
       emit('firebaseauthchange');
       // A verification link can update emailVerified after the current ID token
       // was issued. Refresh so Rules sees email_verified=true on first access.
@@ -178,9 +180,9 @@ export class FirebaseRepository {
       initializationStep = `blocks/${user.uid}（讀取）`;
       await this.loadBlocks();
       initializationStep = 'invitations/*（送出／收到邀請查詢）';
-      await this.loadInvitations();
+      await this.loadInvitations({ optional: true });
       initializationStep = 'chats/*（好友聊天查詢與 friendProfiles 讀取）';
-      await this.loadChats();
+      await this.loadChats({ optional: true });
       this.watchGlobalCollections();
       this.state.firebaseStatus = 'ready';
       this.state.firebaseError = '';
@@ -370,20 +372,45 @@ export class FirebaseRepository {
     emit();
   }
 
-  async loadInvitations() {
+  async loadInvitations({ optional = false } = {}) {
     const invitations = collection(db, 'invitations');
-    const [sent, received] = await Promise.all([
-      firestoreRequest('invitations/*（送出邀請查詢）', () => getDocs(query(invitations, where('fromUid', '==', this.user.uid), limit(100)))),
-      firestoreRequest('invitations/*（收到邀請查詢）', () => getDocs(query(invitations, where('toUid', '==', this.user.uid), limit(100))))
-    ]);
-    this.applyInvitationSnapshot('sent', sent);
-    this.applyInvitationSnapshot('received', received);
+    const reads = [
+      ['sent', 'invitations/*（送出邀請查詢）', query(invitations, where('fromUid', '==', this.user.uid), limit(100))],
+      ['received', 'invitations/*（收到邀請查詢）', query(invitations, where('toUid', '==', this.user.uid), limit(100))]
+    ];
+    const results = await Promise.all(reads.map(async ([direction, path, q]) => {
+      try {
+        return { direction, snapshot: await firestoreRequest(path, () => getDocs(q)) };
+      } catch (error) {
+        if (!optional) throw error;
+        this.applyInvitationSnapshot(direction, { docs: [] });
+        this.reportOptionalError(error, path);
+        return null;
+      }
+    }));
+    for (const result of results) if (result) this.applyInvitationSnapshot(result.direction, result.snapshot);
   }
 
-  async loadChats() {
+  async loadChats({ optional = false } = {}) {
     const chats = query(collection(db, 'chats'), where('participants', 'array-contains', this.user.uid), limit(50));
-    const snapshot = await firestoreRequest('chats/*（好友聊天查詢）', () => getDocs(chats));
-    await this.applyChatSnapshot(snapshot);
+    try {
+      const snapshot = await firestoreRequest('chats/*（好友聊天查詢）', () => getDocs(chats));
+      await this.applyChatSnapshot(snapshot);
+    } catch (error) {
+      if (!optional) throw error;
+      this.state.friends = this.state.friends.filter((friend) => friend.isMock);
+      this.reportOptionalError(error, 'chats/*（好友聊天查詢）');
+    }
+  }
+
+  reportOptionalError(error, path) {
+    const message = firebaseErrorMessage(error);
+    const code = String(error?.code || 'unknown');
+    console.warn('[NiceCU Firebase] optional collection unavailable', { code, path, message: error?.message || message });
+    this.state.firebaseWarnings ||= [];
+    this.state.firebaseWarnings = [...this.state.firebaseWarnings.filter((warning) => warning.path !== path), { code, path, message }];
+    emit('firebasewarning', { message, code, path });
+    emit();
   }
 
   watchGlobalCollections() {
@@ -391,9 +418,11 @@ export class FirebaseRepository {
     for (const [direction, q] of [
       ['sent', query(invitations, where('fromUid', '==', this.user.uid), limit(100))],
       ['received', query(invitations, where('toUid', '==', this.user.uid), limit(100))]
-    ]) this.globalUnsubscribes.push(onSnapshot(q, (snapshot) => this.applyInvitationSnapshot(direction, snapshot), (error) => this.reportError(error, `invitations/*（${direction === 'sent' ? '送出' : '收到'}即時監聽）`)));
+    ]) this.globalUnsubscribes.push(onSnapshot(q, (snapshot) => this.applyInvitationSnapshot(direction, snapshot), (error) => this.reportOptionalError(error, `invitations/*（${direction === 'sent' ? '送出' : '收到'}即時監聽）`)));
     const chats = query(collection(db, 'chats'), where('participants', 'array-contains', this.user.uid), limit(50));
-    this.globalUnsubscribes.push(onSnapshot(chats, (snapshot) => this.applyChatSnapshot(snapshot), (error) => this.reportError(error, 'chats/*（聊天即時監聽）')));
+    this.globalUnsubscribes.push(onSnapshot(chats, (snapshot) => {
+      this.applyChatSnapshot(snapshot).catch((error) => this.reportOptionalError(error, 'chats/*（聊天資料降級載入）'));
+    }, (error) => this.reportOptionalError(error, 'chats/*（聊天即時監聽）')));
   }
 
   async applyChatSnapshot(snapshot) {
@@ -403,8 +432,13 @@ export class FirebaseRepository {
       if (!peerUid) return null;
       let peer = this.state.candidates.find((person) => person.uid === peerUid || person.id === peerUid);
       if (!peer) peer = mapProfileDoc(await firestoreRequest(`publicProfiles/${peerUid}（聊天對象資料讀取）`, () => getDoc(doc(db, 'publicProfiles', peerUid))));
-      const privatePeer = await firestoreRequest(`friendProfiles/${peerUid}（好友資料讀取）`, () => getDoc(doc(db, 'friendProfiles', peerUid)));
-      if (privatePeer.exists()) peer = { ...(peer || {}), ...privatePeer.data(), id: peerUid, uid: peerUid, isMock: false };
+      let privatePeer;
+      try {
+        privatePeer = await firestoreRequest(`friendProfiles/${peerUid}（好友資料讀取）`, () => getDoc(doc(db, 'friendProfiles', peerUid)));
+      } catch (error) {
+        this.reportOptionalError(error, `friendProfiles/${peerUid}（好友資料讀取）`);
+      }
+      if (privatePeer?.exists()) peer = { ...(peer || {}), ...privatePeer.data(), id: peerUid, uid: peerUid, isMock: false };
       if (peer && !this.state.candidates.some((person) => person.id === peerUid)) this.state.candidates.push({ ...migrateProfileTags(peer), id: peerUid, uid: peerUid, lastActiveAt: toIso(peer.lastActiveAt) });
       const friend = {
         id: chatDoc.id, chatId: chatDoc.id, peerUid, personId: peerUid,
@@ -596,7 +630,15 @@ export class FirebaseRepository {
       const status = ({ pending: 'pending', accepted: 'accepted', cancelled: 'withdrawn', declined: 'skipped' })[invite.status] || invite.status;
       const inviteRef = doc(db, 'invitations', pairId(fromUid, toUid));
       const path = `invitations/${pairId(fromUid, toUid)}`;
-      const existing = await firestoreRequest(`${path}（邀請狀態讀取）`, () => getDoc(inviteRef));
+      let existing;
+      try {
+        existing = await firestoreRequest(`${path}（邀請狀態讀取）`, () => getDoc(inviteRef));
+      } catch (error) {
+        // A failed status lookup must never turn into an unconditional write.
+        // Surface it as a local warning and leave other persisted collections usable.
+        this.reportOptionalError(error, `${path}（邀請狀態讀取）`);
+        continue;
+      }
       const previous = existing.data();
       if (previous?.status === 'pending' && (previous.fromUid !== fromUid || previous.toUid !== toUid)) continue;
       const recipientRead = incoming ? Boolean(invite.read) : Boolean(previous?.recipientRead);

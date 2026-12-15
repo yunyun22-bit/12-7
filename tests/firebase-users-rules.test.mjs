@@ -155,9 +155,12 @@ test('startup failures retain a collection-level stage and the deployed client c
   assert.match(repositorySource, /initializationStep = `users\/\$\{user\.uid\}（讀取）`/);
   assert.match(repositorySource, /initializationStep = 'publicProfiles\/\*（探索查詢）'/);
   assert.match(repositorySource, /initializationStep = `blocks\/\$\{user\.uid\}（讀取）`/);
+  assert.match(repositorySource, /await this\.loadInvitations\(\{ optional: true \}\)/);
+  assert.match(repositorySource, /this\.applyInvitationSnapshot\(direction, \{ docs: \[\] \}\)/);
+  assert.match(repositorySource, /if \(!person \|\| person\.isMock/);
   assert.match(repositorySource, /error\.firebasePath \|\|= initializationStep/);
-  assert.match(indexSource, /nicecu-v1-1-1-firebase-path/);
-  assert.match(appSource, /const APP_VERSION = '1\.1\.1'/);
+  assert.match(indexSource, /nicecu-v1-1-2-invitation-fallback/);
+  assert.match(appSource, /const APP_VERSION = '1\.1\.2'/);
 });
 
 test('verification email send and resend use the deployed page as an authorized continue URL', () => {

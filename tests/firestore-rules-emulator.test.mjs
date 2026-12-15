@@ -221,6 +221,8 @@ test('first-login initialization writes users, publicProfiles, friendProfiles an
   await assertInitSucceeds('groups collection query', getDocs(query(collection(db, 'groups'), orderBy('startsAt'), limit(24))));
   await assertInitSucceeds('outgoing invitations query', getDocs(query(collection(db, 'invitations'), where('fromUid', '==', uid), limit(100))));
   await assertInitSucceeds('incoming invitations query', getDocs(query(collection(db, 'invitations'), where('toUid', '==', uid), limit(100))));
+  await assertFails(getDocs(query(collection(db, 'invitations'), limit(100))));
+  await assertInitSucceeds('missing deterministic invitation document is readable as absent', getDoc(doc(db, 'invitations', `${uid}__unmatched-peer`)));
   await assertInitSucceeds('chats collection query', getDocs(query(collection(db, 'chats'), where('participants', 'array-contains', uid), limit(50))));
 
   await assertInitSucceeds('users/{uid} create', setDoc(doc(db, 'users', uid), userPayload, { merge: true }));
