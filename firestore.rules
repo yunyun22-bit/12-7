@@ -296,10 +296,13 @@ service cloud.firestore {
       allow create: if isOwner(uid) && validPrivateUser(request.resource.data, uid)
         && request.resource.data.createdAt == request.time
         && request.resource.data.lastActiveAt == request.time;
+      // The owner may repair legacy partial documents. validPrivateUser still
+      // binds the new uid to this path and the email to the verified token.
+      // Keep an existing valid creation time; replace only a missing/invalid one.
       allow update: if isOwner(uid) && validPrivateUser(request.resource.data, uid)
-        && request.resource.data.uid == resource.data.uid
-        && request.resource.data.email == resource.data.email
-        && request.resource.data.createdAt == resource.data.createdAt;
+        && (resource.data.createdAt is timestamp
+          ? request.resource.data.createdAt == resource.data.createdAt
+          : request.resource.data.createdAt == request.time);
       allow delete: if isOwner(uid);
     }
     match /publicProfiles/{uid} {

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/functional.test.mjs tests/onboarding-profile.test.mjs",
+    "test": "node --test tests/functional.test.mjs tests/onboarding-profile.test.mjs tests/firebase-users-rules.test.mjs",
     "serve": "node scripts/serve.mjs"
   }
 }

@@ -32,7 +32,7 @@ export let firebaseNotice = '';
 
 if (firebaseEnabled) {
   try {
-    const { FirebaseRepository } = await import('../firebase/firebase-repository.js');
+    const { FirebaseRepository } = await import('../firebase/firebase-repository.js?v=firebase-users-write-audit-20261215');
     repositoryInstance = new FirebaseRepository();
     firebaseMode = true;
   } catch (error) {

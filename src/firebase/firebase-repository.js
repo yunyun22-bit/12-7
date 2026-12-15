@@ -1,5 +1,6 @@
 import { initialState } from '../data/mock-data.js?v=nicecu-firebase-prototype-20261215';
 import { firebaseClient, firebaseErrorMessage, schoolEmailPattern } from './firebase-client.js';
+import { buildPrivateUserDocument, cleanPrivateProfile } from './private-user-document.js';
 
 const { auth, authSdk, db, firestoreSdk } = firebaseClient;
 const {
@@ -9,12 +10,6 @@ const {
 } = firestoreSdk;
 const PAGE_SIZE = 24;
 const LIST_MAX = 300;
-const PRIVATE_PROFILE_FIELDS = new Set([
-  'nickname','major','year','age','gender','region','studentType','courses','dorm','clubs','availability','mbti','zodiac',
-  'interests','languages','personalityTags','appearanceTags','bloodType','religion','workField','city','hometown','avatar',
-  'avatarBg','onboardingComplete','onboardingVersion','theme','paused','privacy','privacyDefaultsVersion','tagSubcategories',
-  'customTagOptions','customLanguageOptions'
-]);
 const PUBLIC_FIELDS = ['nickname','major','year','gender','zodiac','mbti','religion','hometown','dorm','languages','courses','availability','clubs','interests','personalityTags','appearanceTags','avatar','avatarBg','studentType','city'];
 
 function clone(value) { return structuredClone(value); }
@@ -30,9 +25,6 @@ async function firestoreRequest(path, request) {
     if (error && typeof error === 'object') error.firebasePath ||= path;
     throw error;
   }
-}
-function cleanProfile(profile) {
-  return Object.fromEntries(Object.entries(profile || {}).filter(([key]) => PRIVATE_PROFILE_FIELDS.has(key)).map(([key, value]) => [key, value]));
 }
 function profileCompletion(profile) {
   const fields = ['avatar','nickname','major','year','courses','availability','clubs','interests','personalityTags','appearanceTags','languages','gender','zodiac','mbti','religion','hometown'];
@@ -61,6 +53,7 @@ export class FirebaseRepository {
     this.state.firebaseStatus = 'connecting';
     this.state.firebaseError = '';
     this.user = null;
+    this.authEmailClaim = '';
     this.termsAcceptedAt = null;
     this.authUnsubscribe = null;
     this.globalUnsubscribes = [];
@@ -113,6 +106,7 @@ export class FirebaseRepository {
       this.state.friends = [];
       this.state.activities = this.state.activities.map((activity) => ({ ...activity, isMock: true }));
       this.state.session = null;
+      this.authEmailClaim = '';
       this.termsAcceptedAt = null;
       this.state.firebaseStatus = 'ready';
       this.state.firebaseError = '';
@@ -145,7 +139,11 @@ export class FirebaseRepository {
     try {
       // A verification link can update emailVerified after the current ID token
       // was issued. Refresh so Rules sees email_verified=true on first access.
-      await firestoreRequest('Firebase Authentication / ID token refresh', () => user.getIdToken(true));
+      const tokenResult = await firestoreRequest('Firebase Authentication / ID token refresh', () => user.getIdTokenResult(true));
+      this.authEmailClaim = String(tokenResult.claims?.email || user.email || '').trim();
+      if (tokenResult.claims?.email_verified !== true) {
+        throw Object.assign(new Error('ID token 的 email_verified claim 仍為 false。'), { code: 'auth/email-not-verified', firebasePath: 'Firebase Authentication / claims.email_verified' });
+      }
       await this.loadPrivateProfile(user);
       await this.loadCandidatePage(true);
       await this.loadGroupPage(true);
@@ -177,7 +175,7 @@ export class FirebaseRepository {
       const acceptedAtDate = acceptedAt || user.metadata?.creationTime || new Date().toISOString();
       this.termsAcceptedAt = Timestamp.fromDate(new Date(acceptedAtDate));
     }
-    this.createdAt = raw.createdAt || null;
+    this.createdAt = raw.createdAt?.toDate ? raw.createdAt : null;
     const saved = raw.profile || {};
     this.state.profile = { ...this.state.profile, ...saved, privacy: { ...this.state.profile.privacy, ...(saved.privacy || {}) } };
     this.state.theme = raw.theme || this.state.profile.theme || this.state.theme;
@@ -187,7 +185,7 @@ export class FirebaseRepository {
     this.state.dismissed = raw.discovery?.dismissed || [];
     this.state.skippedToday = raw.discovery?.skippedToday || [];
     this.state.notInterested = raw.discovery?.notInterested || [];
-    this.lastPrivateJson = stableJson({ profile: cleanProfile(this.state.profile), theme: this.state.theme, notifications: this.state.profile.notifications, completion: profileCompletion(this.state.profile), discovery: this.discoveryState() });
+    this.lastPrivateJson = stableJson({ profile: cleanPrivateProfile(this.state.profile), theme: this.state.theme, notifications: this.state.profile.notifications, completion: profileCompletion(this.state.profile), discovery: this.discoveryState() });
   }
 
   publicProfile(profile = this.state.profile) {
@@ -229,19 +227,19 @@ export class FirebaseRepository {
   }
 
   privateUserData() {
-    const profile = cleanProfile(this.state.profile);
-    return {
+    const requestTime = serverTimestamp();
+    return buildPrivateUserDocument({
       uid: this.user.uid,
-      email: this.user.email,
-      profile,
+      email: this.authEmailClaim || this.user.email,
+      profile: this.state.profile,
       theme: this.state.theme || 'forest',
       notifications: { invitations: this.state.profile.notifications?.invitations !== false, messages: this.state.profile.notifications?.messages !== false },
-      completion: profileCompletion(profile),
+      completion: profileCompletion(cleanPrivateProfile(this.state.profile)),
       discovery: this.discoveryState(),
-      ...(this.termsAcceptedAt ? { termsAcceptedAt: this.termsAcceptedAt } : {}),
-      createdAt: this.createdAt || serverTimestamp(),
-      lastActiveAt: serverTimestamp()
-    };
+      termsAcceptedAt: this.termsAcceptedAt,
+      createdAt: this.createdAt || requestTime,
+      lastActiveAt: requestTime
+    });
   }
 
   async loadCandidatePage(reset = false) {
@@ -493,9 +491,10 @@ export class FirebaseRepository {
     if (!this.user?.emailVerified) return;
     const uid = this.user.uid;
     const privateData = this.privateUserData();
-    const privateCompare = { profile: cleanProfile(this.state.profile), theme: this.state.theme, notifications: privateData.notifications, completion: privateData.completion, discovery: privateData.discovery };
+    const privateCompare = { profile: cleanPrivateProfile(this.state.profile), theme: this.state.theme, notifications: privateData.notifications, completion: privateData.completion, discovery: this.discoveryState() };
     if (!this.userDocExisted || stableJson(privateCompare) !== this.lastPrivateJson) {
-      await firestoreRequest(`users/${uid}（建立／更新）`, () => setDoc(doc(db, 'users', uid), privateData, { merge: true }));
+      const operation = this.userDocExisted ? 'update' : 'create';
+      await firestoreRequest(`users/${uid}（${operation}）`, () => setDoc(doc(db, 'users', uid), privateData, { merge: true }));
       this.userDocExisted = true;
       const savedUser = await firestoreRequest(`users/${uid}（確認寫入）`, () => getDoc(doc(db, 'users', uid)));
       this.createdAt = savedUser.data()?.createdAt || this.createdAt;

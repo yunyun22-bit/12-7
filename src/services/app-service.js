@@ -1,4 +1,4 @@
-import { firebaseMode, firebaseNotice, repository } from '../data/data-access.js?v=nicecu-firebase-prototype-20261215';
+import { firebaseMode, firebaseNotice, repository } from '../data/data-access.js?v=firebase-users-write-audit-20261215';
 
 const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const clock = () => new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });

@@ -1,4 +1,4 @@
-import { service } from './services/app-service.js?v=nicecu-firebase-prototype-20261215';
+import { service } from './services/app-service.js?v=firebase-users-write-audit-20261215';
 import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=nicecu-firebase-prototype-20261215';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
