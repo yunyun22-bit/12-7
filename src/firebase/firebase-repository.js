@@ -23,6 +23,14 @@ function stableJson(value) { return JSON.stringify(value, (_key, item) => item i
 function pairId(a, b) { return [a, b].sort().join('__'); }
 function toIso(value) { return value?.toDate ? value.toDate().toISOString() : value instanceof Date ? value.toISOString() : value || ''; }
 function mapProfileDoc(snapshot) { return snapshot.exists() ? { id: snapshot.id, uid: snapshot.id, isMock: false, ...snapshot.data() } : null; }
+async function firestoreRequest(path, request) {
+  try {
+    return await request();
+  } catch (error) {
+    if (error && typeof error === 'object') error.firebasePath ||= path;
+    throw error;
+  }
+}
 function cleanProfile(profile) {
   return Object.fromEntries(Object.entries(profile || {}).filter(([key]) => PRIVATE_PROFILE_FIELDS.has(key)).map(([key, value]) => [key, value]));
 }
@@ -80,11 +88,16 @@ export class FirebaseRepository {
     this.authUnsubscribe = authSdk.onAuthStateChanged(auth, (user) => this.handleAuthChange(user));
   }
 
-  reportError(error) {
+  reportError(error, fallbackPath = 'Firebase 初始化') {
     const message = firebaseErrorMessage(error);
+    const code = String(error?.code || 'unknown');
+    const path = String(error?.firebasePath || fallbackPath);
     this.state.firebaseError = message;
+    this.state.firebaseErrorCode = code;
+    this.state.firebaseErrorPath = path;
     this.state.firebaseStatus = 'error';
-    emit('firebaseerror', { message, code: error?.code || '' });
+    console.error('[NiceCU Firebase]', { code, path, message: error?.message || message });
+    emit('firebaseerror', { message, code, path });
     emit();
   }
 
@@ -114,6 +127,8 @@ export class FirebaseRepository {
     const email = String(user.email || '').trim().toLowerCase();
     this.state.session = { email, verified: Boolean(user.emailVerified), uid: user.uid };
     this.state.firebaseError = '';
+    this.state.firebaseErrorCode = '';
+    this.state.firebaseErrorPath = '';
     if (!schoolEmailPattern.test(email)) {
       await authSdk.signOut(auth);
       this.reportError(new Error('請只使用 @g.ncu.edu.tw 學校信箱。'));
@@ -128,6 +143,9 @@ export class FirebaseRepository {
     this.state.firebaseStatus = 'loading';
     emit('firebaseauthchange');
     try {
+      // A verification link can update emailVerified after the current ID token
+      // was issued. Refresh so Rules sees email_verified=true on first access.
+      await firestoreRequest('Firebase Authentication / ID token refresh', () => user.getIdToken(true));
       await this.loadPrivateProfile(user);
       await this.loadCandidatePage(true);
       await this.loadGroupPage(true);
@@ -140,24 +158,25 @@ export class FirebaseRepository {
       await this.persistUserState();
       emit('firebaseauthchange');
     } catch (error) {
-      if (error?.code === 'permission-denied' || error?.code === 'firestore/permission-denied') {
-        this.state.firebaseError = '此帳號無法使用，或 Firebase 安全規則尚未完成設定。';
-      } else {
-        this.state.firebaseError = firebaseErrorMessage(error);
-      }
-      this.state.firebaseStatus = 'error';
+      this.reportError(error, '登入後資料初始化');
       emit('firebaseauthchange');
     }
   }
 
   async loadPrivateProfile(user) {
     const ref = doc(db, 'users', user.uid);
-    const snap = await getDoc(ref);
+    const snap = await firestoreRequest(`users/${user.uid}（讀取）`, () => getDoc(ref));
     this.userDocExisted = snap.exists();
     const raw = snap.data() || {};
-    this.termsAcceptedAt = raw.termsAcceptedAt || null;
+    this.termsAcceptedAt = raw.termsAcceptedAt?.toDate ? raw.termsAcceptedAt : null;
     const acceptedAt = localStorage.getItem(`nicecu-terms:${user.uid}`);
-    if (!this.termsAcceptedAt && acceptedAt) this.termsAcceptedAt = Timestamp.fromDate(new Date(acceptedAt));
+    if (!this.termsAcceptedAt) {
+      // Registration is only possible after accepting the terms. The Auth
+      // account creation time is a durable fallback when localStorage is not
+      // available on the device used to verify or first sign in.
+      const acceptedAtDate = acceptedAt || user.metadata?.creationTime || new Date().toISOString();
+      this.termsAcceptedAt = Timestamp.fromDate(new Date(acceptedAtDate));
+    }
     this.createdAt = raw.createdAt || null;
     const saved = raw.profile || {};
     this.state.profile = { ...this.state.profile, ...saved, privacy: { ...this.state.profile.privacy, ...(saved.privacy || {}) } };
@@ -238,7 +257,7 @@ export class FirebaseRepository {
       const q = this.candidateCursor
         ? query(base, orderBy('nickname'), startAfter(this.candidateCursor), limit(PAGE_SIZE))
         : query(base, orderBy('nickname'), limit(PAGE_SIZE));
-      const snapshot = await getDocs(q);
+      const snapshot = await firestoreRequest('publicProfiles/*（探索查詢）', () => getDocs(q));
       if (snapshot.docs.length < PAGE_SIZE) this.hasMoreCandidates = false;
       this.candidateCursor = snapshot.docs.at(-1) || this.candidateCursor;
       const real = snapshot.docs.map(mapProfileDoc).filter((person) => person?.isMock === false && person.uid !== this.user.uid);
@@ -269,7 +288,7 @@ export class FirebaseRepository {
       const q = this.groupCursor
         ? query(base, orderBy('startsAt'), startAfter(this.groupCursor), limit(PAGE_SIZE))
         : query(base, orderBy('startsAt'), limit(PAGE_SIZE));
-      const snapshot = await getDocs(q);
+      const snapshot = await firestoreRequest('groups/*（活動查詢）', () => getDocs(q));
       if (snapshot.docs.length < PAGE_SIZE) this.hasMoreGroups = false;
       this.groupCursor = snapshot.docs.at(-1) || this.groupCursor;
       const realGroups = snapshot.docs.map((item) => this.mapGroup(item.id, item.data()));
@@ -317,7 +336,7 @@ export class FirebaseRepository {
   }
 
   async loadBlocks() {
-    const snap = await getDoc(doc(db, 'blocks', this.user.uid));
+    const snap = await firestoreRequest(`blocks/${this.user.uid}（讀取）`, () => getDoc(doc(db, 'blocks', this.user.uid)));
     this.state.blocked = snap.exists() ? snap.data().blockedUids || [] : [];
   }
 
@@ -342,8 +361,8 @@ export class FirebaseRepository {
   async loadInvitations() {
     const invitations = collection(db, 'invitations');
     const [sent, received] = await Promise.all([
-      getDocs(query(invitations, where('fromUid', '==', this.user.uid), limit(100))),
-      getDocs(query(invitations, where('toUid', '==', this.user.uid), limit(100)))
+      firestoreRequest('invitations/*（送出邀請查詢）', () => getDocs(query(invitations, where('fromUid', '==', this.user.uid), limit(100)))),
+      firestoreRequest('invitations/*（收到邀請查詢）', () => getDocs(query(invitations, where('toUid', '==', this.user.uid), limit(100))))
     ]);
     this.applyInvitationSnapshot('sent', sent);
     this.applyInvitationSnapshot('received', received);
@@ -351,7 +370,7 @@ export class FirebaseRepository {
 
   async loadChats() {
     const chats = query(collection(db, 'chats'), where('participants', 'array-contains', this.user.uid), limit(50));
-    const snapshot = await getDocs(chats);
+    const snapshot = await firestoreRequest('chats/*（好友聊天查詢）', () => getDocs(chats));
     await this.applyChatSnapshot(snapshot);
   }
 
@@ -360,9 +379,9 @@ export class FirebaseRepository {
     for (const [direction, q] of [
       ['sent', query(invitations, where('fromUid', '==', this.user.uid), limit(100))],
       ['received', query(invitations, where('toUid', '==', this.user.uid), limit(100))]
-    ]) this.globalUnsubscribes.push(onSnapshot(q, (snapshot) => this.applyInvitationSnapshot(direction, snapshot), (error) => this.reportError(error)));
+    ]) this.globalUnsubscribes.push(onSnapshot(q, (snapshot) => this.applyInvitationSnapshot(direction, snapshot), (error) => this.reportError(error, `invitations/*（${direction === 'sent' ? '送出' : '收到'}即時監聽）`)));
     const chats = query(collection(db, 'chats'), where('participants', 'array-contains', this.user.uid), limit(50));
-    this.globalUnsubscribes.push(onSnapshot(chats, (snapshot) => this.applyChatSnapshot(snapshot), (error) => this.reportError(error)));
+    this.globalUnsubscribes.push(onSnapshot(chats, (snapshot) => this.applyChatSnapshot(snapshot), (error) => this.reportError(error, 'chats/*（聊天即時監聽）')));
   }
 
   async applyChatSnapshot(snapshot) {
@@ -371,8 +390,8 @@ export class FirebaseRepository {
       const peerUid = (data.participants || []).find((uid) => uid !== this.user.uid);
       if (!peerUid) return null;
       let peer = this.state.candidates.find((person) => person.uid === peerUid || person.id === peerUid);
-      if (!peer) peer = mapProfileDoc(await getDoc(doc(db, 'publicProfiles', peerUid)));
-      const privatePeer = await getDoc(doc(db, 'friendProfiles', peerUid));
+      if (!peer) peer = mapProfileDoc(await firestoreRequest(`publicProfiles/${peerUid}（聊天對象資料讀取）`, () => getDoc(doc(db, 'publicProfiles', peerUid))));
+      const privatePeer = await firestoreRequest(`friendProfiles/${peerUid}（好友資料讀取）`, () => getDoc(doc(db, 'friendProfiles', peerUid)));
       if (privatePeer.exists()) peer = { ...(peer || {}), ...privatePeer.data(), id: peerUid, uid: peerUid, isMock: false };
       if (peer && !this.state.candidates.some((person) => person.id === peerUid)) this.state.candidates.push({ ...peer, id: peerUid, uid: peerUid, lastActiveAt: toIso(peer.lastActiveAt) });
       const friend = {
@@ -409,7 +428,7 @@ export class FirebaseRepository {
         const groups = snapshot.docs.map((item) => this.mapGroup(item.id, item.data()));
         this.state.activities = [...mocks, ...groups];
         emit();
-      }, (error) => this.reportError(error)));
+      }, (error) => this.reportError(error, 'groups/*（活動即時監聽）')));
     }
     const friend = this.state.friends.find((item) => item.id === selectedFriendId && !item.isMock);
     if (view !== 'messages' || !friend) {
@@ -428,7 +447,7 @@ export class FirebaseRepository {
         });
         this.persistedMessages.set(friend.id, new Set(friend.messages.map((message) => message.id)));
         emit();
-      }, (error) => this.reportError(error));
+      }, (error) => this.reportError(error, `chats/${friend.id}/messages/*（訊息即時監聽）`));
     }
     const activity = this.state.activities.find((item) => item.id === selectedGroupId && !item.isMock);
     if (view !== 'messages' || !activity) {
@@ -447,7 +466,7 @@ export class FirebaseRepository {
         });
         this.persistedGroupMessages.set(activity.id, new Set(activity.messages.map((message) => message.id)));
         emit();
-      }, (error) => this.reportError(error));
+      }, (error) => this.reportError(error, `groups/${activity.id}/messages/*（群組訊息即時監聽）`));
     }
   }
 
@@ -476,9 +495,9 @@ export class FirebaseRepository {
     const privateData = this.privateUserData();
     const privateCompare = { profile: cleanProfile(this.state.profile), theme: this.state.theme, notifications: privateData.notifications, completion: privateData.completion, discovery: privateData.discovery };
     if (!this.userDocExisted || stableJson(privateCompare) !== this.lastPrivateJson) {
-      await setDoc(doc(db, 'users', uid), privateData, { merge: true });
+      await firestoreRequest(`users/${uid}（建立／更新）`, () => setDoc(doc(db, 'users', uid), privateData, { merge: true }));
       this.userDocExisted = true;
-      const savedUser = await getDoc(doc(db, 'users', uid));
+      const savedUser = await firestoreRequest(`users/${uid}（確認寫入）`, () => getDoc(doc(db, 'users', uid)));
       this.createdAt = savedUser.data()?.createdAt || this.createdAt;
       this.lastPrivateJson = stableJson(privateCompare);
       if (this.termsAcceptedAt) localStorage.removeItem(`nicecu-terms:${uid}`);
@@ -486,7 +505,7 @@ export class FirebaseRepository {
     const publicRef = doc(db, 'publicProfiles', uid);
     if (this.state.profile.paused) {
       if (this.lastPublicJson !== '__paused__') {
-        await deleteDoc(publicRef);
+        await firestoreRequest(`publicProfiles/${uid}（刪除暫停曝光資料）`, () => deleteDoc(publicRef));
         this.lastPublicJson = '__paused__';
       }
     } else {
@@ -494,17 +513,17 @@ export class FirebaseRepository {
       const publicCompare = { ...publicData, lastActiveAt: undefined };
       const serializedPublic = stableJson(publicCompare);
       if (serializedPublic !== this.lastPublicJson) {
-        await setDoc(publicRef, publicData, { merge: false });
+        await firestoreRequest(`publicProfiles/${uid}（建立／更新）`, () => setDoc(publicRef, publicData, { merge: false }));
         this.lastPublicJson = serializedPublic;
       }
     }
     const friendData = this.friendProfile();
     const serializedFriend = stableJson(friendData);
     if (serializedFriend !== this.lastFriendJson) {
-      await setDoc(doc(db, 'friendProfiles', uid), friendData, { merge: false });
+      await firestoreRequest(`friendProfiles/${uid}（建立／更新）`, () => setDoc(doc(db, 'friendProfiles', uid), friendData, { merge: false }));
       this.lastFriendJson = serializedFriend;
     }
-    await setDoc(doc(db, 'blocks', uid), { ownerUid: uid, blockedUids: (this.state.blocked || []).filter((item) => typeof item === 'string').slice(0, LIST_MAX), updatedAt: serverTimestamp() }, { merge: true });
+    await firestoreRequest(`blocks/${uid}（建立／更新）`, () => setDoc(doc(db, 'blocks', uid), { ownerUid: uid, blockedUids: (this.state.blocked || []).filter((item) => typeof item === 'string').slice(0, LIST_MAX), updatedAt: serverTimestamp() }, { merge: true }));
     await this.persistInvitations();
     await this.persistChats();
     await this.persistGroups();
