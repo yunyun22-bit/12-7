@@ -511,7 +511,22 @@ export class FirebaseRepository {
     const privateCompare = { profile: cleanPrivateProfile(this.state.profile), theme: this.state.theme, notifications: privateData.notifications, completion: privateData.completion, discovery: this.discoveryState() };
     if (!this.userDocExisted || stableJson(privateCompare) !== this.lastPrivateJson) {
       const operation = this.userDocExisted ? 'update' : 'create';
-      await firestoreRequest(`users/${uid}（${operation}）`, () => setDoc(doc(db, 'users', uid), privateData, { merge: true }));
+      try {
+        await firestoreRequest(`users/${uid}（${operation}）`, () => setDoc(doc(db, 'users', uid), privateData, { merge: true }));
+      } catch (error) {
+        if (operation === 'create' && error?.code === 'permission-denied') {
+          console.error('[NiceCU users/create] Firestore request payload (contains no password)', {
+            document: privateData,
+            auth: {
+              uid: this.user.uid,
+              emailVerified: this.state.firebaseEmailVerified,
+              tokenEmailVerified: this.state.firebaseEmailVerifiedClaim,
+              tokenEmail: this.authEmailClaim
+            }
+          });
+        }
+        throw error;
+      }
       this.userDocExisted = true;
       const savedUser = await firestoreRequest(`users/${uid}（確認寫入）`, () => getDoc(doc(db, 'users', uid)));
       this.createdAt = savedUser.data()?.createdAt || this.createdAt;
