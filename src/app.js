@@ -8,6 +8,10 @@ const dormOptions = [['女14舍','女14舍'],['國際學舍','國際學舍'],['�
 const dormGroups = { '中央宿舍': dormOptions.filter(([value]) => value !== '外宿').map(([value]) => value), '其他住宿': ['外宿'] };
 const app = document.querySelector('#app');
 const toastRoot = document.querySelector('#toast-root');
+const APP_VERSION = '1.1.0';
+const SEARCH_PAGE_SIZE = 24;
+let searchResultsVisible = SEARCH_PAGE_SIZE;
+let loadingSearchMore = false;
 let selectedFriendId = null;
 let requestMode = false;
 let requestTab = 'received';
@@ -833,7 +837,7 @@ function shell(content, active) {
     : active === 'personal' && personalSettingSection
       ? `<div class="topbar-subpage"><button class="topbar-back" type="button" data-action="back-personal-setting" aria-label="返回個人設定">${navigationIcons.back}</button><strong>${personalTitle}</strong></div>`
       : brandLink('topbar-brand');
-  return `<div class="app-shell ${active === 'personal' ? 'personal-view' : ''}"><aside class="sidebar">${brandLink('sidebar-brand')}<nav class="side-nav">${navItem('explore', '探索', 'explore', active, unreadInvites)}${navItem('search', '搜尋', 'search', active)}${navItem('activities', '揪團', 'activities', active)}${navItem('messages', '訊息', 'messages', active, unread)}${navItem('personal', '個人', 'personal', active)}</nav></aside><main class="main-area"><header class="topbar">${topbarStart}<div class="top-actions">${inviteButton}</div></header><section class="page-content">${content}</section><footer class="app-footer"><span>所有人物與內容均為虛構資料</span></footer></main><nav class="mobile-nav">${navItem('explore', '探索', 'explore', active, unreadInvites)}${navItem('search', '搜尋', 'search', active)}${navItem('activities', '揪團', 'activities', active)}${navItem('messages', '訊息', 'messages', active, unread)}${navItem('personal', '個人', 'personal', active)}</nav><div id="modal-root"></div></div>`;
+  return `<div class="app-shell ${active === 'personal' ? 'personal-view' : ''}"><aside class="sidebar">${brandLink('sidebar-brand')}<nav class="side-nav">${navItem('explore', '探索', 'explore', active, unreadInvites)}${navItem('search', '搜尋', 'search', active)}${navItem('activities', '揪團', 'activities', active)}${navItem('messages', '訊息', 'messages', active, unread)}${navItem('personal', '個人', 'personal', active)}</nav></aside><main class="main-area"><header class="topbar">${topbarStart}<div class="top-actions">${inviteButton}</div></header><section class="page-content">${content}</section><footer class="app-footer"><span>所有人物與內容均為虛構資料</span><nav aria-label="政策文件"><a href="./privacy-policy.html">隱私政策</a><a href="./terms-of-service.html">使用條款</a></nav><span class="app-version">v${APP_VERSION}</span></footer></main><nav class="mobile-nav">${navItem('explore', '探索', 'explore', active, unreadInvites)}${navItem('search', '搜尋', 'search', active)}${navItem('activities', '揪團', 'activities', active)}${navItem('messages', '訊息', 'messages', active, unread)}${navItem('personal', '個人', 'personal', active)}</nav><div id="modal-root"></div></div>`;
 }
 
 function isPeerFieldPublic(person, key) { return person.privacy?.[key] !== 'hidden'; }
@@ -1379,13 +1383,17 @@ function renderSearchResultsRegion() {
   const state = service.state();
   const blocked = new Set(state.blocked || []);
   const results = sortSearchCandidates(state.candidates.filter((person) => !blocked.has(person.id) && candidateMatches(person)));
+  const visibleResults = results.slice(0, searchResultsVisible);
+  const hasMoreResults = visibleResults.length < results.length || service.hasMoreCandidates();
   const suggestion = searchRelaxationSuggestion(results.length);
   const sortOptions = [['common', '共同點多到少'], ['recent', '最近活躍'], ['grade', '年級相近']];
   const outgoing = inviteFeedback ? `<div class="invite-feedback-banner search-invite-feedback" role="status"><span>已送出邀請，對方同意後才能聊天</span><button type="button" data-action="withdraw-invite-feedback" data-id="${esc(inviteFeedback.id)}">撤回</button></div>` : '';
-  const emptyState = `<div class="search-empty-state"><span class="search-empty-icon">⌕</span><h3>沒有符合的人</h3><p>${suggestion ? `目前影響最大的是「${esc(suggestion.label)}」，放寬這項條件可以查看更多同學。` : '試著調整關鍵字或篩選條件，再看看其他同學。'}</p><div class="search-empty-actions">${suggestion ? `<button type="button" class="btn soft small" data-action="clear-search-field" data-key="${esc(suggestion.key)}">放寬「${esc(suggestion.label)}」</button>` : ''}<button type="button" class="btn outline small" data-action="clear-all-search-filters">清除全部條件</button></div></div>`;
+  const emptyState = `<div class="search-empty-state"><span class="search-empty-icon">⌕</span><h3>${service.hasMoreCandidates() ? '目前載入的同學沒有符合的人' : '沒有符合的人'}</h3><p>${service.hasMoreCandidates() ? '再載入一頁同學，可能會找到符合的人。' : suggestion ? `目前影響最大的是「${esc(suggestion.label)}」，放寬這項條件可以查看更多同學。` : '試著調整關鍵字或篩選條件，再看看其他同學。'}</p><div class="search-empty-actions">${suggestion ? `<button type="button" class="btn soft small" data-action="clear-search-field" data-key="${esc(suggestion.key)}">放寬「${esc(suggestion.label)}」</button>` : ''}<button type="button" class="btn outline small" data-action="clear-all-search-filters">清除全部條件</button></div></div>`;
   const selectedSort = activeSearchSort(state.profile);
   const guidance = profileHasCampusMatchingData(state.profile) ? '' : campusMatchingGuidance('search-campus-guidance');
-  return `<div class="results-head"><div><h2>找到 ${results.length} 位同學</h2><p class="muted small">依公開資料與你已選條件即時比對</p>${guidance}</div><label class="search-sort-control"><span>排序</span><select id="search-sort" aria-label="搜尋結果排序">${sortOptions.map(([value, label]) => `<option value="${value}" ${selectedSort === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div>${outgoing}<div class="search-results" id="search-results">${results.map(renderSearchResultCard).join('') || emptyState}</div>`;
+  const resultCountNote = service.hasMoreCandidates() ? '（尚有更多同學可載入）' : '';
+  const moreButton = hasMoreResults ? `<div class="search-load-more-wrap"><p class="muted small">目前顯示 ${visibleResults.length} / ${results.length} 位${resultCountNote}</p><button type="button" class="btn outline search-load-more" data-action="search-load-more" ${loadingSearchMore ? 'disabled' : ''}>${loadingSearchMore ? '載入中…' : '載入更多'}</button></div>` : '';
+  return `<div class="results-head"><div><h2>找到 ${results.length} 位同學</h2><p class="muted small">依公開資料與你已選條件即時比對${resultCountNote}</p>${guidance}</div><label class="search-sort-control"><span>排序</span><select id="search-sort" aria-label="搜尋結果排序">${sortOptions.map(([value, label]) => `<option value="${value}" ${selectedSort === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div>${outgoing}<div class="search-results" id="search-results">${visibleResults.map(renderSearchResultCard).join('') || emptyState}</div>${moreButton}`;
 }
 
 function renderSearchFilterPanel(fieldMarkup) {
@@ -1442,9 +1450,10 @@ function syncSearchFiltersFromForm() {
   };
 }
 
-function refreshSearchView() {
+function refreshSearchView(resetVisible = true) {
   if (!document.querySelector('#search-form')) return;
   syncSearchFiltersFromForm();
+  if (resetVisible) searchResultsVisible = SEARCH_PAGE_SIZE;
   const conditions = document.querySelector('.search-selected-conditions');
   if (conditions) conditions.outerHTML = renderSearchConditionChips();
   const region = document.querySelector('#search-results-region');
@@ -1813,7 +1822,7 @@ function renderPersonal() {
   const blockedCount = (service.state().blocked || []).length;
   const notifications = { invitations: true, messages: true, ...(p.notifications || {}) };
   const accountLabel = service.isFirebaseMode() ? '刪除帳號' : '刪除模擬帳號資料';
-  return `<div class="page-head"><div><h1>個人設定</h1><p class="muted">選擇項目以編輯細節</p></div></div><div class="personal-layout"><section class="personal-main">${renderProfileCompletion(p)}<div class="settings-card personal-setting-list">${entries.map(([id,label,description]) => `<button class="personal-setting-link" type="button" data-action="open-personal-setting" data-section="${id}"><span><strong>${label}</strong><small>${esc(description)}</small></span><b aria-hidden="true">›</b></button>`).join('')}</div></section><aside class="personal-side"><div class="profile-summary"><div class="summary-avatar" style="--avatar-bg:${esc(previewBg)};">${avatarCharacter(p.avatar)}</div><h2>${esc(p.nickname)}</h2><p>${esc(p.major)}・${esc(p.year)}</p>${badge(service.isFirebaseMode() ? '✓ 已用學校信箱驗證' : '✓ 模擬學生帳號', 'green')}<div class="summary-note">其他人只能看到你選擇公開的資料與虛擬頭貼。</div></div><div class="settings-card safety-settings"><h3>隱私與帳號</h3><button class="setting-link" data-action="toggle-pause"><span>⏸</span><span>${p.paused ? '恢復推薦與搜尋曝光' : '暫停推薦與搜尋曝光'}</span><b>›</b></button><button class="setting-link" data-action="manage-blocks"><span>⊘</span><span>封鎖名單（${blockedCount}）</span><b>›</b></button><div class="notification-settings"><strong>提醒設定</strong><button class="setting-link" type="button" data-action="toggle-notification-setting" data-key="invitations" aria-pressed="${notifications.invitations}"><span>邀請提醒</span><b>${notifications.invitations ? '開啟' : '關閉'}</b></button><button class="setting-link" type="button" data-action="toggle-notification-setting" data-key="messages" aria-pressed="${notifications.messages}"><span>訊息提醒</span><b>${notifications.messages ? '開啟' : '關閉'}</b></button></div><button class="setting-link" data-action="report-self"><span>⚑</span><span>安全與檢舉說明</span><b>›</b></button><button class="setting-link" data-action="signout"><span>↪</span><span>登出學校信箱帳號</span><b>›</b></button><button class="setting-link danger" data-action="delete-account"><span>⌫</span><span>${accountLabel}</span><b>›</b></button></div></aside></div>`;
+  return `<div class="page-head"><div><h1>個人設定</h1><p class="muted">選擇項目以編輯細節</p></div></div><div class="personal-layout"><section class="personal-main">${renderProfileCompletion(p)}<div class="settings-card personal-setting-list">${entries.map(([id,label,description]) => `<button class="personal-setting-link" type="button" data-action="open-personal-setting" data-section="${id}"><span><strong>${label}</strong><small>${esc(description)}</small></span><b aria-hidden="true">›</b></button>`).join('')}</div></section><aside class="personal-side"><div class="profile-summary"><div class="summary-avatar" style="--avatar-bg:${esc(previewBg)};">${avatarCharacter(p.avatar)}</div><h2>${esc(p.nickname)}</h2><p>${esc(p.major)}・${esc(p.year)}</p>${badge(service.isFirebaseMode() ? '✓ 已用學校信箱驗證' : '✓ 模擬學生帳號', 'green')}<div class="summary-note">其他人只能看到你選擇公開的資料與虛擬頭貼。</div></div><div class="settings-card safety-settings"><h3>隱私與帳號</h3><button class="setting-link" data-action="toggle-pause"><span>⏸</span><span>${p.paused ? '恢復推薦與搜尋曝光' : '暫停推薦與搜尋曝光'}</span><b>›</b></button><button class="setting-link" data-action="manage-blocks"><span>⊘</span><span>封鎖名單（${blockedCount}）</span><b>›</b></button><div class="notification-settings"><strong>提醒設定</strong><button class="setting-link" type="button" data-action="toggle-notification-setting" data-key="invitations" aria-pressed="${notifications.invitations}"><span>邀請提醒</span><b>${notifications.invitations ? '開啟' : '關閉'}</b></button><button class="setting-link" type="button" data-action="toggle-notification-setting" data-key="messages" aria-pressed="${notifications.messages}"><span>訊息提醒</span><b>${notifications.messages ? '開啟' : '關閉'}</b></button></div><div class="personal-policy-links"><a href="./privacy-policy.html">隱私政策</a><a href="./terms-of-service.html">使用條款</a></div><button class="setting-link" data-action="report-self"><span>⚑</span><span>安全與檢舉說明</span><b>›</b></button><button class="setting-link" data-action="signout"><span>↪</span><span>登出學校信箱帳號</span><b>›</b></button><button class="setting-link danger" data-action="delete-account"><span>⌫</span><span>${accountLabel}</span><b>›</b></button></div></aside></div>`;
 }
 
 function renderPersonalSettingDetail(p, currentTheme) {
@@ -2597,13 +2606,27 @@ async function handleAction(action, target) {
       }
       case 'toggle-search-result-tags': {
         if (expandedSearchTagCards.has(id)) expandedSearchTagCards.delete(id); else expandedSearchTagCards.add(id);
-        refreshSearchView();
+        refreshSearchView(false);
         break;
       }
       case 'toggle-search-filters': searchFiltersOpen = !searchFiltersOpen; render(); break;
+      case 'search-load-more': {
+        if (loadingSearchMore) break;
+        loadingSearchMore = true;
+        refreshSearchView(false);
+        try {
+          await service.loadMoreCandidates();
+          searchResultsVisible += SEARCH_PAGE_SIZE;
+        } finally {
+          loadingSearchMore = false;
+          refreshSearchView(false);
+        }
+        break;
+      }
       case 'toggle-search-quick': {
         const key = target.dataset.value;
         if (Object.prototype.hasOwnProperty.call(searchQuickFilters, key)) searchQuickFilters[key] = !searchQuickFilters[key];
+        searchResultsVisible = SEARCH_PAGE_SIZE;
         render();
         break;
       }
@@ -2614,6 +2637,7 @@ async function handleAction(action, target) {
         else if (key.startsWith('quick-')) searchQuickFilters[key.slice(6)] = false;
         else if (searchFilterArrayKeys.has(key)) searchFilters[key] = searchFilters[key].filter((entry) => entry !== value);
         else if (Object.prototype.hasOwnProperty.call(searchFilters, key)) searchFilters[key] = '';
+        searchResultsVisible = SEARCH_PAGE_SIZE;
         render();
         break;
       }
@@ -2622,6 +2646,7 @@ async function handleAction(action, target) {
         if (key === 'keyword') searchKeyword = '';
         else if (key.startsWith('quick-')) searchQuickFilters[key.slice(6)] = false;
         else if (Object.prototype.hasOwnProperty.call(searchFilters, key)) searchFilters[key] = searchFilterArrayKeys.has(key) ? [] : '';
+        searchResultsVisible = SEARCH_PAGE_SIZE;
         render();
         break;
       }
@@ -2630,6 +2655,7 @@ async function handleAction(action, target) {
         searchKeyword = '';
         searchQuickFilters = { sameMajor: false, commonAvailability: false, commonCourse: false };
         searchSort = null;
+        searchResultsVisible = SEARCH_PAGE_SIZE;
         render();
         break;
       case 'new-search': render(); break;
