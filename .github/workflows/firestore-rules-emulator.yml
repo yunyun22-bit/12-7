@@ -45,7 +45,7 @@ jobs:
           if [ -f firestore-rules-emulator.log ]; then
             tail -n 250 firestore-rules-emulator.log >> "$GITHUB_STEP_SUMMARY"
             if [ "$(cat firestore-rules-emulator.exit 2>/dev/null || echo 1)" != "0" ]; then
-              details=$( (grep -E '^(not ok|# tests|# pass|# fail|# duration_ms)|LOGIN_INITIALIZATION_FAILED|maximum of 1000|permission-denied|PERMISSION_DENIED|ERR_TEST_FAILURE|AssertionError' firestore-rules-emulator.log || true) | tail -n 16 | tr '\n' ' ')
+              details=$( (grep -E '^(not ok|# tests|# pass|# fail|# duration_ms)|LOGIN_INITIALIZATION_FAILED|PUBLIC_PROFILE_ISOLATION_RESULT|maximum of 1000|permission-denied|PERMISSION_DENIED|ERR_TEST_FAILURE|AssertionError' firestore-rules-emulator.log || true) | tail -n 16 | tr '\n' ' ')
               details=${details//'%'/'%25'}
               details=${details//$'\n'/'%0A'}
               details=${details//$'\r'/'%0D'}

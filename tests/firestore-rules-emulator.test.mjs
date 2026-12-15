@@ -11,6 +11,7 @@ const projectId = 'demo-nicecu-users-create';
 const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
 const testEnv = await initializeTestEnvironment({ projectId, firestore: { rules } });
 let productionCreateError = null;
+let loginPublicCreateError = null;
 
 after(async () => testEnv.cleanup());
 
@@ -19,6 +20,7 @@ async function assertInitSucceeds(label, operation) {
     return await assertSucceeds(operation);
   } catch (error) {
     console.error(`LOGIN_INITIALIZATION_FAILED: ${label}`, error);
+    if (label === 'publicProfiles/{uid} create') loginPublicCreateError = error;
     throw error;
   }
 }
@@ -221,6 +223,8 @@ test('first-login initialization writes users, publicProfiles, friendProfiles an
 
   await assertInitSucceeds('users/{uid} create', setDoc(doc(db, 'users', uid), userPayload, { merge: true }));
   const publicPayload = buildPublicProfileDocument({ uid, profile, lastActiveAt: serverTimestamp() });
+  console.log('Public profile create payload (synthetic first-login profile):');
+  console.dir(publicPayload, { depth: 10 });
   await assertInitSucceeds('publicProfiles/{uid} create', setDoc(doc(db, 'publicProfiles', uid), publicPayload, { merge: false }));
   const friendPayload = buildFriendProfileDocument({ uid, profile });
   await assertInitSucceeds('friendProfiles/{uid} create', setDoc(doc(db, 'friendProfiles', uid), friendPayload, { merge: false }));
@@ -231,6 +235,50 @@ test('first-login initialization writes users, publicProfiles, friendProfiles an
   await assertInitSucceeds('publicProfiles/{uid} get after create', getDoc(doc(db, 'publicProfiles', uid)));
   await assertInitSucceeds('friendProfiles/{uid} get after create', getDoc(doc(db, 'friendProfiles', uid)));
   await assertInitSucceeds('blocks/{uid} get after create', getDoc(doc(db, 'blocks', uid)));
+});
+
+test('if publicProfiles create is denied, progressively identifies its failing rule condition', async () => {
+  if (!loginPublicCreateError) {
+    console.log('publicProfiles staged isolation skipped: full create rule accepted.');
+    return;
+  }
+  const rootKeys = "['uid','isMock','privacy','nickname','major','year','gender','zodiac','mbti','religion','hometown','dorm','languages','courses','availability','clubs','interests','personalityTags','appearanceTags','avatar','avatarBg','studentType','city','lastActiveAt']";
+  const steps = [
+    ['owner gate', 'allow create: if isOwner(uid);'],
+    ['top-level allowed-key whitelist', `allow create: if isOwner(uid) && request.resource.data.keys().hasOnly(${rootKeys});`],
+    ['required keys', `allow create: if isOwner(uid) && request.resource.data.keys().hasOnly(${rootKeys}) && request.resource.data.keys().hasAll(['uid','isMock','privacy','nickname','avatar','avatarBg','lastActiveAt']);`],
+    ['uid and isMock values', `allow create: if isOwner(uid) && request.resource.data.keys().hasOnly(${rootKeys}) && request.resource.data.keys().hasAll(['uid','isMock','privacy','nickname','avatar','avatarBg','lastActiveAt']) && request.resource.data.uid == uid && request.resource.data.isMock == false;`],
+    ['nickname string and length', `allow create: if isOwner(uid) && request.resource.data.keys().hasOnly(${rootKeys}) && request.resource.data.keys().hasAll(['uid','isMock','privacy','nickname','avatar','avatarBg','lastActiveAt']) && request.resource.data.uid == uid && request.resource.data.isMock == false && request.resource.data.nickname is string && request.resource.data.nickname.size() <= 20;`],
+    ['avatar role and background', `allow create: if isOwner(uid) && request.resource.data.keys().hasOnly(${rootKeys}) && request.resource.data.keys().hasAll(['uid','isMock','privacy','nickname','avatar','avatarBg','lastActiveAt']) && request.resource.data.uid == uid && request.resource.data.isMock == false && request.resource.data.nickname is string && request.resource.data.nickname.size() <= 20 && validAvatar(request.resource.data);`],
+    ['privacy map whitelist', `allow create: if isOwner(uid) && request.resource.data.keys().hasOnly(${rootKeys}) && request.resource.data.keys().hasAll(['uid','isMock','privacy','nickname','avatar','avatarBg','lastActiveAt']) && request.resource.data.uid == uid && request.resource.data.isMock == false && request.resource.data.nickname is string && request.resource.data.nickname.size() <= 20 && validAvatar(request.resource.data) && validScopeMap(request.resource.data.privacy);`],
+    ['lastActiveAt timestamp', `allow create: if isOwner(uid) && request.resource.data.keys().hasOnly(${rootKeys}) && request.resource.data.keys().hasAll(['uid','isMock','privacy','nickname','avatar','avatarBg','lastActiveAt']) && request.resource.data.uid == uid && request.resource.data.isMock == false && request.resource.data.nickname is string && request.resource.data.nickname.size() <= 20 && validAvatar(request.resource.data) && validScopeMap(request.resource.data.privacy) && request.resource.data.lastActiveAt is timestamp;`]
+  ];
+  const sourceRule = /allow create: if isOwner\(uid\) && validPublicProfile\(request\.resource\.data, uid\);/;
+  const results = [];
+  for (let index = 0; index < steps.length; index += 1) {
+    const [condition, replacement] = steps[index];
+    assert.match(rules, sourceRule, 'publicProfiles create rule changed; update diagnostic replacement');
+    const variantRules = rules.replace(sourceRule, replacement);
+    const env = await initializeTestEnvironment({ projectId: `demo-pub-${index}`, firestore: { rules: variantRules } });
+    const uid = `pub-user-${index}`;
+    const email = `pub${index}@g.ncu.edu.tw`;
+    const db = env.authenticatedContext(uid, { email, email_verified: true }).firestore();
+    const payload = buildPublicProfileDocument({ uid, profile: initialState.profile, lastActiveAt: serverTimestamp() });
+    let accepted = false;
+    let errorText = '';
+    try {
+      await setDoc(doc(db, 'publicProfiles', uid), payload);
+      accepted = true;
+    } catch (error) {
+      errorText = `${error.code || 'unknown'}: ${error.message}`;
+    } finally {
+      await env.cleanup();
+    }
+    results.push({ condition, result: accepted ? 'PASS' : 'DENIED', error: errorText });
+    if (!accepted) break;
+  }
+  console.table(results);
+  console.log('PUBLIC_PROFILE_ISOLATION_RESULT:', JSON.stringify(results));
 });
 
 test('first post-login invitation, chat, group and report writes stay within the Rules expression limit', async () => {
