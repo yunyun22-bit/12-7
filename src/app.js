@@ -891,9 +891,9 @@ function renderExplore() {
     restoredExploreCandidateId = null;
   }
   const header = '<div class="page-head explore-page-heading"><div><h1>探索</h1><p class="muted">從共同的校園生活開始認識新朋友</p></div></div>';
-  if (!candidate) return `${header}<section class="explore-empty-state"><div class="explore-empty-icon" aria-hidden="true">⌖</div><h2>今天先看到這裡</h2><p>略過的人明天會重新加入探索；已送出邀請或封鎖的人不會再出現。</p><div class="explore-empty-actions"><button class="btn primary" data-nav="search">去搜尋找人</button><button class="btn outline" data-nav="activities">去揪團看活動</button></div></section>${notices}`;
+  if (!candidate) return `${header}${notices}<section class="explore-empty-state"><div class="explore-empty-icon" aria-hidden="true">⌖</div><h2>今天先看到這裡</h2><p>略過的人明天會重新加入探索；已送出邀請或封鎖的人不會再出現。</p><div class="explore-empty-actions"><button class="btn primary" data-nav="search">去搜尋找人</button><button class="btn outline" data-nav="activities">去揪團看活動</button></div></section>`;
   const displayName = personDisplayName(candidate);
-  return `${header}${s.profile.paused ? `<div class="notice-banner">⏸ 你已暫停出現在推薦與搜尋中。<button class="text-button" data-action="resume-discovery">恢復曝光</button></div>` : ''}<div class="explore-grid"><article class="profile-card featured-card"><div class="featured-art" style="--avatar-bg:${avatarBackground(candidate.avatarBg)}"><span class="featured-avatar">${avatarCharacter(candidate.avatar)}</span><div class="featured-heading-copy"><div class="explore-name-title"><h2 title="${esc(displayName)}">${esc(displayName)}</h2>${candidate.isMock ? peerVerificationBadge(candidate) : '<button type="button" class="badge light explore-verified-badge" data-action="verified-explainer">✓ 認證</button>'}</div><p class="explore-major-line">${isPeerFieldPublic(candidate, 'major') ? esc(candidate.major) : '科系未公開'}・${isPeerFieldPublic(candidate, 'year') ? esc(candidate.year) : '年級未公開'}${renderExploreCardGender(candidate)}</p>${renderExploreCardMetadata(candidate)}</div><button type="button" class="candidate-menu-button" data-action="candidate-safety-menu" data-id="${esc(candidate.id)}" aria-label="人物卡選單" title="人物卡選單">⋯</button></div><div class="featured-body">${renderExploreCommonPoints(candidate, s.profile)}${renderExploreTags(candidate, s.profile)}<div class="card-actions"><button class="btn outline" data-action="skip" data-id="${candidate.id}">略過</button><button class="btn primary" data-action="like" data-id="${candidate.id}">♡　想認識</button></div></div></article></div>${notices}`;
+  return `${header}${s.profile.paused ? `<div class="notice-banner">⏸ 你已暫停出現在推薦與搜尋中。<button class="text-button" data-action="resume-discovery">恢復曝光</button></div>` : ''}${notices}<div class="explore-grid"><article class="profile-card featured-card"><div class="featured-art" style="--avatar-bg:${avatarBackground(candidate.avatarBg)}"><span class="featured-avatar">${avatarCharacter(candidate.avatar)}</span><div class="featured-heading-copy"><div class="explore-name-title"><h2 title="${esc(displayName)}">${esc(displayName)}</h2>${candidate.isMock ? peerVerificationBadge(candidate) : '<button type="button" class="badge light explore-verified-badge" data-action="verified-explainer">✓ 認證</button>'}</div></div><button type="button" class="candidate-menu-button" data-action="candidate-safety-menu" data-id="${esc(candidate.id)}" aria-label="人物卡選單" title="人物卡選單">⋯</button></div><div class="featured-body">${renderExploreCardMetadata(candidate)}${renderExploreCommonPoints(candidate, s.profile)}${renderExploreTags(candidate, s.profile)}<div class="card-actions"><button class="btn outline" data-action="skip" data-id="${candidate.id}">略過</button><button class="btn primary" data-action="like" data-id="${candidate.id}">♡　想認識</button></div></div></article></div>`;
 }
 
 function renderExploreGender(person) {
@@ -911,13 +911,19 @@ function renderExploreBackground(person) {
 }
 
 function renderExploreCardMetadata(person) {
-  const fields = [['zodiac','星座'],['mbti','MBTI'],['religion','宗教'],['hometown','家鄉'],['languages','語言'],['dorm','宿舍'],['courses','修課']];
-  const values = fields.filter(([key]) => isExploreFieldPublic(person, key) && (Array.isArray(person[key]) ? person[key].length : person[key]) && !(key === 'religion' && person.religion === '不公開')).map(([key, label]) => {
-    const value = Array.isArray(person[key]) ? (key === 'courses' ? person[key].map(normalizeCourseTitle) : person[key]).join('、') : person[key];
-    const prefix = `${label}：`;
-    return `<span aria-label="${label}：${esc(value)}">${prefix}${esc(value)}</span>`;
-  });
-  return values.length ? `<div class="explore-backgrounds explore-metadata" aria-label="公開的基本資料">${values.join('')}</div>` : '';
+  const academic = [['major','科系',person.major],['year','年級',person.year],['gender','性別',person.gender]]
+    .filter(([key, , value]) => isExploreFieldPublic(person, key) && value);
+  const details = [['zodiac','星座'],['religion','宗教'],['hometown','家鄉'],['mbti','MBTI'],['languages','語言'],['dorm','宿舍'],['courses','修課']]
+    .filter(([key]) => isExploreFieldPublic(person, key) && (Array.isArray(person[key]) ? person[key].length : person[key]) && !(key === 'religion' && person.religion === '不公開'))
+    .map(([key, label]) => {
+      const raw = Array.isArray(person[key]) ? person[key] : [person[key]];
+      const value = key === 'courses' ? `${raw.length} 門` : key === 'languages' ? raw.slice(0, 2).join('、') + (raw.length > 2 ? ` +${raw.length - 2}` : '') : raw.join('、');
+      const fullValue = key === 'courses' ? raw.map(normalizeCourseTitle).join('、') : raw.join('、');
+      return { label, value, fullValue };
+    });
+  const lineOne = academic.map(([key, label, value]) => `<span aria-label="${label}：${esc(value)}">${label} ${esc(value)}</span>`).join('<i aria-hidden="true">·</i>');
+  const lineTwo = details.map(({ label, value, fullValue }) => `<span aria-label="${label}：${esc(fullValue)}" title="${label}：${esc(fullValue)}">${label} ${esc(value)}</span>`).join('<i aria-hidden="true">·</i>');
+  return lineOne || lineTwo ? `<div class="explore-metadata" aria-label="公開的基本資料">${lineOne ? `<div class="explore-metadata-line explore-metadata-primary">${lineOne}</div>` : ''}${lineTwo ? `<div class="explore-metadata-line explore-metadata-secondary">${lineTwo}</div>` : ''}</div>` : '';
 }
 
 const exploreTagGroups = [
@@ -944,7 +950,8 @@ function getVisibleTagRecords(person) {
 
 function renderExploreTags(person, profile = service.state().profile) {
   const allTags = getVisibleTagRecords(person);
-  const limits = { interests: 8, personalityTags: 5, appearanceTags: 5 };
+  const compactPhone = window.matchMedia?.('(max-width: 780px)').matches;
+  const limits = compactPhone ? { interests: 3, personalityTags: 2, appearanceTags: 2 } : { interests: 8, personalityTags: 5, appearanceTags: 5 };
   const groups = exploreTagGroups.map(([key, label]) => {
     const commonInterests = key === 'interests' ? new Set(getCommonProfileValues(person, profile, 'interests')) : null;
     const values = allTags.filter((tag) => tag.key === key && (!commonInterests || !commonInterests.has(tag.value)));
@@ -961,7 +968,7 @@ function renderExploreTags(person, profile = service.state().profile) {
       return `<span class="explore-tag ${tagStyle} ${tagStyle === 'interest-tag' ? `interest-color-${colorGroup}` : ''} ${isCommon ? 'is-common' : ''}" ${isCommon ? 'title="你們共同的標籤"' : ''}>${isCommon ? '<b>共同</b> ' : ''}#${esc(value)}</span>`;
     }).join('');
     const more = remaining > 0 ? `<button class="explore-tag-more" type="button" data-action="toggle-explore-tag-group" data-id="${esc(person.id)}" data-group="${key}" aria-expanded="false">+${remaining}</button>` : expanded ? `<button class="explore-tag-more" type="button" data-action="toggle-explore-tag-group" data-id="${esc(person.id)}" data-group="${key}" aria-expanded="true">收合</button>` : '';
-    return `<section class="explore-tag-group"><h3>${label}</h3><div>${chips}${more}</div></section>`;
+    return `<section class="explore-tag-group ${expanded ? 'is-expanded' : ''}"><h3>${label}</h3><div>${chips}${more}</div></section>`;
   }).join('');
   return groups ? `<section class="explore-tags" aria-label="公開標籤">${groups}</section>` : '';
 }
