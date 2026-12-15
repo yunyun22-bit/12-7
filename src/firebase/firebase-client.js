@@ -1,0 +1,47 @@
+import { firebaseAppCheckSiteKey, firebaseConfig, hasFirebaseConfig } from '../../firebase-config.js';
+export { firebaseAppCheckSiteKey };
+
+export const schoolEmailPattern = /^[^\s@]+@g\.ncu\.edu\.tw$/i;
+export const firebaseSetupError = 'Firebase 設定尚未完成；目前仍使用示範模式。';
+export const firebaseConfigured = hasFirebaseConfig() && Boolean(firebaseAppCheckSiteKey.trim());
+export let firebaseEnabled = false;
+export let firebaseInitError = '';
+export let firebaseClient = null;
+
+if (firebaseConfigured) {
+ try {
+  const version = '11.10.0';
+  const base = `https://www.gstatic.com/firebasejs/${version}`;
+  const [appSdk, authSdk, firestoreSdk, appCheckSdk] = await Promise.all([
+    import(`${base}/firebase-app.js`),
+    import(`${base}/firebase-auth.js`),
+    import(`${base}/firebase-firestore.js`),
+    import(`${base}/firebase-app-check.js`)
+  ]);
+  const app = appSdk.initializeApp(firebaseConfig);
+  const auth = authSdk.getAuth(app);
+  const db = firestoreSdk.getFirestore(app);
+  let appCheck = null;
+  if (firebaseAppCheckSiteKey) {
+    appCheck = appCheckSdk.initializeAppCheck(app, {
+      provider: new appCheckSdk.ReCaptchaV3Provider(firebaseAppCheckSiteKey),
+      isTokenAutoRefreshEnabled: true
+    });
+  }
+  firebaseClient = { app, auth, db, authSdk, firestoreSdk, appCheck };
+  firebaseEnabled = true;
+ } catch (error) {
+  firebaseInitError = error?.message || 'Firebase SDK 無法載入。';
+ }
+}
+
+export function firebaseErrorMessage(error) {
+  const code = String(error?.code || '');
+  if (code === 'auth/email-already-in-use') return '此學校信箱已註冊，請直接登入或重設密碼。';
+  if (code === 'auth/invalid-credential' || code === 'auth/user-not-found' || code === 'auth/wrong-password') return '信箱或密碼不正確。';
+  if (code === 'auth/weak-password') return '密碼至少需要 8 個字元。';
+  if (code === 'auth/too-many-requests') return '操作次數較多，請稍後再試。';
+  if (code === 'permission-denied' || code === 'firestore/permission-denied') return '此帳號無法使用，或目前沒有讀取資料的權限。';
+  if (code === 'unavailable' || code === 'auth/network-request-failed') return '網路連線失敗，請檢查網路後重試。';
+  return error?.message || 'Firebase 服務目前無法完成這項操作，請稍後重試。';
+}

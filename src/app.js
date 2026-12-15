@@ -1,5 +1,5 @@
-import { service } from './services/app-service.js?v=nicecu-avatar-setup-20261214-r1';
-import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=nicecu-avatar-setup-20261214-r1';
+import { service } from './services/app-service.js?v=nicecu-firebase-prototype-20261215';
+import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=nicecu-firebase-prototype-20261215';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
 import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js?v=profile-edit-partial-save-no-pagecount-20261210';
@@ -45,6 +45,7 @@ let profileReminderTimer = null;
 let profileReminderShown = false;
 let personalSettingSection = '';
 let coursePickerState = null;
+let firebaseAuthMode = 'login';
 const expandedExploreTagGroups = new Set();
 const expandedSearchTagCards = new Set();
 const courseCatalogPromise = loadCourseCatalog();
@@ -113,6 +114,7 @@ const avatarCharacter = (symbol) => {
 const avatarBackground = (value) => avatarBackgrounds.find(({ value: color }) => color === value)?.value || avatarBackgrounds[0].value;
 const avatar = (symbol, extra = '', background = '') => `<span class="avatar ${extra}" style="--avatar-bg:${avatarBackground(background)}" aria-hidden="true">${avatarCharacter(symbol)}</span>`;
 const badge = (text, cls = '') => `<span class="badge ${cls}">${esc(text)}</span>`;
+const peerVerificationBadge = (person) => person?.isMock ? badge('模擬人物', 'sand') : badge('✓ 已用學校信箱驗證', 'green');
 const normalizeCourseTitle = (value) => String(value || '').split('｜')[0].trim();
 const localDateKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 function renderChoiceField({ id, kind, name, label, selected = [], multiple = false, placeholder = '請選擇', fullWidth = false, hint = '', tagGroup = '', required = false }) {
@@ -646,7 +648,23 @@ function navItem(id, label, glyph, active, count = 0) {
 }
 
 function authView() {
-  return `<main class="auth-wrap"><section class="auth-card login-card"><div class="auth-brand">${brandElement()}</div><p class="eyebrow">校園交友原型試用</p><h1>在共同生活圈，<br>認識新朋友。</h1><p class="muted">輸入中央大學學生信箱開始體驗。這是本機模擬登入，不會連接帳號服務或寄送郵件。</p><form id="school-email-login-form" class="stack-form"><label for="school-email">中央大學學生信箱</label><div class="input-icon">${icon('✉')}<input id="school-email" name="schoolEmail" type="email" required autocomplete="email" placeholder="name@g.ncu.edu.tw"></div><p class="field-note">僅接受 @g.ncu.edu.tw 格式；信箱資格不會在原型中實際驗證。</p><button class="btn primary full" type="submit">開始模擬體驗</button></form><div class="login-notice">個人資料與互動內容皆為虛構原型資料</div></section><p class="auth-foot">友誼為主｜匿名頭貼｜由你決定分享哪些資料</p></main>`;
+  const status = service.state();
+  if (service.isFirebaseMode()) {
+    if (status.firebaseStatus === 'connecting' || status.firebaseStatus === 'loading') return `<main class="auth-wrap"><section class="auth-card login-card"><div class="auth-brand">${brandElement()}</div><h1>連線中</h1><p class="muted">正在安全地載入你的校園資料…</p></section></main>`;
+    const registration = firebaseAuthMode === 'register';
+    return `<main class="auth-wrap"><section class="auth-card login-card"><div class="auth-brand">${brandElement()}</div><p class="eyebrow">中央大學校園交友</p><h1>${registration ? '建立帳號' : '登入 NiceCU'}</h1><p class="muted">使用 @g.ncu.edu.tw 學校信箱。信箱驗證後即可進入校園功能。</p><form id="firebase-auth-form" class="stack-form"><label for="firebase-email">中央大學學生信箱</label><div class="input-icon">${icon('✉')}<input id="firebase-email" name="email" type="email" required autocomplete="email" placeholder="name@g.ncu.edu.tw"></div><label for="firebase-password">密碼</label><input id="firebase-password" name="password" type="password" minlength="8" ${registration ? 'required autocomplete="new-password"' : 'required autocomplete="current-password"'} placeholder="至少 8 個字元">${registration ? '<label class="terms-consent"><input type="checkbox" name="termsConsent" required><span>我已閱讀並同意<a href="./privacy-policy.html" target="_blank" rel="noopener">隱私政策</a>與<a href="./terms-of-service.html" target="_blank" rel="noopener">使用條款</a></span></label>' : '<button type="button" class="text-button forgot-password-button" data-action="send-password-reset">忘記密碼？寄送重設信</button>'}<button class="btn primary full" type="submit">${registration ? '註冊並寄送驗證信' : '登入'}</button></form><p class="auth-mode-switch">${registration ? '已經有帳號？' : '還沒有帳號？'} <button type="button" class="text-button" data-action="auth-mode" data-value="${registration ? 'login' : 'register'}">${registration ? '返回登入' : '建立帳號'}</button></p><p class="auth-legal-links"><a href="./privacy-policy.html" target="_blank" rel="noopener">隱私政策</a><span>·</span><a href="./terms-of-service.html" target="_blank" rel="noopener">使用條款</a></p><p class="auth-foot">已用學校信箱驗證後才可使用探索、搜尋與互動功能。</p></section></main>`;
+  }
+  return `<main class="auth-wrap"><section class="auth-card login-card"><div class="auth-brand">${brandElement()}</div><p class="eyebrow">校園交友原型試用</p><h1>在共同生活圈，<br>認識新朋友。</h1><p class="muted">輸入中央大學學生信箱開始體驗。這是本機模擬登入，不會連接帳號服務或寄送郵件。</p>${service.firebaseNotice() ? `<div class="privacy-callout" role="status">${esc(service.firebaseNotice())}</div>` : ''}<form id="school-email-login-form" class="stack-form"><label for="school-email">中央大學學生信箱</label><div class="input-icon">${icon('✉')}<input id="school-email" name="schoolEmail" type="email" required autocomplete="email" placeholder="name@g.ncu.edu.tw"></div><p class="field-note">僅接受 @g.ncu.edu.tw 格式；信箱資格不會在原型中實際驗證。</p><button class="btn primary full" type="submit">開始模擬體驗</button></form><div class="login-notice">個人資料與互動內容皆為虛構原型資料</div></section><p class="auth-foot">友誼為主｜匿名頭貼｜由你決定分享哪些資料</p></main>`;
+}
+
+function verificationView() {
+  const email = esc(service.state().session?.email || '你的學校信箱');
+  return `<main class="auth-wrap"><section class="auth-card login-card verification-card"><div class="auth-brand">${brandElement()}</div><p class="eyebrow">完成信箱驗證</p><h1>請先驗證學校信箱</h1><p class="muted">我們已寄出驗證信至 <strong>${email}</strong>。請點開信中的連結，再回來確認；驗證前無法進入 NiceCU 功能頁。</p><div class="verification-actions"><button class="btn primary full" type="button" data-action="refresh-email-verification">我已完成驗證，重新檢查</button><button class="btn outline full" type="button" data-action="resend-verification-email">重新寄送驗證信</button><button class="text-button" type="button" data-action="signout">登出</button></div><p class="auth-foot">我們只會顯示「已用學校信箱驗證」，不會公開你的信箱。</p></section></main>`;
+}
+
+function firebaseFailureView() {
+  const message = esc(service.state().firebaseError || '資料服務暫時無法使用。');
+  return `<main class="auth-wrap"><section class="auth-card login-card"><div class="auth-brand">${brandElement()}</div><h1>暫時無法載入資料</h1><p class="muted">${message}</p><div class="verification-actions"><button class="btn primary full" type="button" data-action="retry-firebase">重試連線</button><button class="btn outline full" type="button" data-action="signout">登出</button></div></section></main>`;
 }
 
 function onboardingView() {
@@ -870,7 +888,7 @@ function renderExplore() {
   const header = '<div class="page-head explore-page-heading"><div><h1>探索</h1><p class="muted">從共同的校園生活開始認識新朋友</p></div></div>';
   if (!candidate) return `${header}<section class="explore-empty-state"><div class="explore-empty-icon" aria-hidden="true">⌖</div><h2>今天先看到這裡</h2><p>略過的人明天會重新加入探索；已送出邀請或封鎖的人不會再出現。</p><div class="explore-empty-actions"><button class="btn primary" data-nav="search">去搜尋找人</button><button class="btn outline" data-nav="activities">去揪團看活動</button></div></section>${notices}`;
   const displayName = personDisplayName(candidate);
-  return `${header}${s.profile.paused ? `<div class="notice-banner">⏸ 你已暫停出現在推薦與搜尋中。<button class="text-button" data-action="resume-discovery">恢復曝光</button></div>` : ''}<div class="explore-grid"><article class="profile-card featured-card"><div class="featured-art" style="--avatar-bg:${avatarBackground(candidate.avatarBg)}"><span class="featured-avatar">${avatarCharacter(candidate.avatar)}</span><div class="featured-heading-copy"><div class="explore-name-title"><h2 title="${esc(displayName)}">${esc(displayName)}</h2><button type="button" class="badge light explore-verified-badge" data-action="verified-explainer">✓ 認證</button></div><p class="explore-major-line">${isPeerFieldPublic(candidate, 'major') ? esc(candidate.major) : '科系未公開'}・${isPeerFieldPublic(candidate, 'year') ? esc(candidate.year) : '年級未公開'}${renderExploreCardGender(candidate)}</p></div><button type="button" class="candidate-menu-button" data-action="candidate-safety-menu" data-id="${esc(candidate.id)}" aria-label="人物卡選單" title="人物卡選單">⋯</button></div><div class="featured-body">${renderExploreCommonPoints(candidate, s.profile)}${renderExploreTags(candidate, s.profile)}${renderExploreCardMetadata(candidate)}<div class="card-actions"><button class="btn outline" data-action="skip" data-id="${candidate.id}">略過</button><button class="btn primary" data-action="like" data-id="${candidate.id}">♡　想認識</button></div></div></article></div>${notices}`;
+  return `${header}${s.profile.paused ? `<div class="notice-banner">⏸ 你已暫停出現在推薦與搜尋中。<button class="text-button" data-action="resume-discovery">恢復曝光</button></div>` : ''}<div class="explore-grid"><article class="profile-card featured-card"><div class="featured-art" style="--avatar-bg:${avatarBackground(candidate.avatarBg)}"><span class="featured-avatar">${avatarCharacter(candidate.avatar)}</span><div class="featured-heading-copy"><div class="explore-name-title"><h2 title="${esc(displayName)}">${esc(displayName)}</h2>${candidate.isMock ? peerVerificationBadge(candidate) : '<button type="button" class="badge light explore-verified-badge" data-action="verified-explainer">✓ 認證</button>'}</div><p class="explore-major-line">${isPeerFieldPublic(candidate, 'major') ? esc(candidate.major) : '科系未公開'}・${isPeerFieldPublic(candidate, 'year') ? esc(candidate.year) : '年級未公開'}${renderExploreCardGender(candidate)}</p></div><button type="button" class="candidate-menu-button" data-action="candidate-safety-menu" data-id="${esc(candidate.id)}" aria-label="人物卡選單" title="人物卡選單">⋯</button></div><div class="featured-body">${renderExploreCommonPoints(candidate, s.profile)}${renderExploreTags(candidate, s.profile)}${renderExploreCardMetadata(candidate)}<div class="card-actions"><button class="btn outline" data-action="skip" data-id="${candidate.id}">略過</button><button class="btn primary" data-action="like" data-id="${candidate.id}">♡　想認識</button></div></div></article></div>${notices}`;
 }
 
 function renderExploreGender(person) {
@@ -1228,7 +1246,7 @@ function renderSearchResultCard(person) {
   const activeTime = formatActiveTimeAgo(searchActivityTime(person));
   const commonCounts = [['共同課程', common.courses.length], ['共同空堂', common.availability.length], ['共同社團', common.clubs.length], ['共同興趣', common.interests.length]];
   const commonSummary = commonCounts.filter(([, count]) => count > 0).map(([label, count]) => `<span>${label} ${count}</span>`).join('');
-  return `<article class="result-card" data-peer-card data-peer-id="${esc(person.id)}"><button type="button" class="search-result-open" data-action="search-profile" data-id="${esc(person.id)}">${avatar(person.avatar, 'result-avatar', person.avatarBg)}<span class="result-info"><strong class="result-name">${matchingName} ${badge('✓ 認證', 'light')}</strong><span class="result-major">${majorMarkup}・${yearMarkup}${renderExploreCardGender(person)}</span><span class="search-active-time">${esc(activeTime)}</span>${commonSummary ? `<span class="search-common-summary">${commonSummary}</span>` : ''}<span class="search-open-hint">查看完整名片　›</span></span></button><div class="search-result-tags">${renderSearchResultTags(person, common)}</div><div class="result-card-actions"><button class="btn primary small" data-action="search-like" data-id="${esc(person.id)}" ${outgoing || alreadyFriend ? 'disabled' : ''}>${outgoing ? '已送出' : alreadyFriend ? '已配對' : '♡　想認識'}</button></div></article>`;
+  return `<article class="result-card" data-peer-card data-peer-id="${esc(person.id)}"><button type="button" class="search-result-open" data-action="search-profile" data-id="${esc(person.id)}">${avatar(person.avatar, 'result-avatar', person.avatarBg)}<span class="result-info"><strong class="result-name">${matchingName} ${peerVerificationBadge(person)}</strong><span class="result-major">${majorMarkup}・${yearMarkup}${renderExploreCardGender(person)}</span><span class="search-active-time">${esc(activeTime)}</span>${commonSummary ? `<span class="search-common-summary">${commonSummary}</span>` : ''}<span class="search-open-hint">查看完整名片　›</span></span></button><div class="search-result-tags">${renderSearchResultTags(person, common)}</div><div class="result-card-actions"><button class="btn primary small" data-action="search-like" data-id="${esc(person.id)}" ${outgoing || alreadyFriend ? 'disabled' : ''}>${outgoing ? '已送出' : alreadyFriend ? '已配對' : '♡　想認識'}</button></div></article>`;
 }
 
 function highlightSearchText(value, terms = []) {
@@ -1714,7 +1732,10 @@ function renderPersonal() {
     ['privacy','資料公開範圍','管理其他人可查看的資料'],
     ['theme','介面配色',`目前：${currentTheme.label}`]
   ];
-  return `<div class="page-head"><div><h1>個人設定</h1><p class="muted">選擇項目以編輯細節</p></div></div><div class="personal-layout"><section class="personal-main">${renderProfileCompletion(p)}<div class="settings-card personal-setting-list">${entries.map(([id,label,description]) => `<button class="personal-setting-link" type="button" data-action="open-personal-setting" data-section="${id}"><span><strong>${label}</strong><small>${esc(description)}</small></span><b aria-hidden="true">›</b></button>`).join('')}</div></section><aside class="personal-side"><div class="profile-summary"><div class="summary-avatar" style="--avatar-bg:${esc(previewBg)};">${avatarCharacter(p.avatar)}</div><h2>${esc(p.nickname)}</h2><p>${esc(p.major)}・${esc(p.year)}</p>${badge('✓ 模擬學生帳號', 'green')}<div class="summary-note">其他人只能看到你選擇公開的資料與虛擬頭貼。</div></div><div class="settings-card safety-settings"><h3>隱私與帳號</h3><button class="setting-link" data-action="toggle-pause"><span>⏸</span><span>${p.paused ? '恢復推薦與搜尋曝光' : '暫停推薦與搜尋曝光'}</span><b>›</b></button><button class="setting-link" data-action="report-self"><span>⚑</span><span>安全與檢舉說明</span><b>›</b></button><button class="setting-link" data-action="signout"><span>↪</span><span>登出學校信箱帳號</span><b>›</b></button><button class="setting-link danger" data-action="delete-account"><span>⌫</span><span>刪除模擬帳號資料</span><b>›</b></button></div></aside></div>`;
+  const blockedCount = (service.state().blocked || []).length;
+  const notifications = { invitations: true, messages: true, ...(p.notifications || {}) };
+  const accountLabel = service.isFirebaseMode() ? '刪除帳號' : '刪除模擬帳號資料';
+  return `<div class="page-head"><div><h1>個人設定</h1><p class="muted">選擇項目以編輯細節</p></div></div><div class="personal-layout"><section class="personal-main">${renderProfileCompletion(p)}<div class="settings-card personal-setting-list">${entries.map(([id,label,description]) => `<button class="personal-setting-link" type="button" data-action="open-personal-setting" data-section="${id}"><span><strong>${label}</strong><small>${esc(description)}</small></span><b aria-hidden="true">›</b></button>`).join('')}</div></section><aside class="personal-side"><div class="profile-summary"><div class="summary-avatar" style="--avatar-bg:${esc(previewBg)};">${avatarCharacter(p.avatar)}</div><h2>${esc(p.nickname)}</h2><p>${esc(p.major)}・${esc(p.year)}</p>${badge(service.isFirebaseMode() ? '✓ 已用學校信箱驗證' : '✓ 模擬學生帳號', 'green')}<div class="summary-note">其他人只能看到你選擇公開的資料與虛擬頭貼。</div></div><div class="settings-card safety-settings"><h3>隱私與帳號</h3><button class="setting-link" data-action="toggle-pause"><span>⏸</span><span>${p.paused ? '恢復推薦與搜尋曝光' : '暫停推薦與搜尋曝光'}</span><b>›</b></button><button class="setting-link" data-action="manage-blocks"><span>⊘</span><span>封鎖名單（${blockedCount}）</span><b>›</b></button><div class="notification-settings"><strong>提醒設定</strong><button class="setting-link" type="button" data-action="toggle-notification-setting" data-key="invitations" aria-pressed="${notifications.invitations}"><span>邀請提醒</span><b>${notifications.invitations ? '開啟' : '關閉'}</b></button><button class="setting-link" type="button" data-action="toggle-notification-setting" data-key="messages" aria-pressed="${notifications.messages}"><span>訊息提醒</span><b>${notifications.messages ? '開啟' : '關閉'}</b></button></div><button class="setting-link" data-action="report-self"><span>⚑</span><span>安全與檢舉說明</span><b>›</b></button><button class="setting-link" data-action="signout"><span>↪</span><span>登出學校信箱帳號</span><b>›</b></button><button class="setting-link danger" data-action="delete-account"><span>⌫</span><span>${accountLabel}</span><b>›</b></button></div></aside></div>`;
 }
 
 function renderPersonalSettingDetail(p, currentTheme) {
@@ -1726,7 +1747,9 @@ function renderPersonalSettingDetail(p, currentTheme) {
 
 function page() {
   const s = service.state();
-  if (!s.session?.verified) return authView();
+  if (!s.session?.verified) return service.isFirebaseMode() && s.session?.email ? verificationView() : authView();
+  if (service.isFirebaseMode() && s.firebaseStatus === 'loading') return authView();
+  if (service.isFirebaseMode() && s.firebaseStatus === 'error') return firebaseFailureView();
   if (!s.profile.onboardingComplete || (s.profile.onboardingVersion || 0) < 2) return onboardingView();
   applyTheme();
   const active = requestMode ? 'requests' : s.activeView;
@@ -1790,6 +1813,7 @@ function scrollActivePageToTop() {
 function render() {
   applyTheme();
   app.innerHTML = page();
+  service.watchView(service.state().activeView, selectedFriendId, selectedGroupId);
   markRequiredLabels();
   renderInlineThemeOptions();
   if (service.state().activeView === 'messages' && (selectedFriendId || selectedGroupId)) {
@@ -2131,7 +2155,7 @@ function showProfile(id) {
   if (!p) return;
   const shared = isPeerFieldPublic(p, 'interests') ? (p.shared || []) : [];
   const courses = isPeerFieldPublic(p, 'courses') ? `<p>公開修課：${esc((p.courses || []).join('、') || '尚未填寫')}</p>` : '<p class="field-note">修課資料未公開。</p>';
-  modal('匿名名片', `<div class="profile-modal"><div class="modal-avatar" style="--avatar-bg:${avatarBackground(p.avatarBg)}">${avatarCharacter(p.avatar)}</div><div><h2>${esc(personDisplayName(p))}</h2><p>${isPeerFieldPublic(p, 'major') ? esc(p.major) : '科系未公開'}・${isPeerFieldPublic(p, 'year') ? esc(p.year) : '年級未公開'}</p>${badge('✓ 模擬學生帳號', 'green')}</div></div><h3>允許公開的共同點</h3><div class="chips">${shared.map((x) => badge(x, 'sage')).join('')}</div>${courses}<p class="field-note">真實姓名與照片預設不公開。</p>`, `<button class="btn outline" data-action="close-modal">關閉</button><button class="btn primary" data-action="modal-like" data-id="${id}">♡ 想認識</button>`);
+  modal('匿名名片', `<div class="profile-modal"><div class="modal-avatar" style="--avatar-bg:${avatarBackground(p.avatarBg)}">${avatarCharacter(p.avatar)}</div><div><h2>${esc(personDisplayName(p))}</h2><p>${isPeerFieldPublic(p, 'major') ? esc(p.major) : '科系未公開'}・${isPeerFieldPublic(p, 'year') ? esc(p.year) : '年級未公開'}</p>${peerVerificationBadge(p)}</div></div><h3>允許公開的共同點</h3><div class="chips">${shared.map((x) => badge(x, 'sage')).join('')}</div>${courses}<p class="field-note">真實姓名與照片預設不公開。</p>`, `<button class="btn outline" data-action="close-modal">關閉</button><button class="btn primary" data-action="modal-like" data-id="${id}">♡ 想認識</button>`);
 }
 
 function showSearchProfile(id) {
@@ -2151,7 +2175,7 @@ function showSearchProfile(id) {
   ].join('');
   const major = isPeerFieldPublic(person, 'major') ? person.major : '科系未公開';
   const year = isPeerFieldPublic(person, 'year') ? person.year : '年級未公開';
-  modal('完整名片', `<div class="profile-modal"><div class="modal-avatar" style="--avatar-bg:${avatarBackground(person.avatarBg)}">${avatarCharacter(person.avatar)}</div><div><h2>${esc(personDisplayName(person))}</h2><p>${esc(major)}・${esc(year)}</p>${badge('✓ 模擬學生帳號', 'green')}</div></div><section class="search-profile-details"><h3>基本資料</h3><div class="peer-detail-list">${basics}</div><h3>興趣與生活</h3><div class="peer-detail-list">${details}</div></section>`, `<button type="button" class="btn outline" data-action="close-modal">關閉</button><button type="button" class="btn primary" data-action="search-like" data-id="${esc(id)}">♡ 想認識</button>`);
+  modal('完整名片', `<div class="profile-modal"><div class="modal-avatar" style="--avatar-bg:${avatarBackground(person.avatarBg)}">${avatarCharacter(person.avatar)}</div><div><h2>${esc(personDisplayName(person))}</h2><p>${esc(major)}・${esc(year)}</p>${peerVerificationBadge(person)}</div></div><section class="search-profile-details"><h3>基本資料</h3><div class="peer-detail-list">${basics}</div><h3>興趣與生活</h3><div class="peer-detail-list">${details}</div></section>`, `<button type="button" class="btn outline" data-action="close-modal">關閉</button><button type="button" class="btn primary" data-action="search-like" data-id="${esc(id)}">♡ 想認識</button>`);
 }
 
 function showRequestProfile(requestId, source = requestTab) {
@@ -2167,7 +2191,7 @@ function showRequestProfile(requestId, source = requestTab) {
     ? `${isPeerFieldPublic(person, 'major') ? person.major : '科系未公開'}・${isPeerFieldPublic(person, 'year') ? person.year : '年級未公開'}`
     : record.major || '科系資料未公開';
   const profileBody = person
-    ? `<div class="profile-modal request-profile-heading">${avatar(person.avatar, 'modal-avatar', person.avatarBg)}<div><h2>${esc(personDisplayName(person))}</h2><p>${esc(major)}</p>${badge('✓ 模擬學生帳號', 'green')}</div></div><div class="request-profile-details">${renderPeerDetails(person)}</div>`
+    ? `<div class="profile-modal request-profile-heading">${avatar(person.avatar, 'modal-avatar', person.avatarBg)}<div><h2>${esc(personDisplayName(person))}</h2><p>${esc(major)}</p>${peerVerificationBadge(person)}</div></div><div class="request-profile-details">${renderPeerDetails(person)}</div>`
     : `<div class="profile-modal">${avatar(record.avatar, 'modal-avatar')}<div><h2>${esc(title)}</h2><p>${esc(major)}</p></div></div><p class="muted">這筆舊邀請沒有對應到完整模擬名片。</p>`;
   let actions = '<button class="btn outline" data-action="close-modal">返回邀請列表</button>';
   if (source === 'received' && record.status === 'pending') actions += `<button class="btn outline" data-action="decline-request" data-id="${esc(record.id)}">略過</button><button class="btn primary" data-action="accept-request" data-id="${esc(record.id)}">✓ 同意</button>`;
@@ -2323,11 +2347,45 @@ async function handleAction(action, target) {
         render();
         break;
       }
-      case 'signout':
-        service.signOut();
-        render(); toast('已登出模擬帳號');
+      case 'auth-mode': firebaseAuthMode = target.dataset.value === 'register' ? 'register' : 'login'; render(); break;
+      case 'send-password-reset': {
+        const email = document.querySelector('#firebase-email')?.value || '';
+        await service.sendPasswordReset(email);
+        toast('如果此信箱已註冊，重設密碼郵件已寄出。');
         break;
-      case 'open-requests': service.markRequestsRead(); requestMode = true; requestTab = 'received'; render(); break;
+      }
+      case 'resend-verification-email': await service.resendVerificationEmail(); toast('驗證信已重新寄出。'); break;
+      case 'refresh-email-verification': {
+        const verified = await service.refreshEmailVerification();
+        if (verified) { render(); toast('已用學校信箱驗證'); }
+        else toast('尚未偵測到驗證，請先點開學校信箱中的連結。', 'error');
+        break;
+      }
+      case 'retry-firebase': await service.retryFirebase(); break;
+      case 'unblock-user': await service.unblock(target.dataset.id); closeModal(); toast('已解除封鎖'); render(); break;
+      case 'manage-blocks': {
+        const blocked = service.state().blocked || [];
+        const entries = blocked.map((id) => {
+          const person = service.state().candidates.find((item) => item.id === id) || service.state().friends.find((item) => item.id === id || item.peerUid === id);
+          const name = person?.nickname || `使用者 ${String(id).slice(0, 8)}`;
+          return `<div class="blocked-user-row"><span>${esc(name)}</span><button type="button" class="btn outline small" data-action="unblock-user" data-id="${esc(id)}">解除封鎖</button></div>`;
+        }).join('');
+        modal('封鎖名單', entries || '<div class="empty-state"><strong>目前沒有封鎖對象</strong><p>你封鎖的使用者會列在這裡。</p></div>', '<button type="button" class="btn primary" data-action="close-modal">完成</button>');
+        break;
+      }
+      case 'toggle-notification-setting': {
+        const key = target.dataset.key;
+        const current = service.state().profile.notifications?.[key] !== false;
+        service.updateNotificationSetting(key, !current);
+        toast(!current ? '提醒已開啟' : '提醒已關閉');
+        render();
+        break;
+      }
+      case 'signout':
+        await service.signOut();
+        render(); toast(service.isFirebaseMode() ? '已安全登出' : '已登出模擬帳號');
+        break;
+      case 'open-requests': requestMode = true; requestTab = 'received'; render(); service.markRequestsRead(); render(); break;
       case 'request-tab': requestTab = target.dataset.value; render(); break;
       case 'sent-invite-status': sentInviteStatus = target.dataset.value; render(); break;
       case 'open-choice-picker': openChoicePicker(target.dataset.choice, target.dataset.fieldId || ''); break;
@@ -2680,8 +2738,10 @@ async function handleAction(action, target) {
       case 'resume-discovery': service.pauseDiscovery(false); toast('已恢復推薦與搜尋曝光'); render(); break;
       case 'share-identity': modal('好友後分享個人資料', '<p>成為好友後，你可以自願公開真實姓名或照片。兩者與虛擬頭貼分開設定，預設不公開，且可撤回未來存取。</p><div class="privacy-callout">本階段使用虛構資料，分享開關以流程示意呈現。</div>', '<button class="btn primary" data-action="close-modal">了解</button>'); break;
       case 'report-self': modal('安全與檢舉', '<p>若遇到騷擾、詐騙或不受歡迎的追求，可使用檢舉與封鎖。此原型會模擬送出檢舉，不連接 AI 或外部服務。</p>', '<button class="btn primary" data-action="close-modal">了解</button>'); break;
-      case 'delete-account': confirmModal('刪除模擬帳號', '這會清除本機原型資料並登出。此操作無法復原。', 'confirm-delete'); break;
-      case 'confirm-delete': service.deleteAccount(); selectedFriendId = null; requestMode = false; closeModal(); render(); toast('模擬資料已清除'); break;
+      case 'delete-account': confirmModal('刪除帳號', service.isFirebaseMode() ? '這會刪除你的帳號資料並登出。下一步會再次要求確認。' : '這會清除本機原型資料並登出。下一步會再次要求確認。', 'confirm-delete-step-two'); break;
+      case 'confirm-delete-step-two': confirmModal('最後確認刪除', '刪除後無法復原。確定要刪除帳號與可存取的 NiceCU 資料嗎？', 'confirm-delete'); break;
+      case 'confirm-delete':
+        await service.deleteAccount(); selectedFriendId = null; requestMode = false; closeModal(); render(); toast(service.isFirebaseMode() ? '帳號已刪除' : '模擬資料已清除'); break;
       case 'close-modal': { const refreshProfile = !!document.querySelector('#modal-root .profile-edit-modal'); closeModal(); if (refreshProfile) render(); break; }
       case 'sent-requests': requestTab = 'sent'; render(); break;
       case 'toggle-menu': document.querySelector('.sidebar')?.classList.toggle('mobile-open'); break;
@@ -2757,6 +2817,22 @@ document.addEventListener('click', (event) => {
 document.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.target;
+  if (form.id === 'firebase-auth-form') {
+    const data = new FormData(form);
+    const email = String(data.get('email') || '').trim();
+    const password = String(data.get('password') || '');
+    try {
+      if (firebaseAuthMode === 'register') {
+        await service.registerSchoolEmail(email, password, data.get('termsConsent') === 'on');
+        toast('帳號已建立，請查看學校信箱完成驗證。');
+      } else {
+        await service.loginSchoolEmail(email, password);
+      }
+    } catch (error) {
+      toast(error.message || '登入或註冊失敗，請確認信箱與設定。', 'error');
+    }
+    return;
+  }
   if (form.id === 'school-email-login-form') {
     const email = String(new FormData(form).get('schoolEmail') || '').trim();
     try {
@@ -2922,5 +2998,10 @@ document.addEventListener('pointerup', (event) => {
 
 document.addEventListener('keydown', handlePickerKeydown);
 
-window.addEventListener('appstatechange', () => { applyTheme(); });
+window.addEventListener('appstatechange', () => {
+  applyTheme();
+  if (service.isFirebaseMode() && service.state().firebaseStatus === 'error') render();
+});
+window.addEventListener('firebaseauthchange', () => render());
+window.addEventListener('firebaseerror', (event) => toast(event.detail?.message || '資料同步失敗，請稍後重試。', 'error'));
 render();

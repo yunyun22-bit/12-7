@@ -1,4 +1,4 @@
-import { repository } from '../data/data-access.js?v=nicecu-avatar-setup-20261214-r1';
+import { firebaseMode, firebaseNotice, repository } from '../data/data-access.js?v=nicecu-firebase-prototype-20261215';
 
 const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const clock = () => new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -101,13 +101,38 @@ function reconcileInviteFriendState(state = repository.state) {
 
 export const service = {
   state: () => repository.state,
+  isFirebaseMode: () => firebaseMode,
+  firebaseNotice: () => firebaseNotice,
+  firebaseReady: () => repository.state.firebaseStatus === 'ready',
+  hasMoreCandidates: () => Boolean(repository.hasMoreCandidates),
+  hasMoreGroups: () => Boolean(repository.hasMoreGroups),
+  loadMoreCandidates: () => repository.loadMoreCandidates?.(),
+  loadMoreGroups: () => repository.loadMoreGroups?.(),
+  watchView: (view, friendId, groupId) => repository.watchView?.(view, friendId, groupId),
+  async registerSchoolEmail(email, password, agreedToTerms) {
+    if (!firebaseMode) throw new Error('Firebase 專案尚未設定，目前是示範登入模式。');
+    if (String(password || '').length < 8) throw new Error('密碼至少需要 8 個字元。');
+    return repository.createAccount(email, password, agreedToTerms);
+  },
+  async loginSchoolEmail(email, password) {
+    if (!firebaseMode) throw new Error('Firebase 專案尚未設定，目前是示範登入模式。');
+    return repository.login(email, password);
+  },
+  async resendVerificationEmail() { return repository.resendVerification?.(); },
+  async refreshEmailVerification() { return repository.refreshVerification?.(); },
+  async sendPasswordReset(email) { return repository.sendPasswordReset?.(email); },
+  async retryFirebase() { return repository.retry?.(); },
   signInSchoolEmail(email = 'student@g.ncu.edu.tw') {
+    if (firebaseMode) throw new Error('請使用學校信箱與密碼登入。');
     const schoolEmail = String(email || '').trim().toLowerCase();
     if (!/^[^\s@]+@g\.ncu\.edu\.tw$/.test(schoolEmail)) throw new Error('請使用 @g.ncu.edu.tw 中央大學學生信箱。');
     repository.state.session = { email: schoolEmail, verified: true };
     repository.save();
   },
-  signOut() { repository.state.session = null; repository.save(); },
+  signOut() {
+    if (firebaseMode) return repository.signOut();
+    repository.state.session = null; repository.save();
+  },
   updateProfile(changes) {
     const state = repository.state;
     const previousNickname = state.profile.nickname;
@@ -166,10 +191,12 @@ export const service = {
     repository.save();
   },
   sendInvite(id) {
+    rateLimitAction('invite', 20, 24 * 60 * 60 * 1000);
     if (!repository.state.session?.verified) throw new Error('請先模擬登入。');
     const person = repository.state.candidates.find((p) => p.id === id);
     if (!person) throw new Error('找不到這位同學。');
     if (hasFriendForPerson(repository.state, id, person.nickname)) throw new Error('你們已經是好友，可以直接前往聊天。');
+    if (firebaseMode && repository.state.requests.some((request) => request.personId === id && request.status === 'pending')) throw new Error('對方已送出邀請，請到收到邀請中回覆。');
     if (repository.state.outgoingInvites.some((x) => x.personId === id && x.status === 'pending')) throw new Error('你已送出邀請，請等待對方回覆。');
     const major = person.privacy?.major === 'hidden' ? '科系未公開' : person.major;
     const year = person.privacy?.year === 'hidden' ? '年級未公開' : person.year;
@@ -204,11 +231,14 @@ export const service = {
     }
     if (accept && !hasFriendForPerson(repository.state, req.personId, req.nickname)) {
       const person = repository.state.candidates.find((candidate) => candidate.id === req.personId);
-      repository.state.friends.unshift({ id: makeId('f'), personId: req.personId, nickname: person?.nickname || req.nickname, avatar: person?.avatar || req.avatar, avatarBg: person?.avatarBg, last: '你們已成為好友，打聲招呼吧！', time: '剛剛', unread: 0, messages: [] });
+      const uid = repository.state.session?.uid;
+      const chatId = firebaseMode && uid ? [uid, req.personId].sort().join('__') : makeId('f');
+      repository.state.friends.unshift({ id: chatId, chatId, peerUid: firebaseMode ? req.personId : undefined, isMock: false, personId: req.personId, nickname: person?.nickname || req.nickname, avatar: person?.avatar || req.avatar, avatarBg: person?.avatarBg, last: '你們已成為好友，打聲招呼吧！', time: '剛剛', unread: 0, messages: [] });
     }
     repository.save();
   },
   sendMessage(friendId, text) {
+    rateLimitAction('message', 200, 24 * 60 * 60 * 1000);
     const friend = repository.state.friends.find((item) => item.id === friendId);
     if (!friend) throw new Error('目前無法傳送訊息。');
     const message = { id: makeId('m'), from: 'me', text, time: clock(), sentAt: Date.now() };
@@ -219,6 +249,7 @@ export const service = {
     return message;
   },
   sendGroupMessage(activityId, text) {
+    rateLimitAction('group-message', 200, 24 * 60 * 60 * 1000);
     const activity = repository.state.activities.find((item) => item.id === activityId);
     if (!activity?.joined || activity.status !== 'open') throw new Error('只有活動成員可在活動期間傳訊。');
     activity.messages ||= [];
@@ -338,6 +369,7 @@ export const service = {
   },
   cancelActivity(id) { const activity = repository.state.activities.find((item) => item.id === id); if (!(activity?.hostUserId === 'me' || activity?.host === repository.state.profile.nickname)) throw new Error('只有發起人可取消活動。'); if (activity.status !== 'open') return; activity.status = 'cancelled'; repository.save(); },
   createActivity(data) {
+    rateLimitAction('activity', 5, 24 * 60 * 60 * 1000);
     const limit = Number(data.limit);
     if (!Number.isSafeInteger(limit) || limit < 2) throw new Error('請填寫至少 2 人的活動人數上限。');
     const profile = repository.state.profile;
@@ -345,10 +377,41 @@ export const service = {
     repository.state.activities.unshift({ id: makeId('a'), ...data, limit, members: 1, joined: true, participants: [host], waitlist: [], joinRequests: [], messages: [], status: 'open', hostUserId: 'me', host: profile.nickname || '我', createdAt: new Date().toISOString() });
     repository.save();
   },
-  report(target, reason = '') { repository.state.lastReport = { target, reason, createdAt: new Date().toISOString(), status: 'mock-received' }; repository.save(); },
+  report(target, reason = '') {
+    repository.state.lastReport = { target, reason, createdAt: new Date().toISOString(), status: 'mock-received' };
+    repository.save();
+    if (firebaseMode) repository.createReport?.(target, reason).catch((error) => repository.reportError?.(error));
+  },
   block(id) { repository.state.blocked = [...new Set([...(repository.state.blocked || []), id])]; repository.save(); },
+  unblock(id) {
+    if (firebaseMode) return repository.unblock(id);
+    repository.state.blocked = (repository.state.blocked || []).filter((value) => value !== id);
+    repository.save();
+  },
+  updateNotificationSetting(key, enabled) {
+    if (!['invitations','messages'].includes(key)) return;
+    repository.state.profile.notifications ||= { invitations: true, messages: true };
+    repository.state.profile.notifications[key] = Boolean(enabled);
+    repository.save();
+  },
   pauseDiscovery(value) { repository.state.profile.paused = value; repository.save(); },
-  deleteAccount() { repository.reset(); }
+  deleteAccount() {
+    if (firebaseMode) return repository.deleteAccount();
+    repository.reset();
+  }
 };
+
+function rateLimitAction(key, max, period) {
+  try {
+    const storageKey = `nicecu-rate-${key}`;
+    const now = Date.now();
+    const recent = JSON.parse(sessionStorage.getItem(storageKey) || '[]').filter((time) => now - time < period);
+    if (recent.length >= max) throw new Error('操作次數已達上限，請稍後再試。');
+    recent.push(now);
+    sessionStorage.setItem(storageKey, JSON.stringify(recent));
+  } catch (error) {
+    if (error instanceof Error && error.message === '操作次數已達上限，請稍後再試。') throw error;
+  }
+}
 
 reconcileInviteFriendState();

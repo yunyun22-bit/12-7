@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NiceCU 隱私政策</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="legal-page">
+    <a href="./" class="legal-back">← 返回 NiceCU</a>
+    <article class="legal-card">
+      <p class="eyebrow">NiceCU</p>
+      <h1>隱私政策</h1>
+      <p>本政策說明 NiceCU 校園交友服務在 Firebase 正式模式啟用後如何處理資料。網站目前若尚未設定 Firebase Web config，登入與資料仍使用本機示範模式。</p>
+      <h2>我們處理的資料</h2>
+      <p>正式模式使用 Firebase Authentication 處理 @g.ncu.edu.tw 信箱、密碼與信箱驗證狀態。Firestore 的 users/{uid} 私人文件只供本人讀取，內含個人資料、公開範圍、主題、提醒設定與建立／活躍時間；信箱不放在公開人物資料。</p>
+      <p>公開人物資料只存放使用者依公開設定允許顯示的欄位。邀請、聊天、揪團、封鎖與檢舉資料依服務功能保存，並由 Firebase Security Rules 限制存取。100 位示範人物只保留在網站前端種子資料，不寫進 Firestore。</p>
+      <h2>用途與分享</h2>
+      <p>資料用於呈現個人名片、探索與搜尋同學、處理邀請、聊天及揪團。頭貼只使用網站提供的虛擬角色，不上傳真人照片。Firebase config 中的 Web API key 是公開前端設定；本網站不會收集服務帳號金鑰。</p>
+      <h2>保留與刪除</h2>
+      <p>資料會在帳號使用期間保存。使用者可在帳號設定發起刪除；為處理安全事件而建立的檢舉紀錄可能依管理需求保留。帳號刪除需要網路連線，並可能受 Firebase 最近登入要求影響。</p>
+      <h2>安全與聯絡</h2>
+      <p>我們使用 Firebase Authentication、Firestore Security Rules 與 App Check 限制資料存取。上線前的規則仍應由專案管理者檢查並以 Firebase Emulator 驗證。若有隱私問題，請聯絡 NiceCU 專案管理者。</p>
+      <p class="legal-updated">最後更新：2026 年 12 月 15 日</p>
+    </article>
+  </main>
+</body>
+</html>

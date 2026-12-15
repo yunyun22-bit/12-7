@@ -1,0 +1,434 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // All application collections require a verified NCU email. Mock seed people
+    // stay in the static frontend and are never written into Firestore.
+    function signedIn() { return request.auth != null; }
+    function schoolEmail(email) {
+      return email is string && email.matches('^[A-Za-z0-9._%+-]+@g\\.ncu\\.edu\\.tw$');
+    }
+    function notBanned(email) {
+      return !exists(/databases/$(database)/documents/bannedEmails/$(email));
+    }
+    function canUseApp() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && schoolEmail(request.auth.token.email)
+        && notBanned(request.auth.token.email);
+    }
+    function isOwner(uid) { return canUseApp() && request.auth.uid == uid; }
+    function validShort(value, max) { return value is string && value.size() <= max; }
+    function sameSet(left, right) {
+      return left.hasAll(right) && right.hasAll(left);
+    }
+    function validScopeMap(value) {
+      return value is map
+        && value.keys().hasOnly(['major','year','age','gender','region','studentType','courses','dorm','clubs','availability','mbti','zodiac','interests','languages','personalityTags','appearanceTags','bloodType','religion','workField','city','hometown'])
+        && (!('major' in value) || value.major in ['hidden','verified','friends'])
+        && (!('year' in value) || value.year in ['hidden','verified','friends'])
+        && (!('age' in value) || value.age in ['hidden','verified','friends'])
+        && (!('gender' in value) || value.gender in ['hidden','verified','friends'])
+        && (!('region' in value) || value.region in ['hidden','verified','friends'])
+        && (!('studentType' in value) || value.studentType in ['hidden','verified','friends'])
+        && (!('courses' in value) || value.courses in ['hidden','verified','friends'])
+        && (!('dorm' in value) || value.dorm in ['hidden','verified','friends'])
+        && (!('clubs' in value) || value.clubs in ['hidden','verified','friends'])
+        && (!('availability' in value) || value.availability in ['hidden','verified','friends'])
+        && (!('mbti' in value) || value.mbti in ['hidden','verified','friends'])
+        && (!('zodiac' in value) || value.zodiac in ['hidden','verified','friends'])
+        && (!('interests' in value) || value.interests in ['hidden','verified','friends'])
+        && (!('languages' in value) || value.languages in ['hidden','verified','friends'])
+        && (!('personalityTags' in value) || value.personalityTags in ['hidden','verified','friends'])
+        && (!('appearanceTags' in value) || value.appearanceTags in ['hidden','verified','friends'])
+        && (!('bloodType' in value) || value.bloodType in ['hidden','verified','friends'])
+        && (!('religion' in value) || value.religion in ['hidden','verified','friends'])
+        && (!('workField' in value) || value.workField in ['hidden','verified','friends'])
+        && (!('city' in value) || value.city in ['hidden','verified','friends'])
+        && (!('hometown' in value) || value.hometown in ['hidden','verified','friends']);
+    }
+    function validShortField(data, key, max) {
+      return !(key in data) || (data[key] is string && data[key].size() <= max);
+    }
+    function validListField(data, key, max) {
+      return !(key in data) || (data[key] is list && data[key].size() <= max);
+    }
+    function validAvatar(data) {
+      return data.avatar in ['cat','dog','bear','rabbit','bat','angel','person','person-alt']
+        && data.avatarBg is string && data.avatarBg.matches('^#[0-9A-Fa-f]{6}$');
+    }
+    function validProfile(profile) {
+      return profile is map
+        && profile.keys().hasOnly(['nickname','major','year','age','gender','region','studentType','courses','dorm','clubs','availability','mbti','zodiac','interests','languages','personalityTags','appearanceTags','bloodType','religion','workField','city','hometown','avatar','avatarBg','onboardingComplete','onboardingVersion','theme','paused','privacy','privacyDefaultsVersion','tagSubcategories','customTagOptions','customLanguageOptions'])
+        && validShortField(profile, 'nickname', 20)
+        && validShortField(profile, 'major', 80)
+        && validShortField(profile, 'year', 20)
+        && validShortField(profile, 'gender', 40)
+        && validShortField(profile, 'studentType', 40)
+        && validShortField(profile, 'dorm', 80)
+        && validShortField(profile, 'mbti', 8)
+        && validShortField(profile, 'zodiac', 12)
+        && validShortField(profile, 'religion', 80)
+        && validShortField(profile, 'hometown', 80)
+        && validShortField(profile, 'city', 80)
+        && validShortField(profile, 'bloodType', 8)
+        && validShortField(profile, 'region', 80)
+        && validShortField(profile, 'workField', 80)
+        && validAvatar(profile)
+        && validListField(profile, 'courses', 100)
+        && validListField(profile, 'clubs', 80)
+        && validListField(profile, 'availability', 100)
+        && validListField(profile, 'interests', 80)
+        && validListField(profile, 'languages', 20)
+        && validListField(profile, 'personalityTags', 60)
+        && validListField(profile, 'appearanceTags', 60)
+        && (!('customLanguageOptions' in profile) || (profile.customLanguageOptions is list && profile.customLanguageOptions.size() <= 20))
+        && (!('tagSubcategories' in profile) || (profile.tagSubcategories is map && profile.tagSubcategories.keys().size() <= 30))
+        && (!('customTagOptions' in profile) || (profile.customTagOptions is map && profile.customTagOptions.keys().size() <= 30))
+        && profile.privacy is map && validScopeMap(profile.privacy)
+        && (!('theme' in profile) || profile.theme in ['milk','forest','violet','blue','pink','dark'])
+        && (!('onboardingVersion' in profile) || (profile.onboardingVersion is int && profile.onboardingVersion <= 10))
+        && (!('privacyDefaultsVersion' in profile) || (profile.privacyDefaultsVersion is int && profile.privacyDefaultsVersion <= 10))
+        && (!('onboardingComplete' in profile) || profile.onboardingComplete is bool)
+        && (!('paused' in profile) || profile.paused is bool);
+    }
+    function validPrivateUser(data, uid) {
+      return data.keys().hasOnly(['uid','email','profile','theme','notifications','completion','discovery','createdAt','lastActiveAt','termsAcceptedAt'])
+        && data.uid == uid
+        && data.email == request.auth.token.email
+        && data.email is string && data.email.size() <= 120
+        && validProfile(data.profile)
+        && data.theme in ['milk','forest','violet','blue','pink','dark']
+        && data.notifications is map
+        && data.notifications.keys().hasOnly(['invitations','messages'])
+        && data.notifications.invitations is bool && data.notifications.messages is bool
+        && data.completion is number && data.completion >= 0 && data.completion <= 100
+        && data.discovery is map
+        && data.discovery.keys().hasOnly(['dismissed','skippedToday','notInterested'])
+        && data.discovery.dismissed is list && data.discovery.dismissed.size() <= 300
+        && data.discovery.skippedToday is list && data.discovery.skippedToday.size() <= 300
+        && data.discovery.notInterested is list && data.discovery.notInterested.size() <= 300
+        && data.createdAt is timestamp && data.lastActiveAt is timestamp
+        && data.termsAcceptedAt is timestamp;
+    }
+    function validPublicProfile(data, uid) {
+      return data.keys().hasOnly(['uid','isMock','privacy','nickname','major','year','gender','zodiac','mbti','religion','hometown','dorm','languages','courses','availability','clubs','interests','personalityTags','appearanceTags','avatar','avatarBg','studentType','city','lastActiveAt'])
+        && data.uid == uid && data.isMock == false
+        && data.nickname is string && data.nickname.size() > 0 && data.nickname.size() <= 20
+        && validAvatar(data)
+        && validScopeMap(data.privacy)
+        && validShortField(data, 'major', 80)
+        && validShortField(data, 'year', 20)
+        && validShortField(data, 'gender', 40)
+        && validShortField(data, 'zodiac', 12)
+        && validShortField(data, 'mbti', 8)
+        && validShortField(data, 'religion', 80)
+        && validShortField(data, 'hometown', 80)
+        && validShortField(data, 'city', 80)
+        && validShortField(data, 'studentType', 40)
+        && validListField(data, 'courses', 100)
+        && validListField(data, 'clubs', 80)
+        && validListField(data, 'availability', 100)
+        && validListField(data, 'interests', 80)
+        && validListField(data, 'languages', 20)
+        && validListField(data, 'personalityTags', 60)
+        && validListField(data, 'appearanceTags', 60)
+        && data.lastActiveAt is timestamp;
+    }
+    function pairKey(a, b) { return a < b ? a + '__' + b : b + '__' + a; }
+    function registeredSchoolUid(uid) {
+      let userPath = /databases/$(database)/documents/users/$(uid);
+      return exists(userPath)
+        && schoolEmail(get(userPath).data.email)
+        && notBanned(get(userPath).data.email);
+    }
+    function acceptedFriend(uid) {
+      let invitePath = /databases/$(database)/documents/invitations/$(pairKey(request.auth.uid, uid));
+      return exists(invitePath) && get(invitePath).data.status == 'accepted'
+        && (get(invitePath).data.fromUid == request.auth.uid || get(invitePath).data.toUid == request.auth.uid);
+    }
+    function validFriendProfile(data, uid) {
+      return data.keys().hasOnly(['uid','privacy','nickname','major','year','gender','zodiac','mbti','religion','hometown','dorm','languages','courses','availability','clubs','interests','personalityTags','appearanceTags','avatar','avatarBg','studentType','city'])
+        && data.uid == uid && data.nickname is string && data.nickname.size() <= 20
+        && validAvatar(data) && validScopeMap(data.privacy)
+        && validShortField(data, 'major', 80) && validShortField(data, 'year', 20)
+        && validListField(data, 'courses', 100) && validListField(data, 'clubs', 80)
+        && validListField(data, 'availability', 100) && validListField(data, 'interests', 80)
+        && validListField(data, 'languages', 20) && validListField(data, 'personalityTags', 60)
+        && validListField(data, 'appearanceTags', 60);
+    }
+    function validInvitation(data, id) {
+      return data.keys().hasOnly(['fromUid','toUid','status','fromNickname','fromAvatar','fromMajor','toNickname','toAvatar','toMajor','displayNickname','displayAvatar','displayMajor','recipientRead','createdAt','updatedAt'])
+        && data.fromUid is string && data.toUid is string && data.fromUid != data.toUid
+        && pairKey(data.fromUid, data.toUid) == id
+        && data.status in ['pending','accepted','skipped','withdrawn']
+        && validShort(data.displayNickname, 20)
+        && data.displayAvatar in ['cat','dog','bear','rabbit','bat','angel','person','person-alt']
+        && validShort(data.displayMajor, 80)
+        && validShort(data.fromNickname, 20) && data.fromAvatar in ['cat','dog','bear','rabbit','bat','angel','person','person-alt'] && validShort(data.fromMajor, 80)
+        && validShort(data.toNickname, 20) && data.toAvatar in ['cat','dog','bear','rabbit','bat','angel','person','person-alt'] && validShort(data.toMajor, 80)
+        && data.recipientRead is bool
+        && data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+    function validChat(data, id) {
+      return data.keys().hasOnly(['participants','lastMessage','lastAt','unreadByUid'])
+        && data.participants is list && data.participants.size() == 2
+        && data.participants.toSet().size() == 2
+        && request.auth.uid in data.participants
+        && pairKey(data.participants[0], data.participants[1]) == id
+        && validShort(data.lastMessage, 1000) && data.lastAt is timestamp
+        && data.unreadByUid is map
+        && data.unreadByUid.keys().hasOnly(data.participants)
+        && data.unreadByUid.keys().hasAll(data.participants)
+        && data.unreadByUid[data.participants[0]] is int
+        && data.unreadByUid[data.participants[0]] >= 0 && data.unreadByUid[data.participants[0]] <= 1000
+        && data.unreadByUid[data.participants[1]] is int
+        && data.unreadByUid[data.participants[1]] >= 0 && data.unreadByUid[data.participants[1]] <= 1000;
+    }
+    function validMessage(data) {
+      return data.keys().hasOnly(['senderUid','content','createdAt','recalled'])
+        && data.senderUid == request.auth.uid
+        && data.content is string && data.content.size() <= 1000
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.recalled is bool && data.recalled == false;
+    }
+    function validGroup(data, id) {
+      return data.keys().hasOnly(['title','category','startsAt','endsAt','place','description','limit','joinMode','hostUid','participantUids','waitlistUids','pendingUids','availabilityUids','status','createdAt','updatedAt'])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 80
+        && data.category is string && data.category.size() <= 24
+        && data.place is string && data.place.size() <= 120
+        && data.description is string && data.description.size() <= 500
+        && data.startsAt is timestamp && data.endsAt is timestamp && data.endsAt > data.startsAt
+        && data.limit is int && data.limit >= 2 && data.limit <= 100
+        && data.joinMode in ['direct','approval'] && data.hostUid is string
+        && data.participantUids is list && data.participantUids.size() > 0 && data.participantUids.size() <= data.limit
+        && data.participantUids.toSet().size() == data.participantUids.size()
+        && data.waitlistUids is list && data.waitlistUids.size() <= 300
+        && data.waitlistUids.toSet().size() == data.waitlistUids.size()
+        && data.pendingUids is list && data.pendingUids.size() <= 300
+        && data.pendingUids.toSet().size() == data.pendingUids.size()
+        && data.availabilityUids is list && data.availabilityUids.size() <= 300
+        && data.availabilityUids.toSet().size() == data.availabilityUids.size()
+        && data.status in ['open','cancelled','ended']
+        && data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+    function validGroupMessage(data) {
+      return data.keys().hasOnly(['senderUid','content','createdAt'])
+        && data.senderUid == request.auth.uid
+        && data.content is string && data.content.size() <= 1000
+        && data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+    function memberTransition(groupId) {
+      let prior = resource.data;
+      let current = request.resource.data;
+      let uid = request.auth.uid;
+      let oldPeople = prior.participantUids.toSet();
+      let newPeople = current.participantUids.toSet();
+      let oldWait = prior.waitlistUids.toSet();
+      let newWait = current.waitlistUids.toSet();
+      let oldPending = prior.pendingUids.toSet();
+      let newPending = current.pendingUids.toSet();
+      let oldNotify = prior.availabilityUids.toSet();
+      let newNotify = current.availabilityUids.toSet();
+      return validGroup(current, groupId) && current.hostUid == prior.hostUid
+        && current.createdAt == prior.createdAt && current.updatedAt == request.time
+        && (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantUids','updatedAt'])
+            && newPeople.difference(oldPeople).hasOnly([uid]) && oldPeople.difference(newPeople).hasOnly([uid])
+            && sameSet(newWait, oldWait) && sameSet(newPending, oldPending) && sameSet(newNotify, oldNotify)
+            && ((uid in newPeople && !(uid in oldPeople) && prior.status == 'open' && prior.joinMode == 'direct' && oldPeople.size() < prior.limit && !(uid in oldWait) && !(uid in oldPending))
+              || (uid in oldPeople && !(uid in newPeople))))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantUids','waitlistUids','updatedAt'])
+            && uid in oldPeople && !(uid in newPeople)
+            && oldPeople.difference(newPeople).hasOnly([uid])
+            && sameSet(newPending, oldPending) && sameSet(newNotify, oldNotify)
+            && ((oldWait.size() == 0 && newPeople.difference(oldPeople).size() == 0 && sameSet(newWait, oldWait))
+              || (oldWait.size() > 0 && prior.status == 'open' && newPeople.difference(oldPeople).hasOnly([prior.waitlistUids[0]])
+                && prior.waitlistUids[0] in newPeople && !(prior.waitlistUids[0] in newWait)
+                && oldWait.difference(newWait).hasOnly([prior.waitlistUids[0]])
+                && newWait.difference(oldWait).size() == 0)))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pendingUids','updatedAt'])
+            && sameSet(newPeople, oldPeople) && sameSet(newWait, oldWait) && sameSet(newNotify, oldNotify)
+            && newPending.difference(oldPending).hasOnly([uid]) && oldPending.difference(newPending).hasOnly([uid])
+            && ((uid in newPending && !(uid in oldPending) && prior.status == 'open' && prior.joinMode == 'approval' && oldPeople.size() < prior.limit && !(uid in oldWait) && !(uid in oldPeople))
+              || (uid in oldPending && !(uid in newPending))))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['waitlistUids','updatedAt'])
+            && sameSet(newPeople, oldPeople) && sameSet(newPending, oldPending) && sameSet(newNotify, oldNotify)
+            && newWait.difference(oldWait).hasOnly([uid]) && oldWait.difference(newWait).hasOnly([uid])
+            && ((uid in newWait && !(uid in oldWait) && prior.status == 'open' && oldPeople.size() >= prior.limit && !(uid in oldPending) && !(uid in oldPeople))
+              || (uid in oldWait && !(uid in newWait))))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['availabilityUids','updatedAt'])
+            && sameSet(newPeople, oldPeople) && sameSet(newWait, oldWait) && sameSet(newPending, oldPending)
+            && newNotify.difference(oldNotify).hasOnly([uid]) && oldNotify.difference(newNotify).hasOnly([uid])
+            && ((uid in newNotify && !(uid in oldNotify) && prior.status == 'open' && oldPeople.size() >= prior.limit)
+              || (uid in oldNotify && !(uid in newNotify)))))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantUids','waitlistUids','pendingUids','availabilityUids','updatedAt'])
+            && oldPeople.difference(newPeople).hasOnly([uid]) && newPeople.difference(oldPeople).size() == 0
+            && oldWait.difference(newWait).hasOnly([uid]) && newWait.difference(oldWait).size() == 0
+            && oldPending.difference(newPending).hasOnly([uid]) && newPending.difference(oldPending).size() == 0
+            && oldNotify.difference(newNotify).hasOnly([uid]) && newNotify.difference(oldNotify).size() == 0
+            && (uid in oldPeople || uid in oldWait || uid in oldPending || uid in oldNotify));
+    }
+    function hostDecision(groupId) {
+      let prior = resource.data;
+      let current = request.resource.data;
+      let oldPeople = prior.participantUids.toSet();
+      let newPeople = current.participantUids.toSet();
+      let oldPending = prior.pendingUids.toSet();
+      let newPending = current.pendingUids.toSet();
+      let addedPeople = newPeople.difference(oldPeople);
+      let removedPending = oldPending.difference(newPending);
+      return validGroup(current, groupId) && current.hostUid == prior.hostUid
+        && current.createdAt == prior.createdAt && current.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantUids','pendingUids','updatedAt'])
+        && current.waitlistUids == prior.waitlistUids
+        && current.availabilityUids == prior.availabilityUids
+        && addedPeople.size() <= 1 && removedPending.size() <= 1
+        && (addedPeople.size() == 1 || removedPending.size() == 1)
+        && (addedPeople.size() == 0 || sameSet(addedPeople, removedPending))
+        && oldPeople.difference(newPeople).size() == 0
+        && newPeople.size() <= prior.limit
+        && (addedPeople.size() == 0 || (prior.status == 'open' && oldPeople.size() < prior.limit));
+    }
+
+    match /users/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create: if isOwner(uid) && validPrivateUser(request.resource.data, uid)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.lastActiveAt == request.time;
+      allow update: if isOwner(uid) && validPrivateUser(request.resource.data, uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isOwner(uid);
+    }
+    match /publicProfiles/{uid} {
+      allow get, list: if canUseApp();
+      allow create: if isOwner(uid) && validPublicProfile(request.resource.data, uid);
+      allow update: if isOwner(uid) && validPublicProfile(request.resource.data, uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.isMock == resource.data.isMock;
+      allow delete: if isOwner(uid);
+    }
+    match /friendProfiles/{uid} {
+      allow get: if canUseApp() && (request.auth.uid == uid || acceptedFriend(uid));
+      allow list: if false;
+      allow create, update: if isOwner(uid) && validFriendProfile(request.resource.data, uid);
+      allow delete: if isOwner(uid);
+    }
+    match /invitations/{id} {
+      allow get, list: if canUseApp() && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow create: if canUseApp() && validInvitation(request.resource.data, id)
+        && request.resource.data.fromUid == request.auth.uid && request.resource.data.status == 'pending'
+        && request.resource.data.recipientRead == false
+        && registeredSchoolUid(request.resource.data.toUid)
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      allow update: if canUseApp() && validInvitation(request.resource.data, id)
+        && request.resource.data.updatedAt == request.time
+        && (
+          (request.resource.data.fromUid == resource.data.fromUid
+            && request.resource.data.toUid == resource.data.toUid
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt','recipientRead'])
+            && ((request.auth.uid == resource.data.fromUid && resource.data.status == 'pending' && request.resource.data.status == 'withdrawn' && request.resource.data.recipientRead == resource.data.recipientRead)
+              || (request.auth.uid == resource.data.toUid && resource.data.status == 'pending' && request.resource.data.status in ['accepted','skipped'] && request.resource.data.recipientRead == true)
+              || (request.auth.uid == resource.data.toUid && resource.data.status == 'pending' && request.resource.data.status == 'pending' && resource.data.recipientRead == false && request.resource.data.recipientRead == true))
+          )
+          || (resource.data.status in ['accepted','skipped','withdrawn']
+            && request.resource.data.status == 'pending' && request.resource.data.fromUid == request.auth.uid
+            && request.resource.data.toUid != request.auth.uid
+            && request.resource.data.recipientRead == false
+            && registeredSchoolUid(request.resource.data.toUid)
+            && request.resource.data.createdAt == request.time)
+        );
+      allow delete: if canUseApp() && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+    }
+    match /chats/{chatId} {
+      allow get, list: if canUseApp() && request.auth.uid in resource.data.participants;
+      allow create: if canUseApp() && validChat(request.resource.data, chatId)
+        && exists(/databases/$(database)/documents/invitations/$(chatId))
+        && get(/databases/$(database)/documents/invitations/$(chatId)).data.status == 'accepted';
+      allow update: if canUseApp() && request.auth.uid in resource.data.participants
+        && validChat(request.resource.data, chatId)
+        && request.resource.data.participants == resource.data.participants
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage','lastAt','unreadByUid'])
+        && request.resource.data.unreadByUid[request.auth.uid] == 0
+        && ((request.resource.data.lastAt != resource.data.lastAt
+              && request.resource.data.lastAt == request.time
+              && request.resource.data.unreadByUid[resource.data.participants[0] == request.auth.uid ? resource.data.participants[1] : resource.data.participants[0]]
+                == resource.data.unreadByUid[resource.data.participants[0] == request.auth.uid ? resource.data.participants[1] : resource.data.participants[0]] + 1)
+          || (request.resource.data.lastMessage == resource.data.lastMessage
+              && request.resource.data.lastAt == resource.data.lastAt
+              && request.resource.data.unreadByUid[resource.data.participants[0] == request.auth.uid ? resource.data.participants[1] : resource.data.participants[0]]
+                == resource.data.unreadByUid[resource.data.participants[0] == request.auth.uid ? resource.data.participants[1] : resource.data.participants[0]]
+              && request.resource.data.unreadByUid[resource.data.participants[0] == request.auth.uid ? resource.data.participants[1] : resource.data.participants[0]]
+                == resource.data.unreadByUid[resource.data.participants[0] == request.auth.uid ? resource.data.participants[1] : resource.data.participants[0]]));
+      allow delete: if canUseApp() && request.auth.uid in resource.data.participants;
+      match /messages/{messageId} {
+        function parentChat() { return get(/databases/$(database)/documents/chats/$(chatId)); }
+        allow get, list: if canUseApp() && request.auth.uid in parentChat().data.participants;
+        allow create: if canUseApp() && request.auth.uid in parentChat().data.participants && validMessage(request.resource.data);
+        allow update: if canUseApp() && resource.data.senderUid == request.auth.uid
+          && request.resource.data.senderUid == resource.data.senderUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['content','recalled'])
+          && request.resource.data.content == '訊息已收回'
+          && request.resource.data.recalled == true && resource.data.recalled == false;
+        allow delete: if canUseApp() && resource.data.senderUid == request.auth.uid;
+      }
+    }
+    match /groups/{groupId} {
+      allow get, list: if canUseApp();
+      allow create: if canUseApp() && validGroup(request.resource.data, groupId)
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.participantUids == [request.auth.uid]
+        && request.resource.data.waitlistUids == [] && request.resource.data.pendingUids == [] && request.resource.data.availabilityUids == []
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      allow update: if canUseApp() && validGroup(request.resource.data, groupId)
+        && request.resource.data.hostUid == resource.data.hostUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && ((request.auth.uid == resource.data.hostUid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','category','startsAt','endsAt','place','description','limit','joinMode','status','updatedAt'])
+              && request.resource.data.participantUids == resource.data.participantUids
+              && request.resource.data.waitlistUids == resource.data.waitlistUids
+              && request.resource.data.pendingUids == resource.data.pendingUids
+              && request.resource.data.availabilityUids == resource.data.availabilityUids
+              && request.resource.data.limit >= resource.data.participantUids.size())
+            || (request.auth.uid == resource.data.hostUid && hostDecision(groupId))
+            || (request.auth.uid != resource.data.hostUid && memberTransition(groupId)));
+      allow delete: if canUseApp() && resource.data.hostUid == request.auth.uid;
+      match /messages/{messageId} {
+        function parentGroup() { return get(/databases/$(database)/documents/groups/$(groupId)); }
+        allow get, list: if canUseApp() && request.auth.uid in parentGroup().data.participantUids;
+        allow create: if canUseApp() && request.auth.uid in parentGroup().data.participantUids && validGroupMessage(request.resource.data);
+        allow update, delete: if false;
+      }
+    }
+    match /reports/{reportId} {
+      allow create: if canUseApp()
+        && request.resource.data.keys().hasOnly(['reporterUid','targetUid','reason','createdAt'])
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.targetUid is string && request.resource.data.targetUid.size() <= 128
+        && request.resource.data.reason in ['騷擾','假帳號','不當內容','其他']
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
+    }
+    match /blocks/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['ownerUid','blockedUids','updatedAt'])
+        && request.resource.data.ownerUid == uid
+        && request.resource.data.blockedUids is list && request.resource.data.blockedUids.size() <= 300
+        && request.resource.data.blockedUids.toSet().size() == request.resource.data.blockedUids.size()
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(uid);
+    }
+    match /bannedEmails/{email} {
+      allow read, write: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

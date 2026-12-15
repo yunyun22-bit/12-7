@@ -246,6 +246,10 @@ initialState.activities.forEach((activity, index) => {
   if (index === 3) activity.limit = Math.max(2, activity.members);
 });
 
+// Demo profiles and activities stay local and are never uploaded to Firestore.
+initialState.candidates.forEach((person) => { person.isMock = true; });
+initialState.activities.forEach((activity) => { activity.isMock = true; });
+
 const sampleTagProfiles = [
   { interests:['跑咖','動漫','英文對話'], personalityTags:['慢熟','好奇心強','訊息秒回'], appearanceTags:['黑框眼鏡','日系穿搭'] },
   { interests:['重訓','羽球','火鍋狂熱'], personalityTags:['人來瘋','靠譜','說走就走'], appearanceTags:['高挑','有在健身','運動風'] },
