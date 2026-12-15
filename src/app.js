@@ -2,7 +2,8 @@ import { service } from './services/app-service.js?v=explore-rewatch-20261215';
 import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=nicecu-firebase-prototype-20261215';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
-import { interestGroups, personalityGroups, appearanceGroups } from './data/profile-tag-groups.js?v=profile-edit-partial-save-no-pagecount-20261210';
+import { interestGroups, personalityGroups } from './data/profile-tag-groups.js?v=profile-tag-taxonomy-20261215';
+import { migrateProfileTags } from './data/profile-tag-migration.js?v=profile-tag-taxonomy-20261215';
 
 const dormOptions = [['女14舍','女14舍'],['國際學舍','國際學舍'],['男11舍','男11舍（115學年為女宿）'],['男5舍','男5舍（研究生宿舍）'],['男6舍','男6舍'],['男7舍','男7舍'],['男13舍','男13舍'],['女1舍','女1舍'],['女3舍','女3舍'],['女2舍','女2舍'],['女4舍','女4舍'],['男3舍','男3舍（115學年為女宿）'],['男9A舍','男9A舍'],['男9B舍','男9B舍'],['男12舍','男12舍'],['曦望居','曦望居'],['中大會館','中大會館'],['外宿','外宿']];
 const dormGroups = { '中央宿舍': dormOptions.filter(([value]) => value !== '外宿').map(([value]) => value), '其他住宿': ['外宿'] };
@@ -91,7 +92,6 @@ function getOnboardingDefinitions() {
     { id: 'languages', type: 'languages' },
     { id: 'interests', type: 'tagMacro', macro: 'interests', major: '興趣', categories: Object.keys(interestGroups) },
     { id: 'personalityTags', type: 'tagMacro', macro: 'personalityTags', major: '個性', categories: Object.keys(personalityGroups) },
-    { id: 'appearanceTags', type: 'tagMacro', macro: 'appearanceTags', major: '外表', categories: Object.keys(appearanceGroups) },
     { id: 'campus', type: 'campus' }
   ];
 }
@@ -181,71 +181,25 @@ const profileInterestMajors = [
   { id: 'outdoors', label: '運動戶外', categories: ['室內與球類','戶外與旅行'] },
   { id: 'art', label: '藝術生活', categories: ['藝術與生活','生活療癒與小癖好'] },
   { id: 'pets', label: '毛孩', categories: ['毛孩'] },
-  { id: 'learning', label: '學習與校園', categories: ['學習','校園與知識探索','考試進修與職涯目標','語言學習與文化交流','程式、數位技能與設計','跨領域知識與學術興趣'] },
+  { id: 'learning', label: '學習', categories: ['學習','校園與知識探索','考試進修與職涯目標','語言學習與文化交流','程式、數位技能與設計','跨領域知識與學術興趣'] },
   { id: 'network-ai', label: '網路與 AI', categories: ['社群與網路文化',profileTagSection('AI 聊天與工具','用 AI',['AI 聊天與工具','AI 使用習慣'])] }
-];
-const skinToneTags = new Set(['皮膚白','冷白皮','小麥色','健康膚色']);
-const profileAppearanceGroups = {
-  '身材': appearanceGroups['身形比例與體態'],
-  '膚色': appearanceGroups['氣質印象與第一眼氛圍'].filter((value) => skinToneTags.has(value)),
-  '穿搭': [...new Set([...appearanceGroups['穿搭風格與單品偏好'], ...appearanceGroups['眼鏡、飾品與身體印記']])],
-  '頭髮': appearanceGroups['髮型與髮色'],
-  '眼睛': appearanceGroups['五官與臉部特徵'],
-  '給人的感覺': appearanceGroups['氣質印象與第一眼氛圍'].filter((value) => !skinToneTags.has(value))
-};
-const profileAppearanceMajors = [
-  { id: 'appearance-0', label: '身材', categories: [profileTagSection('身形比例與體態','身材',['身形比例與體態'],profileAppearanceGroups['身材'])] },
-  { id: 'appearance-skin', label: '膚色', categories: [profileTagSection('膚色','膚色',['氣質印象與第一眼氛圍'],profileAppearanceGroups['膚色'],['膚色'],(value) => skinToneTags.has(value))] },
-  { id: 'appearance-5', label: '穿搭', categories: [profileTagSection('穿搭風格與單品偏好','穿搭',['穿搭風格與單品偏好','眼鏡、飾品與身體印記'],profileAppearanceGroups['穿搭'])] },
-  { id: 'appearance-3', label: '頭髮', categories: [profileTagSection('髮型與髮色','頭髮',['髮型與髮色'],profileAppearanceGroups['頭髮'])] },
-  { id: 'appearance-1', label: '眼睛', categories: [profileTagSection('五官與臉部特徵','眼睛',['五官與臉部特徵'],profileAppearanceGroups['眼睛'])] },
-  { id: 'appearance-4', label: '給人的感覺', categories: [profileTagSection('氣質印象與第一眼氛圍','給人的感覺',['氣質印象與第一眼氛圍'],profileAppearanceGroups['給人的感覺'],['氣質印象與第一眼氛圍'],(value) => !skinToneTags.has(value))] }
 ];
 const profileTagCustomCategory = (majorId) => `自訂標籤（${majorId}）`;
 const profileTagGroupsFor = (macro) => macro === 'interests'
   ? profileInterestMajors
-  : macro === 'appearanceTags'
-    ? profileAppearanceMajors
-    : Object.entries(personalityGroups).filter(([label]) => label !== 'AI 使用習慣').map(([category], index) => ({ id: `personality-${index}`, label: profileTagCategoryLabel(category), categories: [category] }));
+  : Object.entries(personalityGroups).map(([category], index) => ({ id: `personality-${index}`, label: profileTagCategoryLabel(category), categories: [category] }));
 
 function profileTagEditorModel(profile) {
+  profile = migrateProfileTags(profile);
   const customOptions = structuredClone(profile.customTagOptions || { interests: {}, personalityTags: {}, appearanceTags: {} });
   customOptions.interests ||= {};
   customOptions.personalityTags ||= {};
-  customOptions.appearanceTags ||= {};
-  const mergeOptions = (target, sources) => {
-    const values = [...new Set([...(customOptions.interests[target] || []), ...sources.flatMap((key) => customOptions.interests[key] || [])])];
-    if (values.length) customOptions.interests[target] = values;
-    sources.filter((key) => key !== target).forEach((key) => { delete customOptions.interests[key]; });
-  };
-  const oldAiOptions = customOptions.personalityTags['AI 使用習慣'] || [];
-  mergeOptions('劇集', ['動畫']);
-  mergeOptions('AI 聊天與工具', ['AI 使用習慣']);
-  customOptions.interests['AI 聊天與工具'] = [...new Set([...(customOptions.interests['AI 聊天與工具'] || []), ...oldAiOptions])];
-  delete customOptions.personalityTags['AI 使用習慣'];
-  const mergeAppearanceOptions = (target, sources) => {
-    const values = [...new Set([...(customOptions.appearanceTags[target] || []), ...sources.flatMap((key) => customOptions.appearanceTags[key] || [])])];
-    if (values.length) customOptions.appearanceTags[target] = values;
-    sources.filter((key) => key !== target).forEach((key) => { delete customOptions.appearanceTags[key]; });
-  };
-  mergeAppearanceOptions('穿搭風格與單品偏好', ['眼鏡、飾品與身體印記']);
-  mergeAppearanceOptions(profileTagCustomCategory('appearance-5'), [profileTagCustomCategory('appearance-2')]);
-
-  const selectedByMacro = {
-    interests: new Set([...(profile.interests || []), ...Object.values(profile.tagSubcategories?.interests || {}).flat(), ...(profile.tagSubcategories?.personalityTags?.['AI 使用習慣'] || [])]),
-    personalityTags: new Set(profile.personalityTags || []),
-    appearanceTags: new Set([...(profile.appearanceTags || []), ...Object.values(profile.tagSubcategories?.appearanceTags || {}).flat()])
-  };
-  const interestAiOptions = new Set([...(personalityGroups['AI 使用習慣'] || []), ...(customOptions.interests['AI 聊天與工具'] || [])]);
-  const movedAiTags = new Set([...(profile.tagSubcategories?.personalityTags?.['AI 使用習慣'] || []), ...(profile.personalityTags || []).filter((value) => interestAiOptions.has(value))]);
-  movedAiTags.forEach((value) => selectedByMacro.interests.add(value));
-  movedAiTags.forEach((value) => selectedByMacro.personalityTags.delete(value));
-
+  const selectedByMacro = { interests: new Set(profile.interests || []), personalityTags: new Set(profile.personalityTags || []) };
   const models = {};
-  for (const macro of ['interests','appearanceTags','personalityTags']) {
+  for (const macro of ['interests','personalityTags']) {
     const majors = profileTagGroupsFor(macro);
     const savedGroups = profile.tagSubcategories?.[macro] || {};
-    const baseGroups = macro === 'interests' ? interestGroups : macro === 'appearanceTags' ? profileAppearanceGroups : Object.fromEntries(Object.entries(personalityGroups).filter(([label]) => label !== 'AI 使用習慣'));
+    const baseGroups = macro === 'interests' ? interestGroups : personalityGroups;
     const seen = new Set();
     const assigned = new Set();
     const groupModels = majors.map((major) => {
@@ -253,11 +207,9 @@ function profileTagEditorModel(profile) {
         const spec = typeof category === 'string' ? profileTagSection(category) : category;
         const sourceKeys = spec.sourceKeys || [spec.key];
         const customKeys = spec.customKeys || sourceKeys;
-        const base = spec.options || [...new Set(sourceKeys.flatMap((key) => key === 'AI 聊天與工具' && macro === 'interests'
-          ? [...(interestGroups[key] || []), ...(personalityGroups['AI 使用習慣'] || [])]
-          : (baseGroups[key] || [])))];
+        const base = spec.options || [...new Set(sourceKeys.flatMap((key) => baseGroups[key] || []))];
         const extra = [...new Set(customKeys.flatMap((key) => customOptions[macro][key] || []))];
-        const saved = [...new Set([...sourceKeys.flatMap((key) => savedGroups[key] || []).filter((value) => !spec.savedFilter || spec.savedFilter(value)), ...(macro === 'interests' && spec.key === 'AI 聊天與工具' ? [...movedAiTags] : [])])];
+        const saved = [...new Set(sourceKeys.flatMap((key) => savedGroups[key] || []).filter((value) => !spec.savedFilter || spec.savedFilter(value)))];
         const candidates = [...base, ...extra, ...saved];
         const options = candidates.filter((value) => {
           if (!value || seen.has(value)) return false;
@@ -281,7 +233,7 @@ function profileTagEditorModel(profile) {
 
     const unassigned = [...selectedByMacro[macro]].filter((value) => !assigned.has(value));
     if (unassigned.length) {
-      const catchall = groupModels.find((group) => group.id === (macro === 'interests' ? 'art' : groupModels[0]?.id));
+      const catchall = groupModels.find((group) => group.id === (macro === 'interests' ? 'art' : 'personality-1')) || groupModels[0];
       if (catchall) {
         const section = catchall.sections.find((item) => item.key === profileTagCustomCategory(catchall.id));
         section.options = [...new Set([...section.options, ...unassigned])];
@@ -686,7 +638,7 @@ function onboardingView() {
   const stepContent = step.type === 'avatar' ? `<section class="onboarding-avatar"><strong>設定虛擬頭貼</strong>${avatarEditor(true)}</section>` : step.type === 'basic' ? renderOnboardingBasicPage(p) : step.type === 'tagMacro' ? renderOnboardingTagMacroPage(step, p) : step.type === 'campus' ? renderOnboardingCampusPage(p) : renderOnboardingOptionPage('語言', '可交流語言', Object.values(languageGroups).flat(), onboardingDraft.languages || p.languages || [], 'languages');
   const title = step.type === 'tagMacro' ? step.major : step.type === 'avatar' ? '頭貼' : step.type === 'basic' ? '個人資料' : step.type === 'campus' ? '校園生活' : '語言';
   const subtitle = step.type === 'tagMacro' ? step.mobileCategoryPage ? '本頁是一個小分類，可選擇多項，也可以先略過。' : '按小分類瀏覽完整選項；不確定的細項可以先略過。' : step.type === 'avatar' ? '挑選角色與背景色，之後也能修改。' : step.type === 'basic' ? '填完暱稱、科系與年級即可；其他欄位選填。' : step.type === 'campus' ? '語言與修課都是選填，想補充再選即可。' : '可複選，也能新增自訂選項。';
-  const selectionHint = step.type === 'avatar' ? '選擇一個你喜歡的角色。' : step.type === 'basic' ? '只需填寫暱稱、科系與年級；其他資料都可略過。' : step.type === 'tagMacro' ? step.mobileCategoryPage ? '每個小分類都可略過；整體興趣、個性與外表可跨類別複選。' : '小分類可留白；本頁至少選一項，可跨分類複選。' : step.type === 'campus' ? '可交流語言與修課都選填，也可以直接完成設定。' : step.type === 'languages' ? '可交流語言選填，也可新增自訂選項。' : '可複選一項以上，也可自行新增選項。';
+  const selectionHint = step.type === 'avatar' ? '選擇一個你喜歡的角色。' : step.type === 'basic' ? '只需填寫暱稱、科系與年級；其他資料都可略過。' : step.type === 'tagMacro' ? step.mobileCategoryPage ? '每個小分類都可略過；興趣、個性與風格標籤可跨類別複選。' : '小分類可留白；本頁至少選一項，可跨分類複選。' : step.type === 'campus' ? '可交流語言與修課都選填，也可以直接完成設定。' : step.type === 'languages' ? '可交流語言選填，也可新增自訂選項。' : '可複選一項以上，也可自行新增選項。';
   const isAvatarStep = step.type === 'avatar';
   const hints = isAvatarStep ? '' : `<div class="wizard-page-hints"><p class="wizard-selection-hint">${selectionHint}</p><p class="wizard-privacy-hint">資料後續可自行修改公開範圍。</p></div>`;
   return `<main class="auth-wrap ${isAvatarStep ? 'onboarding-avatar-view' : ''}"><section class="auth-card onboarding-card onboarding-wizard"><div class="auth-brand">${brandElement()}</div><p class="eyebrow">模擬登入完成 · ${onboardingIsOptional ? '個人資料補充' : '初次設定'}</p><h1>${title}</h1><h2 class="wizard-subtitle">${subtitle}</h2>${hints}<form id="onboarding-form" class="stack-form"><section class="wizard-page">${stepContent}</section><div class="wizard-progress"><div><span>設定進度</span><strong class="wizard-step-caption">${progressLabel}</strong></div><progress max="${steps.length}" value="${onboardingStepIndex + 1}"></progress></div><footer class="wizard-navigation">${onboardingStepIndex ? '<button class="btn outline" type="button" data-action="onboarding-previous">上一步</button>' : '<span></span>'}${onboardingStepIndex < steps.length - 1 ? '<button class="btn primary" type="button" data-action="onboarding-next">下一步</button>' : '<button class="btn primary" type="submit">完成設定</button>'}</footer></form></section><div id="modal-root"></div><p class="auth-foot">匿名頭貼與內容可隨時修改</p></main>`;
@@ -712,7 +664,7 @@ function renderOnboardingOptionPage(major, category, options, selected, name) {
 }
 
 function renderOnboardingTagMacroPage(step, profile) {
-  const groups = step.macro === 'interests' ? interestGroups : step.macro === 'personalityTags' ? personalityGroups : appearanceGroups;
+  const groups = step.macro === 'interests' ? interestGroups : personalityGroups;
   const sections = step.categories.map((category, index) => {
     const saved = onboardingDraft[step.id]?.[category] || profile.tagSubcategories?.[step.macro]?.[category] || (profile[step.macro] || []).filter((value) => groups[category]?.includes(value));
     const extra = [...(profile.customTagOptions?.[step.macro]?.[category] || []), ...(onboardingCustomOptions[step.macro]?.[category] || [])];
@@ -786,7 +738,7 @@ function saveOnboardingProfile() {
       const draft = onboardingDraft[step.id] || {};
       const selected = Object.prototype.hasOwnProperty.call(draft, category)
         ? draft[category]
-        : profile.tagSubcategories?.[step.macro]?.[category] || (profile[step.macro] || []).filter((value) => (step.macro === 'interests' ? interestGroups : step.macro === 'personalityTags' ? personalityGroups : appearanceGroups)[category]?.includes(value));
+        : profile.tagSubcategories?.[step.macro]?.[category] || (profile[step.macro] || []).filter((value) => (step.macro === 'interests' ? interestGroups : personalityGroups)[category]?.includes(value));
       tags[step.macro].push(...selected);
       tagSubcategories[step.macro][category] = [...selected];
     }
@@ -821,7 +773,7 @@ function scheduleProfileReminder() {
   profileReminderTimer = setTimeout(() => {
     if (profileReminderShown || !service.state().profile.onboardingComplete || !service.state().session?.verified) return;
     profileReminderShown = true;
-    modal('補充個人資料', '<p>先探索校園生活！有空時可以再補上興趣、個性、外表、語言與修課，讓同學更容易找到共同話題。</p>', '<button class="btn outline" type="button" data-action="close-modal">稍後再說</button><button class="btn primary" type="button" data-action="begin-profile-setup">開始編輯</button>');
+    modal('補充個人資料', '<p>先探索校園生活！有空時可以再補上興趣、個性、風格、語言與修課，讓同學更容易找到共同話題。</p>', '<button class="btn outline" type="button" data-action="close-modal">稍後再說</button><button class="btn primary" type="button" data-action="begin-profile-setup">開始編輯</button>');
   }, 5 * 60 * 1000);
 }
 
@@ -934,8 +886,7 @@ function renderExploreCardMetadata(person) {
 
 const exploreTagGroups = [
   ['interests', '興趣與生活', 'interest-tag', '🥤'],
-  ['personalityTags', '個性與相處', 'personality-tag', '💬'],
-  ['appearanceTags', '外表與穿搭', 'appearance-tag', '✨']
+  ['personalityTags', '個性與風格', 'personality-tag', '💬']
 ];
 
 const interestColorGroups = {
@@ -1093,7 +1044,6 @@ function renderPeerDetails(person, commonCourses = null) {
   const commonClubs = getCommonProfileValues(person, profile, 'clubs');
   const commonAvailability = getCommonProfileValues(person, profile, 'availability');
   const commonPersonality = getCommonProfileValues(person, profile, 'personalityTags');
-  const commonAppearance = getCommonProfileValues(person, profile, 'appearanceTags');
   const commonLanguages = getCommonProfileValues(person, profile, 'languages');
   const rows = [
     isPeerFieldPublic(person, 'courses') ? renderPeerDetailRow("共同課程", sharedCourses, "目前沒有共同課程", sharedCourses) : renderPeerDetailRow("共同課程", [], "修課資料未公開"),
@@ -1101,7 +1051,6 @@ function renderPeerDetails(person, commonCourses = null) {
     isPeerFieldPublic(person, 'availability') ? renderPeerDetailRow("共同空堂", commonAvailability, "目前沒有共同空堂", commonAvailability) : renderPeerDetailRow("共同空堂", [], "空堂資料未公開"),
     renderPeerDetailRow("興趣", interests, "尚未分享", commonInterests),
     isPeerFieldPublic(person, 'personalityTags') ? renderPeerDetailRow("個性", person.personalityTags, "尚未分享", commonPersonality) : renderPeerDetailRow("個性", [], "個性資料未公開"),
-    isPeerFieldPublic(person, 'appearanceTags') ? renderPeerDetailRow("外表", person.appearanceTags, "尚未分享", commonAppearance) : renderPeerDetailRow("外表", [], "外表資料未公開"),
     isPeerFieldPublic(person, 'languages') ? renderPeerDetailRow("語言", person.languages, "尚未分享", commonLanguages) : renderPeerDetailRow("語言", [], "語言資料未公開"),
     isPeerFieldPublic(person, 'dorm') && person.dorm ? renderPeerDetailRow("宿舍", [person.dorm]) : ""
   ].join("");
@@ -1158,7 +1107,7 @@ function searchCandidateFields(person) {
 }
 
 function searchCandidateKeywordValues(person) {
-  const fields = ['interests', 'personalityTags', 'appearanceTags'];
+  const fields = ['interests', 'personalityTags'];
   const zodiac = isPeerFieldPublic(person, 'zodiac') ? String(person.zodiac || '') : '';
   const major = isPeerFieldPublic(person, 'major') ? String(person.major || '') : '';
   const mbti = isPeerFieldPublic(person, 'mbti') ? String(person.mbti || '') : '';
@@ -1252,8 +1201,8 @@ function renderSearchQuickFilters() {
 }
 
 function renderSearchResultTags(person, common) {
-  const keys = ['interests', 'personalityTags', 'appearanceTags'];
-  const labels = { interests: '興趣', personalityTags: '個性', appearanceTags: '外表' };
+  const keys = ['interests', 'personalityTags'];
+  const labels = { interests: '興趣', personalityTags: '個性與風格' };
   const profile = service.state().profile;
   const fields = searchCandidateFields(person);
   const interestTerms = searchFilters.interest || [];
@@ -1639,13 +1588,13 @@ function profilePreviewRow(label, value) {
 }
 
 function renderPrivacyScopeSection(p) {
-  const fields = [['studentType','學生類型'],['courses','修課'],['dorm','宿舍'],['clubs','社團'],['availability','共同空堂'],['interests','興趣'],['languages','語言'],['personalityTags','個性標籤'],['appearanceTags','外表與穿搭'],['mbti','MBTI'],['zodiac','星座'],['religion','宗教信仰'],['hometown','家鄉']];
+  const fields = [['studentType','學生類型'],['courses','修課'],['dorm','宿舍'],['clubs','社團'],['availability','共同空堂'],['interests','興趣'],['languages','語言'],['personalityTags','個性與風格'],['mbti','MBTI'],['zodiac','星座'],['religion','宗教信仰'],['hometown','家鄉']];
   const rows = fields.map(([key,label]) => profilePreviewRow(label, ({hidden:'僅自己', verified:'所有原型使用者', friends:'好友'})[p.privacy[key]] || '所有原型使用者')).join('');
   return `<section class="settings-card ig-profile-section"><header><h2>資料公開範圍</h2><button class="text-button ig-edit-button" type="button" data-action="edit-profile-section" data-section="privacy" aria-label="編輯資料公開範圍">編輯</button></header><div class="ig-profile-rows">${rows}</div></section>`;
 }
 
 function renderProfileCard(p) {
-  const rows = [profilePreviewRow('暱稱',p.nickname),profilePreviewRow('科系與年級',`${p.major}・${p.year}`),profilePreviewRow('性別',p.gender),profilePreviewRow('星座',p.zodiac),profilePreviewRow('MBTI',p.mbti),profilePreviewRow('宗教信仰',p.religion),profilePreviewRow('家鄉',p.hometown),profilePreviewRow('興趣',p.interests),profilePreviewRow('語言',p.languages),profilePreviewRow('個性標籤',p.personalityTags),profilePreviewRow('外表與穿搭',p.appearanceTags)].join('');
+  const rows = [profilePreviewRow('暱稱',p.nickname),profilePreviewRow('科系與年級',`${p.major}・${p.year}`),profilePreviewRow('性別',p.gender),profilePreviewRow('星座',p.zodiac),profilePreviewRow('MBTI',p.mbti),profilePreviewRow('宗教信仰',p.religion),profilePreviewRow('家鄉',p.hometown),profilePreviewRow('興趣',p.interests),profilePreviewRow('語言',p.languages),profilePreviewRow('個性與風格',p.personalityTags)].join('');
   return `<section class="settings-card ig-profile-section"><header><h2>我的名片</h2><button class="text-button ig-edit-button" type="button" data-action="edit-profile-section" data-section="card" aria-label="編輯我的名片">編輯</button></header><div class="ig-profile-rows">${rows}</div></section>`;
 }
 
@@ -1655,7 +1604,7 @@ function renderCampusPreview(p) {
 }
 
 function renderPrivacyPreviewTags(person) {
-  const limits = { interests: 8, personalityTags: 5, appearanceTags: 5 };
+  const limits = { interests: 8, personalityTags: 5 };
   const records = getVisibleTagRecords(person);
   return exploreTagGroups.map(([key, label]) => {
     const values = records.filter((record) => record.key === key);
@@ -1681,7 +1630,7 @@ function previewOwnExploreCard(profile) {
 }
 
 function renderPrivacyEditor(p) {
-  const fields = [['studentType','學生類型'],['courses','修課'],['dorm','宿舍'],['clubs','社團'],['availability','共同空堂'],['interests','興趣'],['languages','語言'],['personalityTags','個性標籤'],['appearanceTags','外表與穿搭'],['gender','性別'],['zodiac','星座'],['mbti','MBTI'],['religion','宗教信仰'],['hometown','家鄉']];
+  const fields = [['studentType','學生類型'],['courses','修課'],['dorm','宿舍'],['clubs','社團'],['availability','共同空堂'],['interests','興趣'],['languages','語言'],['personalityTags','個性與風格'],['gender','性別'],['zodiac','星座'],['mbti','MBTI'],['religion','宗教信仰'],['hometown','家鄉']];
   const presets = [['verified','全部公開'],['friends','僅配對後'],['hidden','全部隱藏']].map(([value,label]) => `<button type="button" class="btn outline small" data-action="apply-privacy-preset" data-value="${value}">${label}</button>`).join('');
   return `<div class="profile-section-body"><p class="muted small">可先套用批次設定，再逐欄微調；「僅配對後」的資料只會在互相同意後公開。</p><section class="privacy-bulk-setting"><strong>快速設定</strong><div>${presets}</div></section><button type="button" class="btn soft small privacy-preview-button" data-action="preview-own-profile">預覽別人看到的我</button><div class="privacy-scope-list">${fields.map(([key,label]) => `<label class="privacy-scope-row"><strong>${label}</strong><select data-privacy="${key}" aria-label="${label}公開範圍"><option value="hidden" ${p.privacy[key] === 'hidden' ? 'selected' : ''}>僅自己（隱藏）</option><option value="verified" ${p.privacy[key] === 'verified' ? 'selected' : ''}>公開（所有原型使用者）</option><option value="friends" ${p.privacy[key] === 'friends' ? 'selected' : ''}>配對後（好友）</option></select></label>`).join('')}</div></div>`;
 }
@@ -1709,12 +1658,10 @@ function renderProfileCardEditor(p) {
     <section class="profile-card-pane" role="tabpanel" data-profile-pane="other" hidden>
       <nav class="profile-card-subtabs" role="tablist" aria-label="名片其他分類">
         <button type="button" class="profile-card-subtab is-selected" role="tab" aria-selected="true" data-action="profile-card-subcategory" data-category="interests">興趣</button>
-        <button type="button" class="profile-card-subtab" role="tab" aria-selected="false" data-action="profile-card-subcategory" data-category="appearance">外貌</button>
-        <button type="button" class="profile-card-subtab" role="tab" aria-selected="false" data-action="profile-card-subcategory" data-category="personality">個性</button>
+        <button type="button" class="profile-card-subtab" role="tab" aria-selected="false" data-action="profile-card-subcategory" data-category="personality">個性與風格</button>
       </nav>
       <div class="profile-card-other-pane" data-profile-other-pane="interests">${renderTagEditorGroup('興趣', '🥤', 'interest-tag', renderProfileTagEditor('interests', p, tagModel))}</div>
-      <div class="profile-card-other-pane" data-profile-other-pane="appearance" hidden>${renderTagEditorGroup('外貌', '✨', 'appearance-tag', renderProfileTagEditor('appearanceTags', p, tagModel))}</div>
-      <div class="profile-card-other-pane" data-profile-other-pane="personality" hidden>${renderTagEditorGroup('個性', '💬', 'personality-tag', renderProfileTagEditor('personalityTags', p, tagModel))}</div>
+      <div class="profile-card-other-pane" data-profile-other-pane="personality" hidden>${renderTagEditorGroup('個性與風格', '💬', 'personality-tag', renderProfileTagEditor('personalityTags', p, tagModel))}</div>
     </section>
     <input type="hidden" data-profile-tag-custom-options value="${esc(JSON.stringify(tagModel.customOptions))}">
     <div class="profile-edit-actions"><button class="btn primary" type="submit">儲存我的名片</button></div>
@@ -1751,16 +1698,16 @@ function focusProfileCompletionField(field, section) {
   editProfileSection(section);
   const modalRoot = document.querySelector('#modal-root');
   if (!modalRoot) return;
-  if (['interests', 'appearanceTags', 'personalityTags'].includes(field)) {
+  if (['interests', 'personalityTags'].includes(field)) {
     modalRoot.querySelector('[data-action="profile-card-category"][data-category="other"]')?.click();
-    const category = field === 'interests' ? 'interests' : field === 'appearanceTags' ? 'appearance' : 'personality';
+    const category = field === 'interests' ? 'interests' : 'personality';
     modalRoot.querySelector(`[data-action="profile-card-subcategory"][data-category="${category}"]`)?.click();
   }
   const selectors = {
     nickname: '[name="nickname"]', major: '[data-choice-field="major-profile"]', year: '[name="year"]',
     courses: '[data-course-field="profile"]', availability: '[data-choice-field="availability-profile"]',
     clubs: '[data-club-picker]', interests: '[data-profile-tag-editor="interests"]',
-    appearanceTags: '[data-profile-tag-editor="appearanceTags"]', personalityTags: '[data-profile-tag-editor="personalityTags"]',
+    personalityTags: '[data-profile-tag-editor="personalityTags"]',
     languages: '[data-choice-field="languages-profile"]', gender: '[name="gender"]',
     zodiac: '[data-choice-field="zodiac-profile"]', mbti: '[data-choice-field="mbti-profile"]',
     religion: '[data-choice-field="religion-profile"]', hometown: '[data-choice-field="hometown-profile"]'
@@ -1783,7 +1730,6 @@ const profileCompletionFields = [
   { key: 'clubs', label: '社團', section: 'campus', suggestion: '補上社團，找到有相同校園活動的同學' },
   { key: 'interests', label: '興趣', section: 'card', suggestion: '補上興趣，讓大家更快找到聊天話題' },
   { key: 'personalityTags', label: '個性標籤', section: 'card', suggestion: '補上個性標籤，分享你的相處方式' },
-  { key: 'appearanceTags', label: '外表與穿搭', section: 'card', suggestion: '補上外表與穿搭標籤，讓名片更完整' },
   { key: 'languages', label: '可交流語言', section: 'card', suggestion: '補上語言，找到適合一起交流的同學' },
   { key: 'gender', label: '性別', section: 'card', suggestion: '補上性別，讓個人資料更完整' },
   { key: 'zodiac', label: '星座', section: 'card', suggestion: '補上星座，提供更多認識你的線索' },
@@ -1813,7 +1759,7 @@ function renderPersonal() {
   const currentTheme = themes[service.state().theme] || themes.forest;
   if (personalSettingSection) return renderPersonalSettingDetail(p, currentTheme);
   const entries = [
-    ['card','我的名片','別人看到的你：暱稱、興趣、個性、外貌'],
+    ['card','我的名片','別人看到的你：暱稱、興趣、個性、風格'],
     ['campus','學校資料','科系、年級、修課、空堂，用來找共同點'],
     ['avatar','虛擬頭貼','八種圖像角色與背景顏色'],
     ['privacy','資料公開範圍','管理其他人可查看的資料'],
@@ -2086,11 +2032,11 @@ function profileTagPanelAddCustom() {
 }
 
 function choicePickerConfig(kind, fieldId) {
-  const tagPickerMatch = kind.match(/^tag-(interest|personality|appearance)-(\d+)$/);
+  const tagPickerMatch = kind.match(/^tag-(interest|personality)-(\d+)$/);
   if (tagPickerMatch) {
     const [, type, index] = tagPickerMatch;
-    const macro = type === 'interest' ? 'interests' : type === 'personality' ? 'personalityTags' : 'appearanceTags';
-    const baseGroups = type === 'interest' ? interestGroups : type === 'personality' ? personalityGroups : appearanceGroups;
+    const macro = type === 'interest' ? 'interests' : 'personalityTags';
+    const baseGroups = type === 'interest' ? interestGroups : personalityGroups;
     const customGroups = service.state().profile.customTagOptions?.[macro] || {};
     const groupMap = Object.fromEntries(Object.entries(baseGroups).map(([category, options]) => [category, [...new Set([...options, ...(customGroups[category] || [])])]]));
     const entry = Object.entries(groupMap)[Number(index)];
@@ -2259,7 +2205,7 @@ function showSearchProfile(id) {
   ].join('');
   const details = [
     row('courses', '課程'), row('availability', '空堂'), row('clubs', '社團'), row('interests', '興趣'),
-    row('personalityTags', '個性'), row('appearanceTags', '外表與穿搭'), row('languages', '語言'), row('dorm', '宿舍')
+    row('personalityTags', '個性與風格'), row('languages', '語言'), row('dorm', '宿舍')
   ].join('');
   const major = isPeerFieldPublic(person, 'major') ? person.major : '科系未公開';
   const year = isPeerFieldPublic(person, 'year') ? person.year : '年級未公開';

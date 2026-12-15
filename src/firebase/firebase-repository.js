@@ -2,6 +2,7 @@ import { initialState } from '../data/mock-data.js?v=nicecu-firebase-prototype-2
 import { firebaseClient, firebaseErrorMessage, schoolEmailPattern } from './firebase-client.js';
 import { buildPrivateUserDocument, cleanPrivateProfile } from './private-user-document.js';
 import { buildBlocksDocument, buildFriendProfileDocument, buildPublicProfileDocument } from './profile-documents.js';
+import { migrateProfileTags } from '../data/profile-tag-migration.js?v=profile-tag-taxonomy-20261215';
 
 const { auth, authSdk, db, firestoreSdk } = firebaseClient;
 const {
@@ -27,7 +28,7 @@ async function firestoreRequest(path, request) {
   }
 }
 function profileCompletion(profile) {
-  const fields = ['avatar','nickname','major','year','courses','availability','clubs','interests','personalityTags','appearanceTags','languages','gender','zodiac','mbti','religion','hometown'];
+  const fields = ['avatar','nickname','major','year','courses','availability','clubs','interests','personalityTags','languages','gender','zodiac','mbti','religion','hometown'];
   const completed = fields.filter((key) => Array.isArray(profile[key]) ? profile[key].length > 0 : Boolean(String(profile[key] || '').trim())).length;
   return Math.round(completed / fields.length * 100);
 }
@@ -194,7 +195,10 @@ export class FirebaseRepository {
     }
     this.createdAt = raw.createdAt?.toDate ? raw.createdAt : null;
     const saved = raw.profile || {};
-    this.state.profile = { ...this.state.profile, ...saved, privacy: { ...this.state.profile.privacy, ...(saved.privacy || {}) } };
+    const mergedProfile = { ...this.state.profile, ...saved, privacy: { ...this.state.profile.privacy, ...(saved.privacy || {}) } };
+    const migratedProfile = migrateProfileTags(mergedProfile);
+    const profileTagsChanged = stableJson(migrateProfileTags(saved)) !== stableJson(saved);
+    this.state.profile = migratedProfile;
     this.state.theme = raw.theme || this.state.profile.theme || this.state.theme;
     this.state.profile.theme = this.state.theme;
     this.state.profile.onboardingComplete = Boolean(this.state.profile.onboardingComplete);
@@ -202,7 +206,7 @@ export class FirebaseRepository {
     this.state.dismissed = raw.discovery?.dismissed || [];
     this.state.skippedToday = raw.discovery?.skippedToday || [];
     this.state.notInterested = raw.discovery?.notInterested || [];
-    this.lastPrivateJson = stableJson({ profile: cleanPrivateProfile(this.state.profile), theme: this.state.theme, notifications: this.state.profile.notifications, completion: profileCompletion(this.state.profile), discovery: this.discoveryState() });
+    this.lastPrivateJson = profileTagsChanged ? '__profile-tags-migrated__' : stableJson({ profile: cleanPrivateProfile(this.state.profile), theme: this.state.theme, notifications: this.state.profile.notifications, completion: profileCompletion(this.state.profile), discovery: this.discoveryState() });
   }
 
   publicProfile(profile = this.state.profile) {
@@ -256,7 +260,7 @@ export class FirebaseRepository {
       const real = snapshot.docs.map(mapProfileDoc).filter((person) => person?.isMock === false && person.uid !== this.user.uid);
       const byId = new Map(this.state.candidates.filter((person) => person.isMock).map((person) => [person.id, person]));
       for (const person of this.state.candidates.filter((item) => !item.isMock)) byId.set(person.id, person);
-      for (const person of real) byId.set(person.uid, { ...person, id: person.uid, lastActiveAt: toIso(person.lastActiveAt) });
+      for (const person of real) byId.set(person.uid, { ...migrateProfileTags(person), id: person.uid, lastActiveAt: toIso(person.lastActiveAt) });
       this.state.candidates = [...byId.values()];
     } finally {
       this.loadingCandidates = false;
@@ -386,7 +390,7 @@ export class FirebaseRepository {
       if (!peer) peer = mapProfileDoc(await firestoreRequest(`publicProfiles/${peerUid}（聊天對象資料讀取）`, () => getDoc(doc(db, 'publicProfiles', peerUid))));
       const privatePeer = await firestoreRequest(`friendProfiles/${peerUid}（好友資料讀取）`, () => getDoc(doc(db, 'friendProfiles', peerUid)));
       if (privatePeer.exists()) peer = { ...(peer || {}), ...privatePeer.data(), id: peerUid, uid: peerUid, isMock: false };
-      if (peer && !this.state.candidates.some((person) => person.id === peerUid)) this.state.candidates.push({ ...peer, id: peerUid, uid: peerUid, lastActiveAt: toIso(peer.lastActiveAt) });
+      if (peer && !this.state.candidates.some((person) => person.id === peerUid)) this.state.candidates.push({ ...migrateProfileTags(peer), id: peerUid, uid: peerUid, lastActiveAt: toIso(peer.lastActiveAt) });
       const friend = {
         id: chatDoc.id, chatId: chatDoc.id, peerUid, personId: peerUid,
         nickname: peer?.nickname || data.participantNames?.[peerUid] || '同學',

@@ -1,4 +1,5 @@
 import { firebaseMode, firebaseNotice, repository } from '../data/data-access.js?v=firebase-users-create-debug-20261215-v3';
+import { migrateProfileTags } from '../data/profile-tag-migration.js?v=profile-tag-taxonomy-20261215';
 
 const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const clock = () => new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -137,6 +138,7 @@ export const service = {
     const state = repository.state;
     const previousNickname = state.profile.nickname;
     Object.assign(state.profile, changes);
+    Object.assign(state.profile, migrateProfileTags(state.profile));
     const nextNickname = state.profile.nickname;
     if (nextNickname && nextNickname !== previousNickname) {
       for (const activity of state.activities || []) {

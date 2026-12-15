@@ -1,4 +1,5 @@
-import { interestGroups, personalityGroups, appearanceGroups } from './profile-tag-groups.js?v=profile-edit-partial-save-no-pagecount-20261210';
+import { interestGroups, personalityGroups } from './profile-tag-groups.js?v=profile-tag-taxonomy-20261215';
+import { migrateProfileTags } from './profile-tag-migration.js?v=profile-tag-taxonomy-20261215';
 
 export const initialState = {
   session: null,
@@ -83,28 +84,11 @@ for (const nickname of demoAdditionalNames) {
   addedDemoNames.push(nickname);
 }
 const demoClubs = ['奇幻桌遊社 Fantasy Board Game','登山社 NCU Mountaineering Club','國際親善大使 NCU Student Ambassador','攝影社','羽球社','動畫社 NCUACG','熱舞社','志工服務社','韓國文化研究社','動物關懷社','系學會','吉他社','排球社','電影研究社'];
-const demoPersonality = ['慢熟','好相處','幽默','傾聽者','理性','好奇心強','熱情','真誠','安靜','細節控','樂觀','有同理心','隨和','有主見','慢條斯理','行動派','容易共感','喜歡規劃'];
-const demoAppearance = ['休閒風','黑框眼鏡','運動風','短髮','文青風','長髮','極簡黑白灰','高挑','日系穿搭','嬌小','自然捲','襯衫控','笑眼','古著風','雀斑','馬尾'];
+const demoPersonality = [...new Set(Object.values(personalityGroups).flat())];
 const demoDorms = ['女14舍','國際學舍','男11舍','男5舍','男6舍','男7舍','男13舍','女1舍','女3舍','女2舍','女4舍','男3舍','男9A舍','男9B舍','男12舍','曦望居','中大會館','外宿'];
 const demoHometowns = ['台北市','新北市','桃園市','台中市','台南市','高雄市','基隆市','新竹市','嘉義市','新竹縣','苗栗縣','彰化縣','南投縣','屏東縣','宜蘭縣','花蓮縣','台東縣','澎湖縣','金門縣'];
 const demoAvatarRoles = ['cat','dog','bear','rabbit','bat','angel','person','person-alt'];
 const demoAvatarBackgrounds = ['#CBE4F6','#F7C6DF','#F7EEAC','#B8DC9E','#C4C4C4','#383838'];
-const appearanceExclusiveGroups = [
-  ['嬌小','高挑'],
-  ['偏瘦','骨感','紙片人','肉肉的','微胖','棉花糖'],
-  ['單眼皮','雙眼皮','內雙'],
-  ['長髮','及腰長髮','中長髮','鎖骨髮','短髮','耳下短髮','極短髮','寸頭']
-];
-function resolveExclusiveAppearanceTags(values, index) {
-  const result = [...new Set(values)];
-  for (const group of appearanceExclusiveGroups) {
-    const selected = group.filter((tag) => result.includes(tag));
-    if (selected.length < 2) continue;
-    const keep = selected[index % selected.length];
-    for (const tag of selected) if (tag !== keep) result.splice(result.indexOf(tag), 1);
-  }
-  return result;
-}
 function makeBalancedDemoValues(values, count, seed) {
   let state = seed >>> 0;
   const random = () => {
@@ -130,7 +114,7 @@ const addedCandidates = addedDemoNames.map((nickname, i) => {
   const languages = pickValues(demoLanguages[i % demoLanguages.length], 0, 1 + i % demoLanguages[i % demoLanguages.length].length);
   const availability = pickValues(demoAvailability, i * 2, 1 + i % 5, 5);
   const personalityTags = pickValues(demoPersonality, i * 2, 1 + i % 4, 5);
-  const appearanceTags = pickValues(demoAppearance, i * 3, 1 + i % 4, 7);
+  const appearanceTags = [];
   const privacy = { major: i % 7 === 0 ? 'hidden' : 'verified', year: i % 9 === 0 ? 'hidden' : 'verified', courses: i % 4 === 0 ? 'hidden' : 'verified', interests: i % 8 === 0 ? 'hidden' : 'verified', languages: i % 6 === 0 ? 'hidden' : 'verified', clubs: i % 3 === 0 ? 'hidden' : 'verified', dorm: i % 5 === 0 ? 'hidden' : 'verified', availability: i % 2 === 0 ? 'hidden' : 'verified', studentType: 'verified', personalityTags: i % 7 === 2 ? 'hidden' : 'verified', appearanceTags: i % 5 === 0 ? 'hidden' : 'verified', mbti: i % 4 === 1 ? 'hidden' : 'verified', zodiac: i % 6 === 2 ? 'hidden' : 'verified', religion: i % 4 === 0 ? 'hidden' : 'verified', hometown: i % 4 === 3 ? 'hidden' : 'verified' };
   return { id: `p${i + initialState.candidates.length + 1}`, nickname, avatar: demoAvatarRoles[(i * 5 + Math.floor(i / 8)) % demoAvatarRoles.length], avatarBg: demoAvatarBackgrounds[(i * 5 + Math.floor(i / 3)) % demoAvatarBackgrounds.length], major: demoMajors[i % demoMajors.length], year: ['大一','大二','大三','大四','碩士班','博士班'][i % 6], interests, personalityTags, appearanceTags, courses, clubs, languages, studentType: i % 6 === 0 ? '外籍生' : '本地生', dorm: demoDorms[i % demoDorms.length], availability, shared: interests.filter((tag) => tag.length > 0), gender: ['女性','男性','非二元','自我描述'][i % 4], mbti: ['INFP','ESTJ','ENFP','ISTP','INTJ','ISFJ','ENTP','ESFP'][i % 8], zodiac: ['雙魚','獅子','天秤','水瓶','金牛','巨蟹','牡羊','射手','處女','天蠍','摩羯','雙子'][i % 12], city: demoHometowns[i % demoHometowns.length], hometown: demoHometowns[(i * 5 + 3) % demoHometowns.length], religion: ['無宗教','佛教','道教','基督宗教','伊斯蘭教','其他'][i % 6], privacy };
 });
@@ -140,11 +124,6 @@ const variedAvatarBackgrounds = makeBalancedDemoValues(demoAvatarBackgrounds, in
 initialState.candidates.forEach((person, index) => {
   person.avatar = variedAvatarRoles[index];
   person.avatarBg = variedAvatarBackgrounds[index];
-  const matched = resolveExclusiveAppearanceTags(person.appearanceTags || [], index);
-  person.appearanceTags = matched;
-  for (const [category, values] of Object.entries(person.tagSubcategories?.appearanceTags || {})) {
-    person.tagSubcategories.appearanceTags[category] = resolveExclusiveAppearanceTags(values, index);
-  }
 });
 const candidateById = new Map(initialState.candidates.map((person) => [person.id, person]));
 for (const request of initialState.requests) {
@@ -252,21 +231,21 @@ initialState.activities.forEach((activity) => { activity.isMock = true; });
 
 const sampleTagProfiles = [
   { interests:['跑咖','動漫','英文對話'], personalityTags:['慢熟','好奇心強','訊息秒回'], appearanceTags:['黑框眼鏡','日系穿搭'] },
-  { interests:['重訓','羽球','火鍋狂熱'], personalityTags:['人來瘋','靠譜','說走就走'], appearanceTags:['高挑','有在健身','運動風'] },
-  { interests:['桌遊','甜點控','看電影'], personalityTags:['選擇障礙','笑點低','語音訊息派'], appearanceTags:['長髮','美式復古'] },
-  { interests:['動漫','攝影','日劇'], personalityTags:['好相處','夜貓子','貼圖大師'], appearanceTags:['嬌小','日系穿搭'] },
+  { interests:['重訓','羽球','火鍋狂熱'], personalityTags:['人來瘋','靠譜','說走就走'], appearanceTags:['運動風'] },
+  { interests:['桌遊','甜點控','看電影'], personalityTags:['選擇障礙','笑點低','語音訊息派'], appearanceTags:['美式復古'] },
+  { interests:['動漫','攝影','日劇'], personalityTags:['好相處','夜貓子','貼圖大師'], appearanceTags:['日系穿搭'] },
   { interests:['看小說','看展覽','早午餐'], personalityTags:['細節控','慢熟','傾聽者'], appearanceTags:['黑框眼鏡','極簡黑白灰'] },
-  { interests:['Steam','英雄聯盟','拉麵控'], personalityTags:['幽默','有時候很宅','幹話王'], appearanceTags:['短髮','休閒風'] },
-  { interests:['底片相機','咖啡續命','逛市集'], personalityTags:['傾聽者','外冷內熱','感性'], appearanceTags:['長髮','文青風'] },
-  { interests:['籃球','看球賽','燒肉'], personalityTags:['隨和','笑點低','自來熟'], appearanceTags:['高挑','運動風'] },
-  { interests:['法文','音樂祭','看電影'], personalityTags:['人來瘋','真誠','樂觀'], appearanceTags:['雙眼皮','韓系穿搭'] },
-  { interests:['爬山','露營','日本旅遊'], personalityTags:['理性','路癡','計劃通'], appearanceTags:['偏瘦','休閒風'] },
-  { interests:['Kpop','手搖飲成癮','跳舞'], personalityTags:['好相處','笑點低','訊息秒回'], appearanceTags:['長髮','街頭潮流'] },
+  { interests:['Steam','英雄聯盟','拉麵控'], personalityTags:['幽默','有時候很宅','幹話王'], appearanceTags:['休閒風'] },
+  { interests:['底片相機','咖啡續命','逛市集'], personalityTags:['傾聽者','外冷內熱','感性'], appearanceTags:['文青風'] },
+  { interests:['籃球','看球賽','燒肉'], personalityTags:['隨和','笑點低','自來熟'], appearanceTags:['運動風'] },
+  { interests:['法文','音樂祭','看電影'], personalityTags:['人來瘋','真誠','樂觀'], appearanceTags:['韓系穿搭'] },
+  { interests:['爬山','露營','日本旅遊'], personalityTags:['理性','路癡','計劃通'], appearanceTags:['休閒風'] },
+  { interests:['Kpop','手搖飲成癮','跳舞'], personalityTags:['好相處','笑點低','訊息秒回'], appearanceTags:['街頭潮流'] },
   { interests:['桌遊','密室逃脫','咖啡廳'], personalityTags:['有主見','傾聽者','好奇心強'], appearanceTags:['黑框眼鏡','正裝襯衫'] },
-  { interests:['烘焙','貓奴','火鍋不加芋頭'], personalityTags:['感性','有同理心','容易感動'], appearanceTags:['酒窩','極簡黑白灰'] },
+  { interests:['烘焙','貓奴','火鍋不加芋頭'], personalityTags:['感性','有同理心','容易感動'], appearanceTags:['極簡黑白灰'] },
   { interests:['饒舌嘻哈','健身','咖啡續命'], personalityTags:['外冷內熱','幽默','獨立'], appearanceTags:['有在健身','工裝'] },
-  { interests:['咖啡廳','獨旅','看展覽'], personalityTags:['慢熟','真誠','佛系'], appearanceTags:['嬌小','休閒風'] },
-  { interests:['排球','Switch','無糖茶派'], personalityTags:['理性','好相處','早起困難'], appearanceTags:['短髮','運動風'] }
+  { interests:['咖啡廳','獨旅','看展覽'], personalityTags:['慢熟','真誠','佛系'], appearanceTags:['休閒風'] },
+  { interests:['排球','Switch','無糖茶派'], personalityTags:['理性','好相處','早起困難'], appearanceTags:['運動風'] }
 ];
 initialState.candidates.forEach((person, index) => {
   person.lastActiveAt ||= new Date(Date.now() - (((index * 37) % 14) * 24 + (index * 13) % 24) * 60 * 60 * 1000).toISOString();
@@ -287,7 +266,7 @@ initialState.candidates.forEach((person, index) => {
   else if (!['女性','男性'].includes(person.gender) && (person.dorm.startsWith('男') || person.dorm.startsWith('女'))) person.dorm = genderNeutralDorms[index % genderNeutralDorms.length];
   person.privacy = { ...person.privacy, gender: person.privacy?.gender || 'verified', mbti: person.privacy?.mbti || 'verified', zodiac: person.privacy?.zodiac || 'verified', religion: person.privacy?.religion || 'verified', city: person.privacy?.city || 'verified' };
   const completeGroups = (definitions, initialTags) => {
-    const selections = Object.fromEntries(Object.entries(definitions).map(([category, options], categoryIndex) => {
+    const selections = Object.fromEntries(Object.entries(definitions).filter(([, options]) => options.length).map(([category, options], categoryIndex) => {
       const matched = initialTags.filter((value) => options.includes(value));
       const selected = index >= 16 ? matched : matched.length ? matched : [options[(index * 5 + categoryIndex * 3) % options.length]];
       return [category, selected];
@@ -296,7 +275,7 @@ initialState.candidates.forEach((person, index) => {
   };
   const interests = completeGroups(interestGroups, tags.interests);
   const personality = completeGroups(personalityGroups, tags.personalityTags);
-  const appearance = completeGroups(appearanceGroups, tags.appearanceTags);
+  const appearance = completeGroups({}, tags.appearanceTags);
   Object.assign(person, {
     interests: interests.values,
     personalityTags: personality.values,
@@ -304,6 +283,9 @@ initialState.candidates.forEach((person, index) => {
     tagSubcategories: { interests: interests.selections, personalityTags: personality.selections, appearanceTags: appearance.selections },
   });
 });
+
+initialState.profile = migrateProfileTags(initialState.profile);
+initialState.candidates = initialState.candidates.map((person) => ({ ...migrateProfileTags(person), isMock: true }));
 
 export const themes = {
   milk: { label: '奶茶', main: '#a86e45', soft: '#f1e3d6', bg: '#faf6f1' },

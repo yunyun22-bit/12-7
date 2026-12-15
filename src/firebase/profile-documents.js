@@ -1,6 +1,6 @@
 export const publicProfileFieldNames = [
   'major','year','gender','zodiac','mbti','religion','hometown','dorm','languages',
-  'courses','availability','clubs','interests','personalityTags','appearanceTags','studentType','city'
+  'courses','availability','clubs','interests','personalityTags','studentType','city'
 ];
 
 export function buildPublicProfileDocument({ uid, profile = {}, lastActiveAt }) {
