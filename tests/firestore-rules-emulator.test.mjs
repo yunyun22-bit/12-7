@@ -361,9 +361,14 @@ test('two real accounts can invite, accept, create a chat, exchange messages, wi
   const received = await assertSucceeds(getDoc(doc(bDb, 'invitations', inviteId)));
   assert.equal(received.data().fromUid, aUid);
   await assertSucceeds(updateDoc(doc(bDb, 'invitations', inviteId), { status: 'accepted', recipientRead: true, updatedAt: serverTimestamp() }));
+  assert.equal((await assertSucceeds(getDoc(doc(aDb, 'chats', inviteId)))).exists(), false);
+  assert.equal((await assertSucceeds(getDoc(doc(bDb, 'chats', inviteId)))).exists(), false);
   await assertSucceeds(setDoc(doc(bDb, 'chats', inviteId), {
     participants: [aUid, bUid].sort(), lastMessage: '', lastAt: serverTimestamp(), unreadByUid: { [aUid]: 0, [bUid]: 0 }
   }));
+  assert.equal((await assertSucceeds(getDoc(doc(aDb, 'chats', inviteId)))).exists(), true);
+  assert.equal((await assertSucceeds(getDoc(doc(bDb, 'chats', inviteId)))).exists(), true);
+  await assertFails(updateDoc(doc(aDb, 'invitations', inviteId), { status: 'pending', recipientRead: false, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
   assert.equal((await assertSucceeds(getDoc(doc(bDb, 'friendProfiles', aUid)))).exists(), true);
   assert.equal((await assertSucceeds(getDoc(doc(aDb, 'friendProfiles', bUid)))).exists(), true);
 
@@ -377,7 +382,7 @@ test('two real accounts can invite, accept, create a chat, exchange messages, wi
   const bMessage = doc(collection(bDb, 'chats', inviteId, 'messages'), 'from-b');
   const bBatch = writeBatch(bDb);
   bBatch.set(bMessage, { senderUid: bUid, content: '你好，A！', createdAt: serverTimestamp(), recalled: false });
-  bBatch.update(bChatRef, { lastMessage: '你好，A！', lastAt: serverTimestamp(), [`unreadByUid.${aUid}`]: 2, [`unreadByUid.${bUid}`]: 0 });
+  bBatch.update(bChatRef, { lastMessage: '你好，A！', lastAt: serverTimestamp(), [`unreadByUid.${aUid}`]: 1, [`unreadByUid.${bUid}`]: 0 });
   await assertSucceeds(bBatch.commit());
   assert.equal((await assertSucceeds(getDocs(collection(bDb, 'chats', inviteId, 'messages')))).size, 2);
 

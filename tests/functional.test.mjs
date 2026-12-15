@@ -110,6 +110,8 @@ test('incoming accept creates a friend; decline does not', () => {
   assert.equal(service.state().requests.find((r) => r.id === 'r1').status, 'accepted');
   assert.equal(service.state().friends.length, before + 1);
   assert.ok(service.state().friends.some((f) => f.nickname === '兔小方'));
+  service.state().friends = service.state().friends.filter((friend) => friend.personId !== 'p1');
+  assert.throws(() => service.sendInvite('p1'), /已經是好友|已成為好友/);
   assert.equal(service.state().requests.find((r) => r.id === 'r2').status, 'declined');
 });
 

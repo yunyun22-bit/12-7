@@ -9,7 +9,7 @@ const dormOptions = [['女14舍','女14舍'],['國際學舍','國際學舍'],['�
 const dormGroups = { '中央宿舍': dormOptions.filter(([value]) => value !== '外宿').map(([value]) => value), '其他住宿': ['外宿'] };
 const app = document.querySelector('#app');
 const toastRoot = document.querySelector('#toast-root');
-const APP_VERSION = '1.1.2';
+const APP_VERSION = '1.1.3';
 const SEARCH_PAGE_SIZE = 24;
 let searchResultsVisible = SEARCH_PAGE_SIZE;
 let loadingSearchMore = false;
@@ -1008,10 +1008,11 @@ function renderRequests() {
   sent.forEach((invite) => { sentCounts[sentStatusOf(invite)] += 1; });
   const list = requestTab === 'received' ? reqs : sent.filter((invite) => sentStatusOf(invite) === sentInviteStatus);
   const renderCards = (cards, source) => cards.map((r) => {
+    const linkedFriend = state.friends.find((friend) => friend.personId === r.personId || friend.peerUid === r.personId || (!r.personId && friend.nickname === r.nickname));
     const accepted = source === 'received' ? r.status === 'accepted' : sentStatusOf(r) === 'accepted';
     const itemStatus = source === 'received' ? r.status : sentStatusOf(r);
-    const status = itemStatus === 'pending' ? '待回覆' : accepted ? '已同意' : '已撤回';
-    const actions = source === 'received' && r.status === 'pending' ? `<button class="btn primary small" data-action="accept-request" data-id="${esc(r.id)}">✓ 同意</button><button class="btn outline small" data-action="decline-request" data-id="${esc(r.id)}">略過</button>` : source === 'received' && accepted ? '<button class="btn soft small" data-nav="messages">前往聊天</button>' : source === 'sent' && itemStatus === 'pending' ? `<button class="btn outline small" data-action="cancel-invite" data-id="${esc(r.id)}">撤回邀請</button>` : `<span class="muted small">${status}</span>`;
+    const status = itemStatus === 'pending' ? '待回覆' : accepted ? '已成為好友' : '已撤回';
+    const actions = source === 'received' && r.status === 'pending' ? `<button class="btn primary small" data-action="accept-request" data-id="${esc(r.id)}">✓ 同意</button><button class="btn outline small" data-action="decline-request" data-id="${esc(r.id)}">略過</button>` : accepted && linkedFriend ? `<button class="btn soft small" data-action="open-friend-chat" data-id="${esc(linkedFriend.id)}">傳訊息</button>` : source === 'received' && accepted ? `<button class="btn soft small" data-action="request-open-chat" data-id="${esc(r.id)}">前往聊天</button>` : source === 'sent' && itemStatus === 'pending' ? `<button class="btn outline small" data-action="cancel-invite" data-id="${esc(r.id)}">撤回邀請</button>` : `<span class="muted small">${status}</span>`;
     const person = state.candidates.find((candidate) => candidate.id === r.personId) || state.candidates.find((candidate) => !r.personId && candidate.nickname === r.nickname);
     const shared = person ? [...new Set(['interests','courses','clubs','languages'].flatMap((key) => getCommonProfileValues(person, state.profile, key)))].slice(0, 3) : (r.shared || []);
     const profileId = person?.id || '';
@@ -1270,15 +1271,21 @@ function renderSearchResultCard(person) {
   const major = isPeerFieldPublic(person, 'major') ? person.major : '科系未公開';
   const year = isPeerFieldPublic(person, 'year') ? person.year : '年級未公開';
   const state = service.state();
+  const friend = state.friends.find((item) => item.personId === person.id || item.peerUid === person.id || (!item.personId && item.nickname === person.nickname));
   const outgoing = (state.outgoingInvites || []).find((invite) => invite.personId === person.id && invite.status === 'pending');
-  const alreadyFriend = state.friends.some((friend) => friend.personId === person.id || (!friend.personId && friend.nickname === person.nickname));
+  const accepted = (state.outgoingInvites || []).some((invite) => invite.personId === person.id && invite.status === 'accepted')
+    || (state.requests || []).some((invite) => invite.personId === person.id && invite.status === 'accepted');
+  const incoming = (state.requests || []).some((invite) => invite.personId === person.id && invite.status === 'pending');
+  const alreadyFriend = Boolean(friend || accepted);
+  const buttonAction = friend ? `data-action="open-friend-chat" data-id="${esc(friend.id)}"` : `data-action="search-like" data-id="${esc(person.id)}"`;
+  const buttonLabel = friend ? '傳訊息' : accepted ? '已成為好友' : outgoing ? '已送出' : incoming ? '對方已邀請你' : '♡　想認識';
   const matchingName = highlightSearchText(personDisplayName(person), [searchKeyword]);
   const majorMarkup = highlightSearchText(major, [searchFilters.major]);
   const yearMarkup = highlightSearchText(year, [searchFilters.year]);
   const activeTime = formatActiveTimeAgo(searchActivityTime(person));
   const commonCounts = [['共同課程', common.courses.length], ['共同空堂', common.availability.length], ['共同社團', common.clubs.length], ['共同興趣', common.interests.length]];
   const commonSummary = commonCounts.filter(([, count]) => count > 0).map(([label, count]) => `<span>${label} ${count}</span>`).join('');
-  return `<article class="result-card" data-peer-card data-peer-id="${esc(person.id)}"><button type="button" class="search-result-open" data-action="search-profile" data-id="${esc(person.id)}">${avatar(person.avatar, 'result-avatar', person.avatarBg)}<span class="result-info"><strong class="result-name">${matchingName} ${peerVerificationBadge(person)}</strong><span class="result-major">${majorMarkup}・${yearMarkup}${renderExploreCardGender(person)}</span><span class="search-active-time">${esc(activeTime)}</span>${commonSummary ? `<span class="search-common-summary">${commonSummary}</span>` : ''}<span class="search-open-hint">查看完整名片　›</span></span></button><div class="search-result-tags">${renderSearchResultTags(person, common)}</div><div class="result-card-actions"><button class="btn primary small" data-action="search-like" data-id="${esc(person.id)}" ${outgoing || alreadyFriend ? 'disabled' : ''}>${outgoing ? '已送出' : alreadyFriend ? '已配對' : '♡　想認識'}</button></div></article>`;
+  return `<article class="result-card" data-peer-card data-peer-id="${esc(person.id)}"><button type="button" class="search-result-open" data-action="search-profile" data-id="${esc(person.id)}">${avatar(person.avatar, 'result-avatar', person.avatarBg)}<span class="result-info"><strong class="result-name">${matchingName} ${peerVerificationBadge(person)}</strong><span class="result-major">${majorMarkup}・${yearMarkup}${renderExploreCardGender(person)}</span><span class="search-active-time">${esc(activeTime)}</span>${commonSummary ? `<span class="search-common-summary">${commonSummary}</span>` : ''}<span class="search-open-hint">查看完整名片　›</span></span></button><div class="search-result-tags">${renderSearchResultTags(person, common)}</div><div class="result-card-actions"><button class="btn primary small" ${buttonAction} ${outgoing || (alreadyFriend && !friend) || incoming ? 'disabled' : ''}>${buttonLabel}</button></div></article>`;
 }
 
 function highlightSearchText(value, terms = []) {
@@ -2203,7 +2210,8 @@ function showProfile(id) {
 }
 
 function showSearchProfile(id) {
-  const person = service.state().candidates.find((candidate) => candidate.id === id);
+  const state = service.state();
+  const person = state.candidates.find((candidate) => candidate.id === id);
   if (!person) return;
   const profile = service.state().profile;
   const row = (key, label, empty = '尚未分享') => isPeerFieldPublic(person, key)
@@ -2219,7 +2227,17 @@ function showSearchProfile(id) {
   ].join('');
   const major = isPeerFieldPublic(person, 'major') ? person.major : '科系未公開';
   const year = isPeerFieldPublic(person, 'year') ? person.year : '年級未公開';
-  modal('完整名片', `<div class="profile-modal"><div class="modal-avatar" style="--avatar-bg:${avatarBackground(person.avatarBg)}">${avatarCharacter(person.avatar)}</div><div><h2>${esc(personDisplayName(person))}</h2><p>${esc(major)}・${esc(year)}</p>${peerVerificationBadge(person)}</div></div><section class="search-profile-details"><h3>基本資料</h3><div class="peer-detail-list">${basics}</div><h3>興趣與生活</h3><div class="peer-detail-list">${details}</div></section>`, `<button type="button" class="btn outline" data-action="close-modal">關閉</button><button type="button" class="btn primary" data-action="search-like" data-id="${esc(id)}">♡ 想認識</button>`);
+  const friend = state.friends.find((item) => item.personId === id || item.peerUid === id);
+  const accepted = (state.outgoingInvites || []).some((invite) => invite.personId === id && invite.status === 'accepted')
+    || (state.requests || []).some((invite) => invite.personId === id && invite.status === 'accepted');
+  const pending = (state.outgoingInvites || []).some((invite) => invite.personId === id && invite.status === 'pending')
+    || (state.requests || []).some((invite) => invite.personId === id && invite.status === 'pending');
+  const footerAction = friend
+    ? `<button type="button" class="btn primary" data-action="open-friend-chat" data-id="${esc(friend.id)}">傳訊息</button>`
+    : accepted ? '<button type="button" class="btn primary" disabled>已成為好友</button>'
+      : pending ? '<button type="button" class="btn primary" disabled>邀請處理中</button>'
+        : `<button type="button" class="btn primary" data-action="search-like" data-id="${esc(id)}">♡ 想認識</button>`;
+  modal('完整名片', `<div class="profile-modal"><div class="modal-avatar" style="--avatar-bg:${avatarBackground(person.avatarBg)}">${avatarCharacter(person.avatar)}</div><div><h2>${esc(personDisplayName(person))}</h2><p>${esc(major)}・${esc(year)}</p>${peerVerificationBadge(person)}</div></div><section class="search-profile-details"><h3>基本資料</h3><div class="peer-detail-list">${basics}</div><h3>興趣與生活</h3><div class="peer-detail-list">${details}</div></section>`, `<button type="button" class="btn outline" data-action="close-modal">關閉</button>${footerAction}`);
 }
 
 function showRequestProfile(requestId, source = requestTab) {
@@ -2610,8 +2628,8 @@ async function handleAction(action, target) {
       case 'request-profile': showRequestProfile(id, target.dataset.source || requestTab); break;
       case 'request-open-chat': {
         const request = service.state().requests.find((item) => item.id === id);
-        const friend = service.state().friends.find((item) => item.nickname === request?.nickname);
-        closeModal(); requestMode = false; service.state().activeView = 'messages'; selectedFriendId = friend?.id || service.state().friends[0]?.id || null; render(); break;
+        const friend = service.state().friends.find((item) => item.personId === request?.personId || item.peerUid === request?.personId || item.nickname === request?.nickname);
+        closeModal(); requestMode = false; messageTab = 'friends'; service.state().activeView = 'messages'; selectedFriendId = friend?.id || service.state().friends[0]?.id || null; mobileChatOpen = Boolean(selectedFriendId); render(); break;
       }
       case 'toggle-explore-tag-group': {
         const key = `${id}:${target.dataset.group}`;
@@ -2804,6 +2822,7 @@ async function handleAction(action, target) {
       case 'cancel-activity': service.cancelActivity(id); toast('活動已取消'); showActivity(id); break;
       case 'save-activity': toast('已收藏活動（本機模擬）'); break;
       case 'select-friend': selectedFriendId = id; icebreakerRotation = 0; mobileChatOpen = true; service.markRead(id); render(); break;
+      case 'open-friend-chat': selectedFriendId = id; icebreakerRotation = 0; mobileChatOpen = true; messageTab = 'friends'; requestMode = false; service.state().activeView = 'messages'; service.markRead(id); render(); break;
       case 'message-tab': messageTab = target.dataset.value; mobileChatOpen = false; if (messageTab === 'groups') selectedFriendId = null; render(); break;
       case 'group-chat': selectedGroupId = id; messageTab = 'groups'; mobileChatOpen = true; service.state().activeView = 'messages'; render(); break;
       case 'back-messages-list': mobileChatOpen = false; render(); break;

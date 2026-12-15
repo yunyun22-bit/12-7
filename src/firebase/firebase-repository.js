@@ -369,6 +369,7 @@ export class FirebaseRepository {
       this.state.requests = records.map((item) => ({ ...item, status: item.status === 'skipped' ? 'declined' : item.status, age: '最近' }));
     }
     this.reconcileChatsAndInvites();
+    this.syncAcceptedInviteFriends();
     emit();
   }
 
@@ -400,6 +401,7 @@ export class FirebaseRepository {
       if (!optional) throw error;
       this.state.friends = this.state.friends.filter((friend) => friend.isMock);
       this.reportOptionalError(error, 'chats/*（好友聊天查詢）');
+      this.syncAcceptedInviteFriends();
     }
   }
 
@@ -453,6 +455,7 @@ export class FirebaseRepository {
     const mocks = this.state.friends.filter((friend) => friend.isMock);
     this.state.friends = [...friends.filter(Boolean), ...mocks];
     this.reconcileChatsAndInvites();
+    this.syncAcceptedInviteFriends();
     emit();
   }
 
@@ -460,6 +463,27 @@ export class FirebaseRepository {
     const friends = new Set(this.state.friends.filter((item) => !item.isMock).map((item) => item.peerUid));
     for (const request of this.state.requests || []) if (friends.has(request.personId) && request.status === 'pending') request.status = 'accepted';
     for (const invite of this.state.outgoingInvites || []) if (friends.has(invite.personId) && invite.status === 'pending') invite.status = 'accepted';
+  }
+
+  syncAcceptedInviteFriends() {
+    const uid = this.user?.uid;
+    if (!uid) return;
+    const accepted = [
+      ...(this.state.requests || []).filter((invite) => invite.status === 'accepted'),
+      ...(this.state.outgoingInvites || []).filter((invite) => invite.status === 'accepted')
+    ];
+    for (const invite of accepted) {
+      const peerUid = invite.personId;
+      if (!peerUid || this.state.friends.some((friend) => !friend.isMock && (friend.peerUid === peerUid || friend.personId === peerUid))) continue;
+      const peer = this.state.candidates.find((candidate) => candidate.id === peerUid || candidate.uid === peerUid);
+      const chatId = pairId(uid, peerUid);
+      this.state.friends.unshift({
+        id: chatId, chatId, peerUid, personId: peerUid, isMock: false,
+        nickname: peer?.nickname || invite.nickname || '同學', avatar: peer?.avatar || invite.avatar || 'cat',
+        avatarBg: peer?.avatarBg || '#CBE4F6', last: '你們已成為好友，可以直接開始聊天。',
+        time: '剛剛', unread: 0, messages: []
+      });
+    }
   }
 
   watchView(view, selectedFriendId = null, selectedGroupId = null) {
@@ -493,7 +517,7 @@ export class FirebaseRepository {
         });
         this.persistedMessages.set(friend.id, new Set(friend.messages.map((message) => message.id)));
         emit();
-      }, (error) => this.reportError(error, `chats/${friend.id}/messages/*（訊息即時監聽）`));
+      }, (error) => this.reportOptionalError(error, `chats/${friend.id}/messages/*（訊息即時監聽）`));
     }
     const activity = this.state.activities.find((item) => item.id === selectedGroupId && !item.isMock);
     if (view !== 'messages' || !activity) {
@@ -661,27 +685,35 @@ export class FirebaseRepository {
     const uid = this.user.uid;
     for (const friend of this.state.friends || []) {
       if (friend.isMock || !friend.peerUid) continue;
-      const chatRef = doc(db, 'chats', friend.id);
-      const chatSnap = await firestoreRequest(`chats/${friend.id}（聊天讀取）`, () => getDoc(chatRef));
-      if (!chatSnap.exists()) {
-        const invitationId = pairId(uid, friend.peerUid);
-        const accepted = await firestoreRequest(`invitations/${invitationId}（建立聊天前確認同意）`, () => getDoc(doc(db, 'invitations', invitationId)));
-        if (!accepted.exists() || accepted.data().status !== 'accepted') continue;
-        await firestoreRequest(`chats/${friend.id}（同意後建立）`, () => setDoc(chatRef, { participants: [uid, friend.peerUid].sort(), lastMessage: friend.last || '', lastAt: serverTimestamp(), unreadByUid: { [uid]: 0, [friend.peerUid]: 0 } }));
+      try {
+        await this.persistChat(friend, uid);
+      } catch (error) {
+        this.reportOptionalError(error, error?.firebasePath || `chats/${friend.id}（聊天同步）`);
       }
-      const known = this.persistedMessages.get(friend.id) || new Set();
-      for (const message of friend.messages || []) {
-        if (message.from !== 'me' || known.has(message.id)) continue;
-        const messageRef = doc(db, 'chats', friend.id, 'messages', message.id);
-        const batch = writeBatch(db);
-        batch.set(messageRef, { senderUid: uid, content: String(message.text || '').slice(0, 1000), createdAt: serverTimestamp(), recalled: false });
-        batch.update(chatRef, { lastMessage: String(message.text || '').slice(0, 1000), lastAt: serverTimestamp(), [`unreadByUid.${friend.peerUid}`]: increment(1), [`unreadByUid.${uid}`]: 0 });
-        await firestoreRequest(`chats/${friend.id}/messages/${message.id}（傳送訊息）`, () => batch.commit());
-        known.add(message.id);
-      }
-      this.persistedMessages.set(friend.id, known);
-      if ((friend.unread || 0) === 0 && chatSnap.exists()) await firestoreRequest(`chats/${friend.id}（讀取未讀狀態更新）`, () => updateDoc(chatRef, { [`unreadByUid.${uid}`]: 0 }));
     }
+  }
+
+  async persistChat(friend, uid) {
+    const chatRef = doc(db, 'chats', friend.id);
+    const chatSnap = await firestoreRequest(`chats/${friend.id}（聊天讀取）`, () => getDoc(chatRef));
+    if (!chatSnap.exists()) {
+      const invitationId = pairId(uid, friend.peerUid);
+      const accepted = await firestoreRequest(`invitations/${invitationId}（建立聊天前確認同意）`, () => getDoc(doc(db, 'invitations', invitationId)));
+      if (!accepted.exists() || accepted.data().status !== 'accepted') return;
+      await firestoreRequest(`chats/${friend.id}（同意後建立）`, () => setDoc(chatRef, { participants: [uid, friend.peerUid].sort(), lastMessage: friend.last || '', lastAt: serverTimestamp(), unreadByUid: { [uid]: 0, [friend.peerUid]: 0 } }));
+    }
+    const known = this.persistedMessages.get(friend.id) || new Set();
+    for (const message of friend.messages || []) {
+      if (message.from !== 'me' || known.has(message.id)) continue;
+      const messageRef = doc(db, 'chats', friend.id, 'messages', message.id);
+      const batch = writeBatch(db);
+      batch.set(messageRef, { senderUid: uid, content: String(message.text || '').slice(0, 1000), createdAt: serverTimestamp(), recalled: false });
+      batch.update(chatRef, { lastMessage: String(message.text || '').slice(0, 1000), lastAt: serverTimestamp(), [`unreadByUid.${friend.peerUid}`]: increment(1), [`unreadByUid.${uid}`]: 0 });
+      await firestoreRequest(`chats/${friend.id}/messages/${message.id}（傳送訊息）`, () => batch.commit());
+      known.add(message.id);
+    }
+    this.persistedMessages.set(friend.id, known);
+    if ((friend.unread || 0) === 0 && chatSnap.exists()) await firestoreRequest(`chats/${friend.id}（讀取未讀狀態更新）`, () => updateDoc(chatRef, { [`unreadByUid.${uid}`]: 0 }));
   }
 
   async persistGroups() {

@@ -141,35 +141,30 @@ service cloud.firestore {
         && data.unreadByUid[data.participants[1]] is int
         && data.unreadByUid[data.participants[1]] >= 0 && data.unreadByUid[data.participants[1]] <= 1000;
     }
-    function chatPeerUid(participants, uid) {
-      return participants[0] == uid ? participants[1] : participants[0];
-    }
     function validChatUpdate() {
       let prior = resource.data;
       let current = request.resource.data;
       let uid = request.auth.uid;
-      let peerUid = chatPeerUid(prior.participants, uid);
-      let currentPeerUnread = current.unreadByUid[peerUid];
-      let priorPeerUnread = prior.unreadByUid[peerUid];
+      let peerUid = prior.participants[0] == uid ? prior.participants[1] : prior.participants[0];
+      let ownUnread = current.unreadByUid.get(uid, -1);
+      let peerUnread = current.unreadByUid.get(peerUid, -1);
+      let priorPeerUnread = prior.unreadByUid.get(peerUid, 0);
       return uid in prior.participants
-        // Existing participants were validated on create and cannot change.
-        // Validate only mutable fields here to keep message batches under the Rules expression cap.
-        && current.keys().hasOnly(['participants','lastMessage','lastAt','unreadByUid'])
-        && current.keys().hasAll(['participants','lastMessage','lastAt','unreadByUid'])
+        // Chat shape is checked on create. Keep updates narrow and cheap because
+        // message writes update this document in the same batch.
         && current.participants == prior.participants
         && current.diff(prior).affectedKeys().hasOnly(['lastMessage','lastAt','unreadByUid'])
-        && validShort(current.lastMessage, 1000) && current.lastAt is timestamp
         && current.unreadByUid is map
         && current.unreadByUid.keys().hasOnly(prior.participants)
         && current.unreadByUid.keys().hasAll(prior.participants)
-        && current.unreadByUid[uid] is int && current.unreadByUid[uid] == 0
-        && currentPeerUnread is int && currentPeerUnread >= 0 && currentPeerUnread <= 1000
-        && ((current.lastAt != prior.lastAt
-              && current.lastAt == request.time
-              && currentPeerUnread == priorPeerUnread + 1)
+        && ownUnread is int && ownUnread == 0
+        && peerUnread is int && peerUnread >= 0 && peerUnread <= 1000
+        && ((current.lastAt == request.time
+              && current.lastMessage is string && current.lastMessage.size() <= 1000
+              && peerUnread == priorPeerUnread + 1)
           || (current.lastMessage == prior.lastMessage
               && current.lastAt == prior.lastAt
-              && currentPeerUnread == priorPeerUnread));
+              && peerUnread == priorPeerUnread));
     }
     function validMessage(data) {
       return data.keys().hasOnly(['senderUid','content','createdAt','recalled'])
@@ -331,7 +326,7 @@ service cloud.firestore {
               || (request.auth.uid == resource.data.toUid && resource.data.status == 'pending' && request.resource.data.status in ['accepted','skipped'] && request.resource.data.recipientRead == true)
               || (request.auth.uid == resource.data.toUid && resource.data.status == 'pending' && request.resource.data.status == 'pending' && resource.data.recipientRead == false && request.resource.data.recipientRead == true))
           )
-          || (resource.data.status in ['accepted','skipped','withdrawn']
+          || (resource.data.status in ['skipped','withdrawn']
             && request.resource.data.status == 'pending' && request.resource.data.fromUid == request.auth.uid
             && request.resource.data.toUid != request.auth.uid
             && request.resource.data.recipientRead == false
@@ -342,7 +337,8 @@ service cloud.firestore {
       allow delete: if canUseApp() && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
     }
     match /chats/{chatId} {
-      allow get, list: if canUseApp() && request.auth.uid in resource.data.participants;
+      allow get: if canUseApp() && (resource == null || request.auth.uid in resource.data.participants);
+      allow list: if canUseApp() && request.auth.uid in resource.data.participants;
       allow create: if canUseApp() && validChat(request.resource.data, chatId)
         && exists(/databases/$(database)/documents/invitations/$(chatId))
         && get(/databases/$(database)/documents/invitations/$(chatId)).data.status == 'accepted';

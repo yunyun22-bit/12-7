@@ -208,6 +208,10 @@ export const service = {
     if (!person) throw new Error('找不到這位同學。');
     if ((repository.state.blocked || []).includes(id)) throw new Error('你已封鎖這位同學，請先解除封鎖再送出邀請。');
     if (hasFriendForPerson(repository.state, id, person.nickname)) throw new Error('你們已經是好友，可以直接前往聊天。');
+    if ((repository.state.outgoingInvites || []).some((invite) => invite.personId === id && invite.status === 'accepted')
+      || (repository.state.requests || []).some((request) => request.personId === id && request.status === 'accepted')) {
+      throw new Error('你們已成為好友，請直接前往聊天。');
+    }
     if (firebaseMode && repository.state.requests.some((request) => request.personId === id && request.status === 'pending')) throw new Error('對方已送出邀請，請到收到邀請中回覆。');
     if (repository.state.outgoingInvites.some((x) => x.personId === id && x.status === 'pending')) throw new Error('你已送出邀請，請等待對方回覆。');
     const major = person.privacy?.major === 'hidden' ? '科系未公開' : person.major;
@@ -247,6 +251,7 @@ export const service = {
       const chatId = firebaseMode && uid ? [uid, req.personId].sort().join('__') : makeId('f');
       repository.state.friends.unshift({ id: chatId, chatId, peerUid: firebaseMode ? req.personId : undefined, isMock: false, personId: req.personId, nickname: person?.nickname || req.nickname, avatar: person?.avatar || req.avatar, avatarBg: person?.avatarBg, last: '你們已成為好友，打聲招呼吧！', time: '剛剛', unread: 0, messages: [] });
     }
+    reconcileInviteFriendState();
     repository.save();
   },
   sendMessage(friendId, text) {
