@@ -23,28 +23,7 @@ service cloud.firestore {
     }
     function validScopeMap(value) {
       return value is map
-        && value.keys().hasOnly(['major','year','age','gender','region','studentType','courses','dorm','clubs','availability','mbti','zodiac','interests','languages','personalityTags','appearanceTags','bloodType','religion','workField','city','hometown'])
-        && value.get('major', 'hidden') in ['hidden','verified','friends']
-        && value.get('year', 'hidden') in ['hidden','verified','friends']
-        && value.get('age', 'hidden') in ['hidden','verified','friends']
-        && value.get('gender', 'hidden') in ['hidden','verified','friends']
-        && value.get('region', 'hidden') in ['hidden','verified','friends']
-        && value.get('studentType', 'hidden') in ['hidden','verified','friends']
-        && value.get('courses', 'hidden') in ['hidden','verified','friends']
-        && value.get('dorm', 'hidden') in ['hidden','verified','friends']
-        && value.get('clubs', 'hidden') in ['hidden','verified','friends']
-        && value.get('availability', 'hidden') in ['hidden','verified','friends']
-        && value.get('mbti', 'hidden') in ['hidden','verified','friends']
-        && value.get('zodiac', 'hidden') in ['hidden','verified','friends']
-        && value.get('interests', 'hidden') in ['hidden','verified','friends']
-        && value.get('languages', 'hidden') in ['hidden','verified','friends']
-        && value.get('personalityTags', 'hidden') in ['hidden','verified','friends']
-        && value.get('appearanceTags', 'hidden') in ['hidden','verified','friends']
-        && value.get('bloodType', 'hidden') in ['hidden','verified','friends']
-        && value.get('religion', 'hidden') in ['hidden','verified','friends']
-        && value.get('workField', 'hidden') in ['hidden','verified','friends']
-        && value.get('city', 'hidden') in ['hidden','verified','friends']
-        && value.get('hometown', 'hidden') in ['hidden','verified','friends'];
+        && value.keys().hasOnly(['major','year','age','gender','region','studentType','courses','dorm','clubs','availability','mbti','zodiac','interests','languages','personalityTags','appearanceTags','bloodType','religion','workField','city','hometown']);
     }
     function validShortField(data, key, max) {
       return !(key in data) || (data[key] is string && data[key].size() <= max);
@@ -102,27 +81,11 @@ service cloud.firestore {
     }
     function validPublicProfile(data, uid) {
       return data.keys().hasOnly(['uid','isMock','privacy','nickname','major','year','gender','zodiac','mbti','religion','hometown','dorm','languages','courses','availability','clubs','interests','personalityTags','appearanceTags','avatar','avatarBg','studentType','city','lastActiveAt'])
+        && data.keys().hasAll(['uid','isMock','privacy','nickname','avatar','avatarBg','lastActiveAt'])
         && data.uid == uid && data.isMock == false
-        && data.nickname is string
+        && data.nickname is string && data.nickname.size() <= 20
         && validAvatar(data)
         && validScopeMap(data.privacy)
-        && (!('major' in data) || data.major is string)
-        && (!('year' in data) || data.year is string)
-        && (!('gender' in data) || data.gender is string)
-        && (!('zodiac' in data) || data.zodiac is string)
-        && (!('mbti' in data) || data.mbti is string)
-        && (!('religion' in data) || data.religion is string)
-        && (!('hometown' in data) || data.hometown is string)
-        && (!('dorm' in data) || data.dorm is string)
-        && (!('studentType' in data) || data.studentType is string)
-        && (!('city' in data) || data.city is string)
-        && (!('courses' in data) || data.courses is list)
-        && (!('clubs' in data) || data.clubs is list)
-        && (!('availability' in data) || data.availability is list)
-        && (!('interests' in data) || data.interests is list)
-        && (!('languages' in data) || data.languages is list)
-        && (!('personalityTags' in data) || data.personalityTags is list)
-        && (!('appearanceTags' in data) || data.appearanceTags is list)
         && data.lastActiveAt is timestamp;
     }
     function pairKey(a, b) { return a < b ? a + '__' + b : b + '__' + a; }
@@ -139,25 +102,10 @@ service cloud.firestore {
     }
     function validFriendProfile(data, uid) {
       return data.keys().hasOnly(['uid','privacy','nickname','major','year','gender','zodiac','mbti','religion','hometown','dorm','languages','courses','availability','clubs','interests','personalityTags','appearanceTags','avatar','avatarBg','studentType','city'])
+        && data.keys().hasAll(['uid','privacy','nickname','avatar','avatarBg'])
         && data.uid == uid && data.nickname is string
         && validAvatar(data) && validScopeMap(data.privacy)
-        && (!('major' in data) || data.major is string)
-        && (!('year' in data) || data.year is string)
-        && (!('gender' in data) || data.gender is string)
-        && (!('zodiac' in data) || data.zodiac is string)
-        && (!('mbti' in data) || data.mbti is string)
-        && (!('religion' in data) || data.religion is string)
-        && (!('hometown' in data) || data.hometown is string)
-        && (!('dorm' in data) || data.dorm is string)
-        && (!('studentType' in data) || data.studentType is string)
-        && (!('city' in data) || data.city is string)
-        && (!('languages' in data) || data.languages is list)
-        && (!('courses' in data) || data.courses is list)
-        && (!('availability' in data) || data.availability is list)
-        && (!('clubs' in data) || data.clubs is list)
-        && (!('interests' in data) || data.interests is list)
-        && (!('personalityTags' in data) || data.personalityTags is list)
-        && (!('appearanceTags' in data) || data.appearanceTags is list);
+        && data.privacy is map;
     }
     function validInvitation(data, id) {
       return data.keys().hasOnly(['fromUid','toUid','status','fromNickname','fromAvatar','fromMajor','toNickname','toAvatar','toMajor','displayNickname','displayAvatar','displayMajor','recipientRead','createdAt','updatedAt'])

@@ -252,7 +252,7 @@ test('first post-login invitation, chat, group and report writes stay within the
     displayNickname: '小安', displayAvatar: 'cat', displayMajor: '',
     createdAt: serverTimestamp(), updatedAt: serverTimestamp()
   };
-  await assertSucceeds(setDoc(doc(db, 'invitations', invitationId), invitation));
+  await assertInitSucceeds('invitations/{pairId} create', setDoc(doc(db, 'invitations', invitationId), invitation));
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), 'invitations', chatId), {
       ...invitation, status: 'accepted', recipientRead: true,
@@ -261,17 +261,17 @@ test('first post-login invitation, chat, group and report writes stay within the
     });
   });
 
-  await assertSucceeds(setDoc(doc(db, 'chats', chatId), {
+  await assertInitSucceeds('chats/{pairId} create after accepted invitation', setDoc(doc(db, 'chats', chatId), {
     participants: [uid, peerUid].sort(), lastMessage: '', lastAt: serverTimestamp(),
     unreadByUid: { [uid]: 0, [peerUid]: 0 }
   }));
-  await assertSucceeds(setDoc(doc(db, 'groups', 'expression-budget-group'), {
+  await assertInitSucceeds('groups/{id} create', setDoc(doc(db, 'groups', 'expression-budget-group'), {
     title: '一起讀書', category: '讀書', startsAt: Timestamp.fromDate(new Date('2027-01-01T10:00:00.000Z')),
     endsAt: Timestamp.fromDate(new Date('2027-01-01T12:00:00.000Z')), place: '圖書館', description: '',
     limit: 5, joinMode: 'direct', hostUid: uid, participantUids: [uid], waitlistUids: [],
     pendingUids: [], availabilityUids: [], status: 'open', createdAt: serverTimestamp(), updatedAt: serverTimestamp()
   }));
-  await assertSucceeds(addDoc(collection(db, 'reports'), {
+  await assertInitSucceeds('reports create', addDoc(collection(db, 'reports'), {
     reporterUid: uid, targetUid: peerUid, reason: '其他', createdAt: serverTimestamp()
   }));
 });
