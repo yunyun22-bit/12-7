@@ -1,4 +1,4 @@
-import { service } from './services/app-service.js?v=firebase-users-create-debug-20261215-v3';
+import { service } from './services/app-service.js?v=explore-rewatch-20261215';
 import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=nicecu-firebase-prototype-20261215';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
@@ -876,15 +876,16 @@ function renderExplore() {
   const undoNotice = lastSkippedCandidateId ? `<div class="skip-undo-banner" role="status"><span>已略過</span><button type="button" data-action="undo-skip">復原</button></div>` : '';
   const inviteNotice = inviteFeedback ? `<div class="invite-feedback-banner" role="status"><span>已送出邀請，對方同意後才能聊天</span><button type="button" data-action="withdraw-invite-feedback" data-id="${esc(inviteFeedback.id)}">撤回</button></div>` : '';
   const notices = undoNotice || inviteNotice ? `<div class="explore-notifications">${inviteNotice}${undoNotice}</div>` : '';
-  const pendingInviteIds = new Set((s.outgoingInvites || []).filter((invite) => invite.status === 'pending').map((invite) => invite.personId));
+  const sentInviteIds = new Set((s.outgoingInvites || []).filter((invite) => ['pending', 'accepted'].includes(invite.status)).map((invite) => invite.personId));
+  const friendIds = new Set((s.friends || []).map((friend) => friend.personId).filter(Boolean));
   const todayNotInterested = new Set((s.notInterested || []).filter((entry) => entry.date === localDateKey()).map((entry) => entry.id));
   const todaySkipped = new Set((s.skippedToday || []).filter((entry) => entry.date === localDateKey()).map((entry) => entry.id));
   const blockedIds = new Set(s.blocked || []);
-  const availableCandidates = s.candidates.filter((person) => !s.dismissed.includes(person.id) && !pendingInviteIds.has(person.id) && !blockedIds.has(person.id) && !todayNotInterested.has(person.id) && !todaySkipped.has(person.id));
+  const availableCandidates = s.candidates.filter((person) => !s.dismissed.includes(person.id) && !sentInviteIds.has(person.id) && !friendIds.has(person.id) && !blockedIds.has(person.id) && !todayNotInterested.has(person.id) && !todaySkipped.has(person.id));
   let candidate = availableCandidates.find((person) => person.id === currentExploreCandidateId);
   if (!candidate && restoredExploreCandidateId && currentExploreCandidateId === restoredExploreCandidateId) {
     const restored = s.candidates.find((person) => person.id === restoredExploreCandidateId);
-    if (restored && !s.dismissed.includes(restored.id) && !pendingInviteIds.has(restored.id) && !blockedIds.has(restored.id) && !todayNotInterested.has(restored.id)) candidate = restored;
+    if (restored && !s.dismissed.includes(restored.id) && !sentInviteIds.has(restored.id) && !friendIds.has(restored.id) && !blockedIds.has(restored.id) && !todayNotInterested.has(restored.id)) candidate = restored;
   }
   if (!candidate) {
     candidate = availableCandidates[Math.floor(Math.random() * availableCandidates.length)];
@@ -892,7 +893,7 @@ function renderExplore() {
     restoredExploreCandidateId = null;
   }
   const header = '<div class="page-head explore-page-heading"><div><h1>探索</h1><p class="muted">從共同的校園生活開始認識新朋友</p></div></div>';
-  if (!candidate) return `${header}${notices}<section class="explore-empty-state"><div class="explore-empty-icon" aria-hidden="true">⌖</div><h2>今天先看到這裡</h2><p>略過的人明天會重新加入探索；已送出邀請或封鎖的人不會再出現。</p><div class="explore-empty-actions"><button class="btn primary" data-nav="search">去搜尋找人</button><button class="btn outline" data-nav="activities">去揪團看活動</button></div></section>`;
+  if (!candidate) return `${header}${notices}<section class="explore-empty-state"><h2>今天先看到這裡</h2><p>可以重新瀏覽今天略過的人；已送出邀請或封鎖的人不會再出現。</p><div class="explore-empty-actions"><button class="btn soft" data-action="reset-explore-queue">重新看</button><button class="btn primary" data-nav="search">去搜尋找人</button><button class="btn outline" data-nav="activities">去揪團看活動</button></div></section>`;
   const displayName = personDisplayName(candidate);
   return `${header}${s.profile.paused ? `<div class="notice-banner">⏸ 你已暫停出現在推薦與搜尋中。<button class="text-button" data-action="resume-discovery">恢復曝光</button></div>` : ''}${notices}<div class="explore-grid"><article class="profile-card featured-card"><div class="featured-art" style="--avatar-bg:${avatarBackground(candidate.avatarBg)}"><span class="featured-avatar">${avatarCharacter(candidate.avatar)}</span><div class="featured-heading-copy"><div class="explore-name-title"><h2 title="${esc(displayName)}">${esc(displayName)}</h2>${candidate.isMock ? peerVerificationBadge(candidate) : '<button type="button" class="badge light explore-verified-badge" data-action="verified-explainer">✓ 認證</button>'}</div></div><button type="button" class="candidate-menu-button" data-action="candidate-safety-menu" data-id="${esc(candidate.id)}" aria-label="人物卡選單" title="人物卡選單">⋯</button></div><div class="featured-body">${renderExploreCardMetadata(candidate)}${renderExploreCommonPoints(candidate, s.profile)}${renderExploreTags(candidate, s.profile)}<div class="card-actions"><button class="btn outline" data-action="skip" data-id="${candidate.id}">略過</button><button class="btn primary" data-action="like" data-id="${candidate.id}">♡　想認識</button></div></div></article></div>`;
 }

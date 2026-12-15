@@ -186,8 +186,17 @@ export const service = {
     repository.save();
   },
   resetExploreQueue() {
-    const pendingInvites = new Set(repository.state.outgoingInvites.filter((invite) => invite.status === 'pending').map((invite) => invite.personId));
-    repository.state.dismissed = repository.state.dismissed.filter((id) => pendingInvites.has(id));
+    const sentOrAcceptedInvites = (repository.state.outgoingInvites || [])
+      .filter((invite) => ['pending', 'accepted'].includes(invite.status))
+      .map((invite) => invite.personId);
+    const protectedIds = new Set([
+      ...(repository.state.blocked || []),
+      ...(repository.state.friends || []).map((friend) => friend.personId),
+      ...sentOrAcceptedInvites
+    ].filter(Boolean));
+    const today = localDateKey();
+    repository.state.dismissed = (repository.state.dismissed || []).filter((id) => protectedIds.has(id));
+    repository.state.skippedToday = (repository.state.skippedToday || []).filter((entry) => entry.date !== today);
     repository.save();
   },
   sendInvite(id) {
