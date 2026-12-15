@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { addDoc, collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, Timestamp, where } from 'firebase/firestore';
+import * as firestoreSdk from 'firebase/firestore';
 import { initialState } from '../src/data/mock-data.js?v=nicecu-firebase-prototype-20261215';
+import { deleteUserFirestoreData } from '../src/firebase/account-cleanup.js';
 import { buildPrivateUserDocument } from '../src/firebase/private-user-document.js';
 import { buildBlocksDocument, buildFriendProfileDocument, buildPublicProfileDocument } from '../src/firebase/profile-documents.js';
 
@@ -321,5 +323,173 @@ test('first post-login invitation, chat, group and report writes stay within the
   }));
   await assertInitSucceeds('reports create', addDoc(collection(db, 'reports'), {
     reporterUid: uid, targetUid: peerUid, reason: '其他', createdAt: serverTimestamp()
+  }));
+});
+
+test('unverified accounts and cross-UID writes are denied across all protected collections', async () => {
+  const attackerUid = 'collection-access-attacker';
+  const unverifiedUid = 'collection-access-unverified';
+  const peerUid = 'collection-access-peer';
+  const targetUid = 'collection-access-target';
+  const attackerEmail = 'attacker@g.ncu.edu.tw';
+  const unverifiedEmail = 'unverified@g.ncu.edu.tw';
+  const now = Timestamp.fromDate(new Date('2026-12-15T10:00:00.000Z'));
+  const makeInvitation = (fromUid, toUid, status = 'pending') => ({
+    fromUid, toUid, status, recipientRead: status !== 'pending',
+    fromNickname: '送出者', fromAvatar: 'cat', fromMajor: '物理學系',
+    toNickname: '接收者', toAvatar: 'dog', toMajor: '數學系',
+    displayNickname: '送出者', displayAvatar: 'cat', displayMajor: '物理學系',
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+  });
+  const invitationId = (left, right) => [left, right].sort().join('__');
+  const makeChat = (participants) => ({
+    participants: [...participants].sort(), lastMessage: '', lastAt: serverTimestamp(),
+    unreadByUid: Object.fromEntries(participants.map((uid) => [uid, 0]))
+  });
+  const makeGroup = (hostUid, participantUids = [hostUid]) => ({
+    title: 'Emulator 測試活動', category: '讀書',
+    startsAt: Timestamp.fromDate(new Date('2027-01-01T10:00:00.000Z')),
+    endsAt: Timestamp.fromDate(new Date('2027-01-01T12:00:00.000Z')),
+    place: '圖書館', description: '', limit: 10, joinMode: 'direct', hostUid,
+    participantUids, waitlistUids: [], pendingUids: [], availabilityUids: [], status: 'open',
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+  });
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const adminDb = context.firestore();
+    for (const [uid, email] of [[attackerUid, attackerEmail], [unverifiedUid, unverifiedEmail], [peerUid, 'peer@g.ncu.edu.tw'], [targetUid, 'target@g.ncu.edu.tw']]) {
+      await setDoc(doc(adminDb, 'users', uid), { uid, email });
+    }
+    const profile = structuredClone(initialState.profile);
+    await setDoc(doc(adminDb, 'publicProfiles', peerUid), buildPublicProfileDocument({ uid: peerUid, profile, lastActiveAt: now }));
+    await setDoc(doc(adminDb, 'blocks', peerUid), buildBlocksDocument({ uid: peerUid, blockedUids: [], updatedAt: now }));
+    for (const [fromUid, toUid] of [[unverifiedUid, peerUid], [peerUid, targetUid]]) {
+      await setDoc(doc(adminDb, 'invitations', invitationId(fromUid, toUid)), {
+        ...makeInvitation(fromUid, toUid, 'accepted'), createdAt: now, updatedAt: now
+      });
+    }
+    await setDoc(doc(adminDb, 'chats', invitationId(peerUid, targetUid)), makeChat([peerUid, targetUid]));
+    await setDoc(doc(adminDb, 'groups', 'collection-access-existing-group'), makeGroup(peerUid));
+  });
+
+  const unverifiedDb = testEnv.authenticatedContext(unverifiedUid, { email: unverifiedEmail, email_verified: false }).firestore();
+  const unverifiedProfile = firstLoginPayload(unverifiedUid, unverifiedEmail).profile;
+  await assertFails(setDoc(doc(unverifiedDb, 'users', unverifiedUid), firstLoginPayload(unverifiedUid, unverifiedEmail)));
+  await assertFails(setDoc(doc(unverifiedDb, 'publicProfiles', unverifiedUid), buildPublicProfileDocument({ uid: unverifiedUid, profile: unverifiedProfile, lastActiveAt: serverTimestamp() })));
+  await assertFails(setDoc(doc(unverifiedDb, 'invitations', invitationId(unverifiedUid, peerUid)), makeInvitation(unverifiedUid, peerUid)));
+  await assertFails(setDoc(doc(unverifiedDb, 'chats', invitationId(unverifiedUid, peerUid)), makeChat([unverifiedUid, peerUid])));
+  await assertFails(setDoc(doc(unverifiedDb, 'groups', 'unverified-group'), makeGroup(unverifiedUid)));
+  await assertFails(addDoc(collection(unverifiedDb, 'reports'), { reporterUid: unverifiedUid, targetUid: peerUid, reason: '其他', createdAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(unverifiedDb, 'blocks', unverifiedUid), buildBlocksDocument({ uid: unverifiedUid, blockedUids: [], updatedAt: serverTimestamp() })));
+
+  const attackerDb = testEnv.authenticatedContext(attackerUid, { email: attackerEmail, email_verified: true }).firestore();
+  const attackProfile = firstLoginPayload(attackerUid, attackerEmail).profile;
+  await assertFails(setDoc(doc(attackerDb, 'publicProfiles', peerUid), buildPublicProfileDocument({ uid: attackerUid, profile: attackProfile, lastActiveAt: serverTimestamp() })));
+  await assertFails(setDoc(doc(attackerDb, 'invitations', invitationId(peerUid, targetUid)), makeInvitation(peerUid, targetUid)));
+  await assertFails(getDoc(doc(attackerDb, 'invitations', invitationId(peerUid, targetUid))));
+  await assertFails(setDoc(doc(attackerDb, 'chats', invitationId(peerUid, targetUid)), makeChat([peerUid, targetUid])));
+  await assertFails(getDoc(doc(attackerDb, 'chats', invitationId(peerUid, targetUid))));
+  await assertFails(setDoc(doc(attackerDb, 'groups', 'attacker-hosted-as-peer'), makeGroup(peerUid)));
+  await assertFails(addDoc(collection(attackerDb, 'reports'), { reporterUid: peerUid, targetUid: attackerUid, reason: '其他', createdAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(attackerDb, 'blocks', peerUid), buildBlocksDocument({ uid: peerUid, blockedUids: [attackerUid], updatedAt: serverTimestamp() })));
+});
+
+test('account cleanup deletes all pages of owned messages and account records without deleting peer messages', async () => {
+  const uid = 'cleanup-emulator-user';
+  const peerUid = 'cleanup-emulator-peer';
+  const email = 'cleanup@g.ncu.edu.tw';
+  const db = testEnv.authenticatedContext(uid, { email, email_verified: true }).firestore();
+  const chatId = [uid, peerUid].sort().join('__');
+  const hostGroupId = 'cleanup-hosted-group';
+  const memberGroupId = 'cleanup-member-group';
+  const now = Timestamp.fromDate(new Date('2026-12-15T10:00:00.000Z'));
+  const groupRecord = (hostUid, participantUids) => ({
+    title: '清理測試活動', category: '讀書',
+    startsAt: Timestamp.fromDate(new Date('2027-01-01T10:00:00.000Z')),
+    endsAt: Timestamp.fromDate(new Date('2027-01-01T12:00:00.000Z')),
+    place: '圖書館', description: '', limit: 20, joinMode: 'direct', hostUid,
+    participantUids, waitlistUids: [uid], pendingUids: [uid], availabilityUids: [uid],
+    status: 'open', createdAt: now, updatedAt: now
+  });
+  const adminBatchSet = async (collectionRef, records) => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const adminDb = context.firestore();
+      for (let offset = 0; offset < records.length; offset += 450) {
+        const batch = firestoreSdk.writeBatch(adminDb);
+        records.slice(offset, offset + 450).forEach(([id, data]) => batch.set(doc(adminDb, collectionRef.path, id), data));
+        await batch.commit();
+      }
+    });
+  };
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const adminDb = context.firestore();
+    await setDoc(doc(adminDb, 'users', uid), firstLoginPayload(uid, email));
+    await setDoc(doc(adminDb, 'publicProfiles', uid), buildPublicProfileDocument({ uid, profile: initialState.profile, lastActiveAt: now }));
+    await setDoc(doc(adminDb, 'friendProfiles', uid), buildFriendProfileDocument({ uid, profile: initialState.profile }));
+    await setDoc(doc(adminDb, 'blocks', uid), buildBlocksDocument({ uid, blockedUids: [peerUid], updatedAt: now }));
+    await setDoc(doc(adminDb, 'users', peerUid), { uid: peerUid, email: 'peer@g.ncu.edu.tw' });
+    await setDoc(doc(adminDb, 'invitations', `${uid}__cleanup-outgoing`), { fromUid: uid, toUid: peerUid });
+    await setDoc(doc(adminDb, 'invitations', `cleanup-incoming__${uid}`), { fromUid: peerUid, toUid: uid });
+    await setDoc(doc(adminDb, 'chats', chatId), { participants: [uid, peerUid].sort(), lastMessage: '', lastAt: now, unreadByUid: { [uid]: 0, [peerUid]: 0 } });
+    await setDoc(doc(adminDb, 'groups', hostGroupId), groupRecord(uid, [uid]));
+    await setDoc(doc(adminDb, 'groups', memberGroupId), groupRecord(peerUid, [uid, peerUid]));
+  });
+
+  const ownMessages = Array.from({ length: 405 }, (_, index) => [`own-${String(index).padStart(3, '0')}`, {
+    senderUid: uid, content: `測試訊息 ${index}`, createdAt: now, recalled: false
+  }]);
+  ownMessages.push(...Array.from({ length: 2 }, (_, index) => [`peer-${index}`, {
+    senderUid: peerUid, content: `同儕訊息 ${index}`, createdAt: now, recalled: false
+  }]));
+  await adminBatchSet(collection(db, 'chats', chatId, 'messages'), ownMessages);
+  await adminBatchSet(collection(db, 'groups', memberGroupId, 'messages'), [
+    ['member-own', { senderUid: uid, content: '本人群訊息', createdAt: now }],
+    ['member-peer', { senderUid: peerUid, content: '其他成員訊息', createdAt: now }]
+  ]);
+  await adminBatchSet(collection(db, 'groups', hostGroupId, 'messages'), [
+    ['host-own', { senderUid: uid, content: '發起人群訊息', createdAt: now }],
+    ['host-peer', { senderUid: peerUid, content: '活動群組訊息', createdAt: now }]
+  ]);
+
+  await deleteUserFirestoreData(uid, { db, sdk: firestoreSdk });
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const adminDb = context.firestore();
+    for (const path of [`users/${uid}`, `publicProfiles/${uid}`, `friendProfiles/${uid}`, `blocks/${uid}`, `chats/${chatId}`, `groups/${hostGroupId}`]) {
+      assert.equal((await getDoc(doc(adminDb, path))).exists(), false, `${path} was removed`);
+    }
+    const invitationRefs = await getDocs(query(collection(adminDb, 'invitations'), where('fromUid', '==', uid)));
+    const incomingRefs = await getDocs(query(collection(adminDb, 'invitations'), where('toUid', '==', uid)));
+    assert.equal(invitationRefs.size, 0);
+    assert.equal(incomingRefs.size, 0);
+    assert.equal((await getDocs(collection(adminDb, 'chats', chatId, 'messages'))).size, 2, 'peer-authored direct messages remain for administrative cleanup');
+    assert.equal((await getDocs(collection(adminDb, 'groups', hostGroupId, 'messages'))).size, 0, 'hosted group messages were deleted with the hosted activity');
+    assert.equal((await getDocs(collection(adminDb, 'groups', memberGroupId, 'messages'))).size, 1, 'peer-authored group messages remain');
+    const memberGroup = (await getDoc(doc(adminDb, 'groups', memberGroupId))).data();
+    for (const field of ['participantUids','waitlistUids','pendingUids','availabilityUids']) assert.ok(!memberGroup[field].includes(uid), `${field} no longer contains the deleted account`);
+    const survivingOwnMessages = await getDocs(query(collection(adminDb, 'groups', memberGroupId, 'messages'), where('senderUid', '==', uid)));
+    assert.equal(survivingOwnMessages.size, 0);
+  });
+});
+
+test('Firestore rejects new group messages after the activity end time', async () => {
+  const uid = 'expired-group-member';
+  const email = 'expired@g.ncu.edu.tw';
+  const groupId = 'expired-group-read-only';
+  const db = testEnv.authenticatedContext(uid, { email, email_verified: true }).firestore();
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'groups', groupId), {
+      title: '已結束活動', category: '讀書',
+      startsAt: Timestamp.fromDate(new Date('2020-12-14T10:00:00.000Z')),
+      endsAt: Timestamp.fromDate(new Date('2020-12-14T12:00:00.000Z')),
+      place: '圖書館', description: '', limit: 10, joinMode: 'direct', hostUid: 'expired-host',
+      participantUids: [uid, 'expired-host'], waitlistUids: [], pendingUids: [], availabilityUids: [],
+      status: 'open', createdAt: Timestamp.fromDate(new Date('2026-12-13T10:00:00.000Z')),
+      updatedAt: Timestamp.fromDate(new Date('2020-12-13T10:00:00.000Z'))
+    });
+  });
+  await assertFails(setDoc(doc(db, 'groups', groupId, 'messages', 'new-expired-message'), {
+    senderUid: uid, content: '過期後的新訊息', createdAt: serverTimestamp()
   }));
 });

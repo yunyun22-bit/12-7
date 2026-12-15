@@ -354,8 +354,11 @@ service cloud.firestore {
       match /messages/{messageId} {
         function parentGroup() { return get(/databases/$(database)/documents/groups/$(groupId)); }
         allow get, list: if canUseApp() && request.auth.uid in parentGroup().data.participantUids;
-        allow create: if canUseApp() && request.auth.uid in parentGroup().data.participantUids && validGroupMessage(request.resource.data);
-        allow update, delete: if false;
+        allow create: if canUseApp() && request.auth.uid in parentGroup().data.participantUids
+          && parentGroup().data.status == 'open' && parentGroup().data.endsAt > request.time
+          && validGroupMessage(request.resource.data);
+        allow update: if false;
+        allow delete: if canUseApp() && (resource.data.senderUid == request.auth.uid || parentGroup().data.hostUid == request.auth.uid);
       }
     }
     match /reports/{reportId} {

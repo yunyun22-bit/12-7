@@ -262,7 +262,9 @@ export const service = {
   sendGroupMessage(activityId, text) {
     rateLimitAction('group-message', 200, 24 * 60 * 60 * 1000);
     const activity = repository.state.activities.find((item) => item.id === activityId);
-    if (!activity?.joined || activity.status !== 'open') throw new Error('只有活動成員可在活動期間傳訊。');
+    const end = new Date(activity?.endsAt || '');
+    const expired = !Number.isNaN(end.getTime()) && end.getTime() <= Date.now();
+    if (!activity?.joined || activity.status !== 'open' || expired) throw new Error('只有活動成員可在活動期間傳訊。');
     activity.messages ||= [];
     activity.messages.push({ id: makeId('gm'), from: 'me', nickname: repository.state.profile.nickname, avatar: repository.state.profile.avatar, text, time: clock() });
     repository.save();

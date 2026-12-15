@@ -2,6 +2,7 @@ import { initialState } from '../data/mock-data.js?v=nicecu-firebase-prototype-2
 import { firebaseClient, firebaseErrorMessage, schoolEmailPattern } from './firebase-client.js';
 import { buildPrivateUserDocument, cleanPrivateProfile } from './private-user-document.js';
 import { buildBlocksDocument, buildFriendProfileDocument, buildPublicProfileDocument } from './profile-documents.js';
+import { deleteUserFirestoreData } from './account-cleanup.js';
 import { migrateProfileTags } from '../data/profile-tag-migration.js?v=profile-tag-taxonomy-20261215';
 
 const { auth, authSdk, db, firestoreSdk } = firebaseClient;
@@ -756,42 +757,7 @@ export class FirebaseRepository {
     const user = this.user;
     if (!user) return;
     const uid = user.uid;
-    for (const collectionName of ['invitations']) {
-      const [sent, received] = await Promise.all([
-        getDocs(query(collection(db, collectionName), where('fromUid', '==', uid), limit(PAGE_SIZE * 20))),
-        getDocs(query(collection(db, collectionName), where('toUid', '==', uid), limit(PAGE_SIZE * 20)))
-      ]);
-      const docs = [...sent.docs, ...received.docs];
-      for (let offset = 0; offset < docs.length; offset += 400) {
-        const batch = writeBatch(db);
-        docs.slice(offset, offset + 400).forEach((item) => batch.delete(item.ref));
-        await batch.commit();
-      }
-    }
-    const chats = await getDocs(query(collection(db, 'chats'), where('participants', 'array-contains', uid), limit(PAGE_SIZE * 20)));
-    for (const chat of chats.docs) {
-      const ownMessages = await getDocs(query(collection(db, 'chats', chat.id, 'messages'), where('senderUid', '==', uid), limit(PAGE_SIZE * 20)));
-      for (let offset = 0; offset < ownMessages.docs.length; offset += 400) {
-        const batch = writeBatch(db);
-        ownMessages.docs.slice(offset, offset + 400).forEach((item) => batch.delete(item.ref));
-        await batch.commit();
-      }
-      // Firestore has no cascading delete. Remove the conversation document so
-      // it no longer appears, after deleting messages owned by this account.
-      await deleteDoc(chat.ref);
-    }
-    const groups = await getDocs(query(collection(db, 'groups'), where('hostUid', '==', uid), limit(PAGE_SIZE * 20)));
-    for (const group of groups.docs) await deleteDoc(group.ref);
-    const joinedGroups = await getDocs(query(collection(db, 'groups'), where('participantUids', 'array-contains', uid), limit(PAGE_SIZE * 20)));
-    const notifiedGroups = await getDocs(query(collection(db, 'groups'), where('availabilityUids', 'array-contains', uid), limit(PAGE_SIZE * 20)));
-    const waitlistedGroups = await getDocs(query(collection(db, 'groups'), where('waitlistUids', 'array-contains', uid), limit(PAGE_SIZE * 20)));
-    const pendingGroups = await getDocs(query(collection(db, 'groups'), where('pendingUids', 'array-contains', uid), limit(PAGE_SIZE * 20)));
-    const relatedGroups = new Map([...joinedGroups.docs, ...notifiedGroups.docs, ...waitlistedGroups.docs, ...pendingGroups.docs].map((item) => [item.id, item]));
-    for (const group of relatedGroups.values()) if (group.data().hostUid !== uid) await updateDoc(group.ref, { participantUids: arrayRemove(uid), waitlistUids: arrayRemove(uid), pendingUids: arrayRemove(uid), availabilityUids: arrayRemove(uid) });
-    await Promise.all([
-      deleteDoc(doc(db, 'blocks', uid)), deleteDoc(doc(db, 'friendProfiles', uid)),
-      deleteDoc(doc(db, 'publicProfiles', uid)), deleteDoc(doc(db, 'users', uid))
-    ]);
+    await deleteUserFirestoreData(uid, { db, sdk: firestoreSdk });
     localStorage.removeItem(`nicecu-terms:${uid}`);
     await authSdk.deleteUser(user);
   }

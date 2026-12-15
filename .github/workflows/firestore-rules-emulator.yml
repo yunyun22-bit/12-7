@@ -9,7 +9,9 @@ on:
       - 'src/firebase/private-user-document.js'
       - 'src/firebase/profile-documents.js'
       - 'src/firebase/firebase-repository.js'
+      - 'src/firebase/account-cleanup.js'
       - 'tests/firestore-rules-emulator.test.mjs'
+      - 'package.json'
       - '.github/workflows/firestore-rules-emulator.yml'
   workflow_dispatch:
 
@@ -34,7 +36,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          npx firebase-tools --debug emulators:exec --only firestore --project demo-nicecu-users-create "node --test tests/firestore-rules-emulator.test.mjs" 2>&1 | tee firestore-rules-emulator.log
+          npm run test:emulator 2>&1 | tee firestore-rules-emulator.log
           test_status=${PIPESTATUS[0]}
           echo "$test_status" > firestore-rules-emulator.exit
           exit 0

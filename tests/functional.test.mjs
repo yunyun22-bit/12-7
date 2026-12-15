@@ -85,13 +85,16 @@ test('explore skip can be undone and safety actions record daily hides, blocks, 
 test('explore card order, private metadata, 5-second invite feedback, match path, and end-state labels are present', () => {
   const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
   const exploreMarkup = appSource.slice(appSource.indexOf('function renderExplore()'), appSource.indexOf('function renderExploreGender'));
-  const orderedMarkers = ['explore-name-title', 'renderExploreCommonPoints', 'renderExploreTags', 'renderExploreCardMetadata', 'class="card-actions"'];
+  const orderedMarkers = ['explore-name-title', 'renderExploreCardMetadata', 'renderExploreCommonPoints', 'renderExploreTags', 'class="card-actions"'];
   assert.deepEqual([...orderedMarkers].sort((a, b) => exploreMarkup.indexOf(a) - exploreMarkup.indexOf(b)), orderedMarkers);
   assert.match(exploreMarkup, /今天先看到這裡/);
   assert.match(exploreMarkup, /去搜尋找人/);
   assert.match(exploreMarkup, /去揪團看活動/);
   assert.match(appSource, /function renderExploreCardGender\(person\) \{\s*return isExploreFieldPublic\(person, 'gender'\)/);
-  assert.match(appSource, /function renderExploreCardMetadata\(person\) \{\s*const fields = \[\['zodiac','星座'\].*\['hometown','家鄉'\].*\['dorm','宿舍'\]/);
+  const metadataRenderer = appSource.slice(appSource.indexOf('function renderExploreCardMetadata'), appSource.indexOf('const exploreTagGroups'));
+  assert.match(metadataRenderer, /const academic = \[\['major','科系'/);
+  assert.match(metadataRenderer, /const details = \[\['zodiac','星座'/);
+  assert.doesNotMatch(metadataRenderer, /\['dorm'|\['courses'/);
   assert.match(appSource, /已用學校信箱驗證，是中央大學學生/);
   assert.match(appSource, /}, 5000\)/);
   assert.match(appSource, /match-start-chat/);
@@ -161,7 +164,10 @@ test('profile campus preferences save selectable major and multiple official clu
   assert.match(appSource, /function renderChoicePicker\(\)/);
   assert.match(appSource, /data-action="choose-choice-category"/);
   assert.match(appSource, /data-choice-search/);
-  assert.doesNotMatch(appSource, /<select name="major"/);
+  assert.match(appSource, /<select name="major" required>/, 'initial setup uses its required major selector');
+  const profileCardForm = appSource.slice(appSource.indexOf('function renderProfileCardEditor'), appSource.indexOf('function editProfileSection'));
+  assert.match(profileCardForm, /renderMajorPicker\(p\.major, '請選擇科系', 'profile', true\)/, 'the editable profile form uses the major choice picker');
+  assert.doesNotMatch(profileCardForm, /<select name="major"/, 'the profile form does not use a static major select');
   assert.match(appSource, /renderSearchClubPicker\(searchFilters\.club\)/);
   assert.match(appSource, /renderChoiceField\(\{ id: 'clubs-profile', kind: 'clubs-profile', name: 'clubs', label: '社團', selected, multiple: true/);
   assert.match(appSource, /data\.getAll\('clubs'\)/);
@@ -233,18 +239,23 @@ test('mock discovery contains 100 unique, varied candidate profiles', () => {
   assert.equal(new Set(candidates.map((person) => person.avatar)).size, avatarOptions.length);
   assert.equal(new Set(candidates.map((person) => person.avatarBg)).size, avatarBackgrounds.length);
   assert.ok(new Set(candidates.map((person) => `${person.avatar}|${person.avatarBg}`)).size >= 40);
-  for (const field of ['major','year','gender','zodiac','mbti','religion','hometown','courses','clubs','availability','interests','personalityTags','appearanceTags','languages','dorm']) {
+  for (const field of ['major','year','gender','zodiac','mbti','religion','hometown','courses','clubs','availability','interests','personalityTags','languages','dorm']) {
     assert.ok(candidates.every((person) => person[field] && (!Array.isArray(person[field]) || person[field].length)), `candidate missing ${field}`);
   }
+  assert.ok(candidates.every((person) => !person.appearanceTags || Array.isArray(person.appearanceTags)), 'legacy appearance tags remain optional arrays during taxonomy migration');
   assert.ok(new Set(candidates.map((person) => person.interests.length)).size > 1);
   assert.ok(new Set(candidates.map((person) => person.personalityTags.length)).size > 1);
-  assert.ok(new Set(candidates.map((person) => person.appearanceTags.length)).size > 1);
+  assert.ok(candidates.every((person) => !person.appearanceTags?.length), 'appearance tags were removed or migrated into personality style');
   assert.equal(initialState.requests.filter((request) => request.status === 'pending').length, 10);
 });
 
-test('explore prioritizes shared tags and expands past the display limits', () => {
+test('explore prioritizes shared tags and fills responsive row budgets', () => {
   const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
-  assert.match(appSource, /const limits = \{ interests: 8, personalityTags: 5, appearanceTags: 5 \}/);
+  assert.match(appSource, /function exploreTagRowsForViewport\(key\)[\s\S]*?if \(key === 'interests'\) return window\.innerHeight < 720 \? 3 : 4;[\s\S]*?return 2;/);
+  assert.match(appSource, /const exploreTagGroups = \[[\s\S]*?'personalityTags', '個性與風格'/);
+  assert.doesNotMatch(appSource.slice(appSource.indexOf('const exploreTagGroups ='), appSource.indexOf('function getVisibleTagRecords')), /appearanceTags/);
+  assert.match(appSource, /if \(remaining === 1\) visibleCount = chips\.length/);
+  assert.match(appSource, /more\.textContent = `\+\$\{remaining\}`/);
   assert.match(appSource, /function getCommonProfileValues\([\s\S]*?theirs\.filter\(\(value\) => mineValues\.has\(value\)\)/);
   assert.match(appSource, /data-action="toggle-explore-tag-group"/);
   assert.match(appSource, /aria-expanded="false"/);
@@ -258,7 +269,18 @@ test('incoming invite cards open a full profile with accept and skip actions', (
   assert.match(appSource, /function showRequestProfile\([\s\S]*?renderPeerDetails\(person\)/);
   assert.match(appSource, /data-action="accept-request"[^>]*>✓ 同意/);
   assert.match(appSource, /data-action="decline-request"[^>]*>略過/);
-  for (const label of ['共同課程','社團','共同空堂','興趣','個性','外表','語言','宿舍']) assert.ok(appSource.includes(`"${label}"`), `missing invite detail ${label}`);
+  for (const label of ['共同課程','社團','共同空堂','興趣','個性','語言','宿舍']) assert.ok(appSource.includes(`"${label}"`), `missing invite detail ${label}`);
+  assert.doesNotMatch(appSource.slice(appSource.indexOf('function renderPeerDetails'), appSource.indexOf('const searchFilterLabels')), /renderPeerDetailRow\("外表"/);
+});
+
+test('ended group chats become read-only without claiming scheduled deletion', () => {
+  const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  const rulesSource = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.match(appSource, /活動結束或取消後，群聊轉為唯讀且保留對話。這是前端顯示狀態，不會自動封存或刪除資料。/);
+  assert.match(appSource, /const readOnlyGroup = group && \(group\.status !== 'open' \|\| groupEnded\)/);
+  assert.match(rulesSource, /parentGroup\(\)\.data\.endsAt > request\.time/);
+  assert.doesNotMatch(appSource, /活動結束 72 小時後封存，30 天後刪除/);
+  assert.doesNotMatch(rulesSource, /scheduledDeletion|deleteAfter|archiveAfter/);
 });
 
 test('clicks inside a modal do not trigger backdrop dismissal', () => {
