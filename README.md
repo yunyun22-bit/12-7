@@ -6,7 +6,7 @@
 
 - **登入與信箱驗證：** Firebase Authentication Email/Password；僅接受 `@g.ncu.edu.tw`，完成信箱驗證後才能使用功能頁。
 - **雲端資料：** Cloud Firestore 保存本人私有資料、公開／好友資料、邀請、聊天、揪團、封鎖與檢舉。存取由 repo 的 `firestore.rules` 限制。
-- **示範資料：** 100 位虛構人物保留在前端種子資料並標記 `isMock`，不寫入 Firestore；沒有有效 Firebase 設定或 SDK 載入失敗時，網站保留本機示範模式。
+- **示範資料：** 100 位虛構人物保留在前端種子資料並標記 `isMock`，不寫入 Firestore；沒有有效 Firebase 設定或 SDK 載入失敗時，網站保留本機示範模式。示範登入只檢查學校信箱格式，不連接 Firebase Auth 或寄送郵件；`MockRepository` 資料只存在記憶體，重新整理會回到初始示範資料，不提供資料持久化。
 - **分頁與即時資料：** 探索及活動依頁面載入 Firestore 資料；搜尋每次顯示 24 位，使用「載入更多」查看後續結果。邀請、聊天等需要即時更新的資料以 Firestore snapshot 訂閱。
 - **尚未啟用：** App Check site key 尚未填入，未啟用 App Check enforcement。原型沒有圖片上傳與 Cloud Storage。
 
