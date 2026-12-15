@@ -1,6 +1,7 @@
 import { initialState } from '../data/mock-data.js?v=nicecu-firebase-prototype-20261215';
 import { firebaseClient, firebaseErrorMessage, schoolEmailPattern } from './firebase-client.js';
 import { buildPrivateUserDocument, cleanPrivateProfile } from './private-user-document.js';
+import { buildBlocksDocument, buildFriendProfileDocument, buildPublicProfileDocument } from './profile-documents.js';
 
 const { auth, authSdk, db, firestoreSdk } = firebaseClient;
 const {
@@ -10,7 +11,6 @@ const {
 } = firestoreSdk;
 const PAGE_SIZE = 24;
 const LIST_MAX = 300;
-const PUBLIC_FIELDS = ['nickname','major','year','gender','zodiac','mbti','religion','hometown','dorm','languages','courses','availability','clubs','interests','personalityTags','appearanceTags','avatar','avatarBg','studentType','city'];
 
 function clone(value) { return structuredClone(value); }
 function emit(name = 'appstatechange', detail = {}) { window.dispatchEvent(new CustomEvent(name, { detail })); }
@@ -206,33 +206,11 @@ export class FirebaseRepository {
   }
 
   publicProfile(profile = this.state.profile) {
-    const privacy = profile.privacy || {};
-    const result = { uid: this.user.uid, isMock: false, privacy: {} };
-    for (const key of PUBLIC_FIELDS) {
-      const scope = privacy[key] || 'hidden';
-      const canShow = scope === 'verified';
-      result.privacy[key] = canShow ? 'verified' : 'hidden';
-      if (canShow && profile[key] !== undefined && profile[key] !== '') result[key] = profile[key];
-    }
-    result.nickname = String(profile.nickname || '匿名同學').slice(0, 20);
-    result.avatar = profile.avatar || 'cat';
-    result.avatarBg = profile.avatarBg || '#CBE4F6';
-    result.lastActiveAt = serverTimestamp();
-    return result;
+    return buildPublicProfileDocument({ uid: this.user.uid, profile, lastActiveAt: serverTimestamp() });
   }
 
   friendProfile(profile = this.state.profile) {
-    const privacy = profile.privacy || {};
-    const result = { uid: this.user.uid, privacy: {} };
-    for (const key of PUBLIC_FIELDS) {
-      const scope = privacy[key] || 'hidden';
-      result.privacy[key] = scope;
-      if ((scope === 'verified' || scope === 'friends') && profile[key] !== undefined && profile[key] !== '') result[key] = profile[key];
-    }
-    result.nickname = String(profile.nickname || '匿名同學').slice(0, 20);
-    result.avatar = profile.avatar || 'cat';
-    result.avatarBg = profile.avatarBg || '#CBE4F6';
-    return result;
+    return buildFriendProfileDocument({ uid: this.user.uid, profile });
   }
 
   discoveryState() {
@@ -554,7 +532,7 @@ export class FirebaseRepository {
       await firestoreRequest(`friendProfiles/${uid}（建立／更新）`, () => setDoc(doc(db, 'friendProfiles', uid), friendData, { merge: false }));
       this.lastFriendJson = serializedFriend;
     }
-    await firestoreRequest(`blocks/${uid}（建立／更新）`, () => setDoc(doc(db, 'blocks', uid), { ownerUid: uid, blockedUids: (this.state.blocked || []).filter((item) => typeof item === 'string').slice(0, LIST_MAX), updatedAt: serverTimestamp() }, { merge: true }));
+    await firestoreRequest(`blocks/${uid}（建立／更新）`, () => setDoc(doc(db, 'blocks', uid), buildBlocksDocument({ uid, blockedUids: this.state.blocked || [], updatedAt: serverTimestamp(), limit: LIST_MAX }), { merge: true }));
     await this.persistInvitations();
     await this.persistChats();
     await this.persistGroups();
@@ -766,7 +744,7 @@ export class FirebaseRepository {
 
   async unblock(uid) {
     this.state.blocked = (this.state.blocked || []).filter((item) => item !== uid);
-    await setDoc(doc(db, 'blocks', this.user.uid), { ownerUid: this.user.uid, blockedUids: this.state.blocked, updatedAt: serverTimestamp() }, { merge: true });
+    await setDoc(doc(db, 'blocks', this.user.uid), buildBlocksDocument({ uid: this.user.uid, blockedUids: this.state.blocked, updatedAt: serverTimestamp(), limit: LIST_MAX }), { merge: true });
     emit();
   }
 

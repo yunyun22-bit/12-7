@@ -2,9 +2,10 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore';
+import { addDoc, collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, Timestamp, where } from 'firebase/firestore';
 import { initialState } from '../src/data/mock-data.js?v=nicecu-firebase-prototype-20261215';
 import { buildPrivateUserDocument } from '../src/firebase/private-user-document.js';
+import { buildBlocksDocument, buildFriendProfileDocument, buildPublicProfileDocument } from '../src/firebase/profile-documents.js';
 
 const projectId = 'demo-nicecu-users-create';
 const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
@@ -165,6 +166,12 @@ test('users create denies an unverified token and a banned school email', async 
   const validPayload = firstLoginPayload(uid, email);
   const unverifiedDb = testEnv.authenticatedContext(uid, { email, email_verified: false }).firestore();
   await assertFails(setDoc(doc(unverifiedDb, 'users', uid), validPayload, { merge: true }));
+  const publicPayload = buildPublicProfileDocument({ uid, profile: validPayload.profile, lastActiveAt: serverTimestamp() });
+  const friendPayload = buildFriendProfileDocument({ uid, profile: validPayload.profile });
+  await assertFails(setDoc(doc(unverifiedDb, 'publicProfiles', uid), publicPayload));
+  await assertFails(setDoc(doc(unverifiedDb, 'friendProfiles', uid), friendPayload));
+  await assertFails(setDoc(doc(unverifiedDb, 'blocks', uid), buildBlocksDocument({ uid, blockedUids: [], updatedAt: serverTimestamp() })));
+  await assertFails(addDoc(collection(unverifiedDb, 'reports'), { reporterUid: uid, targetUid: 'peer', reason: '其他', createdAt: serverTimestamp() }));
 
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), 'bannedEmails', email), { reason: 'emulator test' });
@@ -179,6 +186,83 @@ test('a verified school user cannot create a users document at another uid path'
   const email = 'owner@g.ncu.edu.tw';
   const ownerDb = testEnv.authenticatedContext(ownerUid, { email, email_verified: true }).firestore();
   const payloadForOther = firstLoginPayload(ownerUid, email);
+  const profileForOther = payloadForOther.profile;
 
   await assertFails(setDoc(doc(ownerDb, 'users', otherUid), payloadForOther, { merge: true }));
+  await assertFails(setDoc(doc(ownerDb, 'publicProfiles', otherUid), buildPublicProfileDocument({ uid: ownerUid, profile: profileForOther, lastActiveAt: serverTimestamp() })));
+  await assertFails(setDoc(doc(ownerDb, 'friendProfiles', otherUid), buildFriendProfileDocument({ uid: ownerUid, profile: profileForOther })));
+  await assertFails(setDoc(doc(ownerDb, 'blocks', otherUid), buildBlocksDocument({ uid: otherUid, blockedUids: [], updatedAt: serverTimestamp() })));
+});
+
+test('first-login initialization writes users, publicProfiles, friendProfiles and blocks and completes startup reads', async () => {
+  const uid = 'full-login-init-user';
+  const email = 'init@g.ncu.edu.tw';
+  const db = testEnv.authenticatedContext(uid, { email, email_verified: true }).firestore();
+  const profile = structuredClone(initialState.profile);
+  profile.nickname = '小安';
+  const userPayload = firstLoginPayload(uid, email, { profile });
+
+  await assertSucceeds(getDoc(doc(db, 'users', uid)));
+  await assertSucceeds(getDoc(doc(db, 'blocks', uid)));
+  await assertSucceeds(getDocs(query(collection(db, 'publicProfiles'), orderBy('nickname'), limit(24))));
+  await assertSucceeds(getDocs(query(collection(db, 'groups'), orderBy('startsAt'), limit(24))));
+  await assertSucceeds(getDocs(query(collection(db, 'invitations'), where('fromUid', '==', uid), limit(100))));
+  await assertSucceeds(getDocs(query(collection(db, 'invitations'), where('toUid', '==', uid), limit(100))));
+  await assertSucceeds(getDocs(query(collection(db, 'chats'), where('participants', 'array-contains', uid), limit(50))));
+
+  await assertSucceeds(setDoc(doc(db, 'users', uid), userPayload, { merge: true }));
+  const publicPayload = buildPublicProfileDocument({ uid, profile, lastActiveAt: serverTimestamp() });
+  await assertSucceeds(setDoc(doc(db, 'publicProfiles', uid), publicPayload, { merge: false }));
+  const friendPayload = buildFriendProfileDocument({ uid, profile });
+  await assertSucceeds(setDoc(doc(db, 'friendProfiles', uid), friendPayload, { merge: false }));
+  const blocksPayload = buildBlocksDocument({ uid, blockedUids: [], updatedAt: serverTimestamp() });
+  await assertSucceeds(setDoc(doc(db, 'blocks', uid), blocksPayload, { merge: true }));
+
+  await assertSucceeds(getDoc(doc(db, 'users', uid)));
+  await assertSucceeds(getDoc(doc(db, 'publicProfiles', uid)));
+  await assertSucceeds(getDoc(doc(db, 'friendProfiles', uid)));
+  await assertSucceeds(getDoc(doc(db, 'blocks', uid)));
+});
+
+test('first post-login invitation, chat, group and report writes stay within the Rules expression limit', async () => {
+  const uid = 'interaction-test-user';
+  const peerUid = 'interaction-test-peer';
+  const email = 'interaction@g.ncu.edu.tw';
+  const db = testEnv.authenticatedContext(uid, { email, email_verified: true }).firestore();
+  const chatId = [uid, peerUid].sort().join('__');
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'users', peerUid), { uid: peerUid, email: 'peer@g.ncu.edu.tw' });
+  });
+
+  const invitationId = [uid, peerUid].sort().join('__');
+  const invitation = {
+    fromUid: uid, toUid: peerUid, status: 'pending', recipientRead: false,
+    fromNickname: '小安', fromAvatar: 'cat', fromMajor: '',
+    toNickname: '小雨', toAvatar: 'dog', toMajor: '',
+    displayNickname: '小安', displayAvatar: 'cat', displayMajor: '',
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+  };
+  await assertSucceeds(setDoc(doc(db, 'invitations', invitationId), invitation));
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'invitations', chatId), {
+      ...invitation, status: 'accepted', recipientRead: true,
+      createdAt: Timestamp.fromDate(new Date('2026-12-15T00:00:00.000Z')),
+      updatedAt: Timestamp.fromDate(new Date('2026-12-15T00:00:00.000Z'))
+    });
+  });
+
+  await assertSucceeds(setDoc(doc(db, 'chats', chatId), {
+    participants: [uid, peerUid].sort(), lastMessage: '', lastAt: serverTimestamp(),
+    unreadByUid: { [uid]: 0, [peerUid]: 0 }
+  }));
+  await assertSucceeds(setDoc(doc(db, 'groups', 'expression-budget-group'), {
+    title: '一起讀書', category: '讀書', startsAt: Timestamp.fromDate(new Date('2027-01-01T10:00:00.000Z')),
+    endsAt: Timestamp.fromDate(new Date('2027-01-01T12:00:00.000Z')), place: '圖書館', description: '',
+    limit: 5, joinMode: 'direct', hostUid: uid, participantUids: [uid], waitlistUids: [],
+    pendingUids: [], availabilityUids: [], status: 'open', createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+  }));
+  await assertSucceeds(addDoc(collection(db, 'reports'), {
+    reporterUid: uid, targetUid: peerUid, reason: '其他', createdAt: serverTimestamp()
+  }));
 });

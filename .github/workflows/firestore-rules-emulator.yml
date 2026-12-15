@@ -7,6 +7,7 @@ on:
       - 'firestore.rules'
       - 'firebase.json'
       - 'src/firebase/private-user-document.js'
+      - 'src/firebase/profile-documents.js'
       - 'src/firebase/firebase-repository.js'
       - 'tests/firestore-rules-emulator.test.mjs'
       - '.github/workflows/firestore-rules-emulator.yml'
