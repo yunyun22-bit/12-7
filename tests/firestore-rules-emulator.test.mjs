@@ -38,9 +38,8 @@ function firstLoginPayload(uid, email, overrides = {}) {
 function reportCreateInputs(uid, email, payload, claims) {
   const validProfileKeys = new Set(['nickname','major','year','age','gender','region','studentType','courses','dorm','clubs','availability','mbti','zodiac','interests','languages','personalityTags','appearanceTags','bloodType','religion','workField','city','hometown','avatar','avatarBg','onboardingComplete','onboardingVersion','theme','paused','privacy','privacyDefaultsVersion','tagSubcategories','customTagOptions','customLanguageOptions']);
   const validPrivacyKeys = new Set(['major','year','age','gender','region','studentType','courses','dorm','clubs','availability','mbti','zodiac','interests','languages','personalityTags','appearanceTags','bloodType','religion','workField','city','hometown']);
-  const validPrivacyScopes = new Set(['hidden','verified','friends']);
-  const shortLimits = { nickname:20, major:80, year:20, age:20, gender:40, studentType:40, dorm:80, mbti:8, zodiac:12, religion:80, hometown:80, city:80, bloodType:8, region:80, workField:80 };
-  const listLimits = { courses:100, clubs:80, availability:100, interests:80, languages:20, personalityTags:60, appearanceTags:60 };
+  const requiredProfileKeys = ['nickname','avatar','avatarBg','privacy'];
+  const listFields = ['courses','clubs','availability','interests','languages','personalityTags','appearanceTags'];
   const profile = payload.profile || {};
   const privacyEntries = Object.entries(profile.privacy || {});
   const report = [
@@ -49,18 +48,16 @@ function reportCreateInputs(uid, email, payload, claims) {
     { condition: 'bannedEmails document absent', result: true },
     { condition: 'auth.uid equals path uid', result: payload.uid === uid },
     { condition: 'top-level keys hasOnly', result: Object.keys(payload).every((key) => ['uid','email','profile','theme','notifications','completion','discovery','createdAt','lastActiveAt','termsAcceptedAt'].includes(key)) },
-    { condition: 'uid equals path uid', result: payload.uid === uid },
+    { condition: 'top-level required keys present', result: ['uid','email','profile','theme','notifications','completion','discovery','createdAt','lastActiveAt','termsAcceptedAt'].every((key) => key in payload) },
     { condition: 'email equals token email and <=120 chars', result: payload.email === email && payload.email.length <= 120 },
     { condition: 'profile keys hasOnly', result: Object.keys(profile).every((key) => validProfileKeys.has(key)) },
-    ...Object.entries(shortLimits).map(([key, max]) => ({ condition: `profile.${key}: optional string <=${max}`, result: !(key in profile) || (typeof profile[key] === 'string' && profile[key].length <= max) })),
-    ...Object.entries(listLimits).map(([key, max]) => ({ condition: `profile.${key}: optional list <=${max}`, result: !(key in profile) || (Array.isArray(profile[key]) && profile[key].length <= max) })),
+    { condition: 'profile required keys present', result: requiredProfileKeys.every((key) => key in profile) },
+    { condition: 'profile.nickname is string', result: typeof profile.nickname === 'string' },
+    ...listFields.map((key) => ({ condition: `profile.${key}: optional list`, result: !(key in profile) || Array.isArray(profile[key]) })),
     { condition: 'profile.avatar role and avatarBg hex color', result: ['cat','dog','bear','rabbit','bat','angel','person','person-alt'].includes(profile.avatar) && typeof profile.avatarBg === 'string' && /^#[0-9A-Fa-f]{6}$/.test(profile.avatarBg) },
     { condition: 'profile.privacy is a map with allowed keys', result: profile.privacy && typeof profile.privacy === 'object' && !Array.isArray(profile.privacy) && privacyEntries.every(([key]) => validPrivacyKeys.has(key)) },
-    { condition: 'profile.privacy values are allowed scopes', result: privacyEntries.every(([, value]) => validPrivacyScopes.has(value)) },
     { condition: 'profile.theme enum (when present)', result: !('theme' in profile) || ['milk','forest','violet','blue','pink','dark'].includes(profile.theme) },
-    { condition: 'profile version fields are bounded integers', result: (!('onboardingVersion' in profile) || (Number.isInteger(profile.onboardingVersion) && profile.onboardingVersion <= 10)) && (!('privacyDefaultsVersion' in profile) || (Number.isInteger(profile.privacyDefaultsVersion) && profile.privacyDefaultsVersion <= 10)) },
     { condition: 'profile booleans are booleans', result: (!('onboardingComplete' in profile) || typeof profile.onboardingComplete === 'boolean') && (!('paused' in profile) || typeof profile.paused === 'boolean') },
-    { condition: 'profile custom option maps/lists have allowed shape', result: (!('customLanguageOptions' in profile) || (Array.isArray(profile.customLanguageOptions) && profile.customLanguageOptions.length <= 20)) && (!('tagSubcategories' in profile) || (profile.tagSubcategories && typeof profile.tagSubcategories === 'object' && !Array.isArray(profile.tagSubcategories) && Object.keys(profile.tagSubcategories).length <= 30)) && (!('customTagOptions' in profile) || (profile.customTagOptions && typeof profile.customTagOptions === 'object' && !Array.isArray(profile.customTagOptions) && Object.keys(profile.customTagOptions).length <= 30)) },
     { condition: 'theme enum', result: ['milk','forest','violet','blue','pink','dark'].includes(payload.theme) },
     { condition: 'notifications exact keys and booleans', result: payload.notifications && Object.keys(payload.notifications).length === 2 && ['invitations','messages'].every((key) => typeof payload.notifications[key] === 'boolean') },
     { condition: 'completion number 0..100', result: typeof payload.completion === 'number' && payload.completion >= 0 && payload.completion <= 100 },
@@ -96,6 +93,17 @@ test('actual first-login users create succeeds with the production document buil
   assert.equal(saved.data().termsAcceptedAt instanceof Timestamp, true);
   assert.equal(saved.data().createdAt instanceof Timestamp, true);
   assert.equal(saved.data().lastActiveAt instanceof Timestamp, true);
+
+  const updatePayload = {
+    ...payload,
+    profile: { ...payload.profile, nickname: '小安' },
+    createdAt: saved.data().createdAt,
+    lastActiveAt: serverTimestamp()
+  };
+  await assertSucceeds(setDoc(doc(db, 'users', uid), updatePayload, { merge: true }));
+  const updated = await assertSucceeds(getDoc(doc(db, 'users', uid)));
+  assert.equal(updated.data().profile.nickname, '小安');
+  assert.equal(updated.data().createdAt.isEqual(saved.data().createdAt), true);
 });
 
 test('if production create is denied, progressively isolates the users create condition in Rules Emulator', async () => {
@@ -163,4 +171,14 @@ test('users create denies an unverified token and a banned school email', async 
   });
   const verifiedDb = testEnv.authenticatedContext(uid, { email, email_verified: true }).firestore();
   await assertFails(setDoc(doc(verifiedDb, 'users', uid), validPayload, { merge: true }));
+});
+
+test('a verified school user cannot create a users document at another uid path', async () => {
+  const ownerUid = 'owner-user';
+  const otherUid = 'other-user';
+  const email = 'owner@g.ncu.edu.tw';
+  const ownerDb = testEnv.authenticatedContext(ownerUid, { email, email_verified: true }).firestore();
+  const payloadForOther = firstLoginPayload(ownerUid, email);
+
+  await assertFails(setDoc(doc(ownerDb, 'users', otherUid), payloadForOther, { merge: true }));
 });

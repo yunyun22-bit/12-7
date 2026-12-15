@@ -59,40 +59,28 @@ service cloud.firestore {
     function validProfile(profile) {
       return profile is map
         && profile.keys().hasOnly(['nickname','major','year','age','gender','region','studentType','courses','dorm','clubs','availability','mbti','zodiac','interests','languages','personalityTags','appearanceTags','bloodType','religion','workField','city','hometown','avatar','avatarBg','onboardingComplete','onboardingVersion','theme','paused','privacy','privacyDefaultsVersion','tagSubcategories','customTagOptions','customLanguageOptions'])
-        && validShortField(profile, 'nickname', 20)
-        && validShortField(profile, 'major', 80)
-        && validShortField(profile, 'year', 20)
-        && validShortField(profile, 'gender', 40)
-        && validShortField(profile, 'studentType', 40)
-        && validShortField(profile, 'dorm', 80)
-        && validShortField(profile, 'mbti', 8)
-        && validShortField(profile, 'zodiac', 12)
-        && validShortField(profile, 'religion', 80)
-        && validShortField(profile, 'hometown', 80)
-        && validShortField(profile, 'city', 80)
-        && validShortField(profile, 'bloodType', 8)
-        && validShortField(profile, 'region', 80)
-        && validShortField(profile, 'workField', 80)
+        && profile.keys().hasAll(['nickname','avatar','avatarBg','privacy'])
+        && profile.nickname is string
         && validAvatar(profile)
-        && validListField(profile, 'courses', 100)
-        && validListField(profile, 'clubs', 80)
-        && validListField(profile, 'availability', 100)
-        && validListField(profile, 'interests', 80)
-        && validListField(profile, 'languages', 20)
-        && validListField(profile, 'personalityTags', 60)
-        && validListField(profile, 'appearanceTags', 60)
-        && (!('customLanguageOptions' in profile) || (profile.customLanguageOptions is list && profile.customLanguageOptions.size() <= 20))
-        && (!('tagSubcategories' in profile) || (profile.tagSubcategories is map && profile.tagSubcategories.keys().size() <= 30))
-        && (!('customTagOptions' in profile) || (profile.customTagOptions is map && profile.customTagOptions.keys().size() <= 30))
-        && profile.privacy is map && validScopeMap(profile.privacy)
+        // Keep app-consumed containers typed, but do not walk/size-check every
+        // nested value here: this path must remain well below Rules' expression cap.
+        && (!('courses' in profile) || profile.courses is list)
+        && (!('clubs' in profile) || profile.clubs is list)
+        && (!('availability' in profile) || profile.availability is list)
+        && (!('interests' in profile) || profile.interests is list)
+        && (!('languages' in profile) || profile.languages is list)
+        && (!('personalityTags' in profile) || profile.personalityTags is list)
+        && (!('appearanceTags' in profile) || profile.appearanceTags is list)
+        && profile.privacy is map
+        && profile.privacy.keys().hasOnly(['major','year','age','gender','region','studentType','courses','dorm','clubs','availability','mbti','zodiac','interests','languages','personalityTags','appearanceTags','bloodType','religion','workField','city','hometown'])
         && (!('theme' in profile) || profile.theme in ['milk','forest','violet','blue','pink','dark'])
-        && (!('onboardingVersion' in profile) || (profile.onboardingVersion is int && profile.onboardingVersion <= 10))
-        && (!('privacyDefaultsVersion' in profile) || (profile.privacyDefaultsVersion is int && profile.privacyDefaultsVersion <= 10))
         && (!('onboardingComplete' in profile) || profile.onboardingComplete is bool)
         && (!('paused' in profile) || profile.paused is bool);
     }
     function validPrivateUser(data, uid) {
-      return data.keys().hasOnly(['uid','email','profile','theme','notifications','completion','discovery','createdAt','lastActiveAt','termsAcceptedAt'])
+      return data is map
+        && data.keys().hasOnly(['uid','email','profile','theme','notifications','completion','discovery','createdAt','lastActiveAt','termsAcceptedAt'])
+        && data.keys().hasAll(['uid','email','profile','theme','notifications','completion','discovery','createdAt','lastActiveAt','termsAcceptedAt'])
         && data.uid == uid
         && data.email == request.auth.token.email
         && data.email is string && data.email.size() <= 120
@@ -100,13 +88,15 @@ service cloud.firestore {
         && data.theme in ['milk','forest','violet','blue','pink','dark']
         && data.notifications is map
         && data.notifications.keys().hasOnly(['invitations','messages'])
+        && data.notifications.keys().hasAll(['invitations','messages'])
         && data.notifications.invitations is bool && data.notifications.messages is bool
         && data.completion is number && data.completion >= 0 && data.completion <= 100
         && data.discovery is map
         && data.discovery.keys().hasOnly(['dismissed','skippedToday','notInterested'])
-        && data.discovery.dismissed is list && data.discovery.dismissed.size() <= 300
-        && data.discovery.skippedToday is list && data.discovery.skippedToday.size() <= 300
-        && data.discovery.notInterested is list && data.discovery.notInterested.size() <= 300
+        && data.discovery.keys().hasAll(['dismissed','skippedToday','notInterested'])
+        && data.discovery.dismissed is list
+        && data.discovery.skippedToday is list
+        && data.discovery.notInterested is list
         && data.createdAt is timestamp && data.lastActiveAt is timestamp
         && data.termsAcceptedAt is timestamp;
     }
@@ -430,6 +420,8 @@ service cloud.firestore {
     match /bannedEmails/{email} {
       allow read, write: if false;
     }
+    // Catch-all is a constant deny. It deliberately invokes no auth/schema
+    // helpers, so unmatched paths add no repeated evaluation work.
     match /{document=**} {
       allow read, write: if false;
     }
