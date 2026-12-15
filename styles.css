@@ -1481,7 +1481,8 @@ html[data-theme="dark"] .search-match-highlight{background:#74602c;color:#fff1b7
   .main-area:has(.explore-grid) .featured-body{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;align-content:start;align-items:start;flex:1 1 auto;min-height:0;overflow:hidden;padding:5px 2px 0;gap:3px}
   .main-area:has(.explore-grid) .featured-body>.explore-metadata{display:grid!important;gap:2px;margin:0;padding:0;min-width:0;overflow:hidden}
   .main-area:has(.explore-grid) .explore-metadata-primary{font-size:.64rem;line-height:1.2}
-  .main-area:has(.explore-grid) .explore-metadata-secondary{font-size:.57rem;line-height:1.15;flex-wrap:wrap;max-height:2.3em}
+  .main-area:has(.explore-grid) .explore-metadata-secondary{font-size:.57rem;line-height:1.15;flex-wrap:nowrap;max-height:1.15em}
+  .main-area:has(.explore-grid) .explore-metadata-secondary>span,.main-area:has(.explore-grid) .explore-metadata-secondary>i{flex:0 0 auto}
   .main-area:has(.explore-grid) .explore-metadata-line>span{overflow-wrap:anywhere}
   .main-area:has(.explore-grid) .explore-metadata-line>i{font-size:.55rem}
   .main-area:has(.explore-grid) .explore-common-points{max-height:62px;overflow:hidden;margin:0;padding:4px 0 0;border-top:1px solid var(--line)}
