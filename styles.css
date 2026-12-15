@@ -1618,3 +1618,8 @@ html[data-theme="dark"] .search-match-highlight{background:#74602c;color:#fff1b7
 .stack-form .terms-consent span{min-width:0;overflow-wrap:anywhere}
 .stack-form .terms-consent a{display:inline}
 @media(max-width:780px){.app-footer{flex-wrap:wrap}.app-footer nav{width:100%;order:2}.app-footer .app-version{order:3}.personal-policy-links{gap:18px}.legal-page{padding-top:18px}.legal-card{padding:21px 18px}}
+
+/* Keep privacy and account controls available at the end of the mobile profile. */
+@media(max-width:780px){
+  .personal-layout .safety-settings{display:block;order:3;width:100%;max-width:none;min-width:0;align-self:stretch;margin:0}
+}
