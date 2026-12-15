@@ -36,7 +36,7 @@ GitHub Pages 不需要 Firebase Hosting。此原型不使用 Cloud Functions、C
 ## 尚待主控台完成
 
 - 專案、Email/Password、正式 Firestore 與安全規則已由使用者完成設定。
-- 本次 `firestore.rules` 更新了 `/users/{uid}` 擁有者資料修復規則；請將 repo 最新規則重新發布後再測登入。
+- 請將 repo 最新版 [firestore.rules](./firestore.rules) 全文重新發布。最新版包含 `/users/{uid}` 擁有者資料修復與邀請時雙向封鎖檢查；發布後再用兩個真人帳號驗收。
 - App Check reCAPTCHA v3 site key 尚未提供；填入前不會啟用 App Check，請在啟用 enforcement 前先補上 site key。
 - 用兩個已驗證學校信箱實際驗收邀請、聊天、活動和封鎖流程；本機沒有 Firebase Emulator 設定，Rules 尚待在 Firebase 主控台／Emulator 驗證後再公開使用。
 - Spark 純前端無法安全執行完整的跨文件級聯刪除：刪除帳號會刪除本人文件、邀請、封鎖資料、本人訊息和聊天索引；聊天中由對方送出的訊息及活動子集合需要有管理權限的清理流程。若要完整遞迴刪除，需可信任後端或逐筆由管理員清理；本次架構不使用 Cloud Functions。

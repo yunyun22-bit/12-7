@@ -150,6 +150,16 @@ test('verified account bootstrap reloads Auth before refreshing the claim and ex
   assert.match(appSource, /ID token email_verified/);
 });
 
+test('startup failures retain a collection-level stage and the deployed client cache key is refreshed', async () => {
+  const indexSource = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(repositorySource, /initializationStep = `users\/\$\{user\.uid\}（讀取）`/);
+  assert.match(repositorySource, /initializationStep = 'publicProfiles\/\*（探索查詢）'/);
+  assert.match(repositorySource, /initializationStep = `blocks\/\$\{user\.uid\}（讀取）`/);
+  assert.match(repositorySource, /error\.firebasePath \|\|= initializationStep/);
+  assert.match(indexSource, /nicecu-v1-1-1-firebase-path/);
+  assert.match(appSource, /const APP_VERSION = '1\.1\.1'/);
+});
+
 test('verification email send and resend use the deployed page as an authorized continue URL', () => {
   assert.equal((repositorySource.match(/sendEmailVerification\(/g) || []).length, 2);
   assert.match(repositorySource, /sendEmailVerification\(credential\.user, this\.emailVerificationActionSettings\(\)\)/);

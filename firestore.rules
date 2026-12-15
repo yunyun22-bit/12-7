@@ -95,6 +95,12 @@ service cloud.firestore {
         && schoolEmail(get(userPath).data.email)
         && notBanned(get(userPath).data.email);
     }
+    function notBlockedPair(a, b) {
+      let aPath = /databases/$(database)/documents/blocks/$(a);
+      let bPath = /databases/$(database)/documents/blocks/$(b);
+      return !(exists(aPath) && b in get(aPath).data.blockedUids)
+        && !(exists(bPath) && a in get(bPath).data.blockedUids);
+    }
     function acceptedFriend(uid) {
       let invitePath = /databases/$(database)/documents/invitations/$(pairKey(request.auth.uid, uid));
       return exists(invitePath) && get(invitePath).data.status == 'accepted'
@@ -276,6 +282,7 @@ service cloud.firestore {
         && request.resource.data.fromUid == request.auth.uid && request.resource.data.status == 'pending'
         && request.resource.data.recipientRead == false
         && registeredSchoolUid(request.resource.data.toUid)
+        && notBlockedPair(request.resource.data.fromUid, request.resource.data.toUid)
         && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
       allow update: if canUseApp() && validInvitation(request.resource.data, id)
         && request.resource.data.updatedAt == request.time
@@ -293,6 +300,7 @@ service cloud.firestore {
             && request.resource.data.toUid != request.auth.uid
             && request.resource.data.recipientRead == false
             && registeredSchoolUid(request.resource.data.toUid)
+            && notBlockedPair(request.resource.data.fromUid, request.resource.data.toUid)
             && request.resource.data.createdAt == request.time)
         );
       allow delete: if canUseApp() && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);

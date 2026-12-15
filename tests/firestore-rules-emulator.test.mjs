@@ -2,7 +2,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { addDoc, collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, Timestamp, where } from 'firebase/firestore';
+import { addDoc, collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 import * as firestoreSdk from 'firebase/firestore';
 import { initialState } from '../src/data/mock-data.js?v=nicecu-firebase-prototype-20261215';
 import { deleteUserFirestoreData } from '../src/firebase/account-cleanup.js';
@@ -323,6 +323,70 @@ test('first post-login invitation, chat, group and report writes stay within the
   }));
   await assertInitSucceeds('reports create', addDoc(collection(db, 'reports'), {
     reporterUid: uid, targetUid: peerUid, reason: '其他', createdAt: serverTimestamp()
+  }));
+});
+
+test('two real accounts can invite, accept, create a chat, exchange messages, withdraw, and enforce blocks', async () => {
+  const aUid = 'two-account-a';
+  const bUid = 'two-account-b';
+  const cUid = 'two-account-c';
+  const aEmail = 'two-a@g.ncu.edu.tw';
+  const bEmail = 'two-b@g.ncu.edu.tw';
+  const cEmail = 'two-c@g.ncu.edu.tw';
+  const aDb = testEnv.authenticatedContext(aUid, { email: aEmail, email_verified: true }).firestore();
+  const bDb = testEnv.authenticatedContext(bUid, { email: bEmail, email_verified: true }).firestore();
+  const cDb = testEnv.authenticatedContext(cUid, { email: cEmail, email_verified: true }).firestore();
+  const pairId = (left, right) => [left, right].sort().join('__');
+  const profile = structuredClone(initialState.profile);
+
+  for (const [uid, email] of [[aUid, aEmail], [bUid, bEmail], [cUid, cEmail]]) {
+    const db = uid === aUid ? aDb : uid === bUid ? bDb : cDb;
+    await assertSucceeds(setDoc(doc(db, 'users', uid), firstLoginPayload(uid, email)));
+    await assertSucceeds(setDoc(doc(db, 'publicProfiles', uid), buildPublicProfileDocument({ uid, profile, lastActiveAt: serverTimestamp() })));
+    await assertSucceeds(setDoc(doc(db, 'friendProfiles', uid), buildFriendProfileDocument({ uid, profile })));
+    await assertSucceeds(setDoc(doc(db, 'blocks', uid), buildBlocksDocument({ uid, blockedUids: [], updatedAt: serverTimestamp() })));
+  }
+
+  const inviteId = pairId(aUid, bUid);
+  const invitation = {
+    fromUid: aUid, toUid: bUid, status: 'pending', recipientRead: false,
+    fromNickname: 'A同學', fromAvatar: 'cat', fromMajor: '',
+    toNickname: 'B同學', toAvatar: 'dog', toMajor: '',
+    displayNickname: 'A同學', displayAvatar: 'cat', displayMajor: '',
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+  };
+  await assertSucceeds(setDoc(doc(aDb, 'invitations', inviteId), invitation));
+  const received = await assertSucceeds(getDoc(doc(bDb, 'invitations', inviteId)));
+  assert.equal(received.data().fromUid, aUid);
+  await assertSucceeds(updateDoc(doc(bDb, 'invitations', inviteId), { status: 'accepted', recipientRead: true, updatedAt: serverTimestamp() }));
+  await assertSucceeds(setDoc(doc(bDb, 'chats', inviteId), {
+    participants: [aUid, bUid].sort(), lastMessage: '', lastAt: serverTimestamp(), unreadByUid: { [aUid]: 0, [bUid]: 0 }
+  }));
+  assert.equal((await assertSucceeds(getDoc(doc(bDb, 'friendProfiles', aUid)))).exists(), true);
+  assert.equal((await assertSucceeds(getDoc(doc(aDb, 'friendProfiles', bUid)))).exists(), true);
+
+  const chatRef = doc(aDb, 'chats', inviteId);
+  const aMessage = doc(collection(aDb, 'chats', inviteId, 'messages'), 'from-a');
+  const aBatch = writeBatch(aDb);
+  aBatch.set(aMessage, { senderUid: aUid, content: '你好，B！', createdAt: serverTimestamp(), recalled: false });
+  aBatch.update(chatRef, { lastMessage: '你好，B！', lastAt: serverTimestamp(), [`unreadByUid.${bUid}`]: 1, [`unreadByUid.${aUid}`]: 0 });
+  await assertSucceeds(aBatch.commit());
+  const bChatRef = doc(bDb, 'chats', inviteId);
+  const bMessage = doc(collection(bDb, 'chats', inviteId, 'messages'), 'from-b');
+  const bBatch = writeBatch(bDb);
+  bBatch.set(bMessage, { senderUid: bUid, content: '你好，A！', createdAt: serverTimestamp(), recalled: false });
+  bBatch.update(bChatRef, { lastMessage: '你好，A！', lastAt: serverTimestamp(), [`unreadByUid.${aUid}`]: 2, [`unreadByUid.${bUid}`]: 0 });
+  await assertSucceeds(bBatch.commit());
+  assert.equal((await assertSucceeds(getDocs(collection(bDb, 'chats', inviteId, 'messages')))).size, 2);
+
+  const secondInviteId = pairId(aUid, cUid);
+  const secondInvite = { ...invitation, toUid: cUid, toNickname: 'C同學', displayNickname: 'A同學' };
+  await assertSucceeds(setDoc(doc(aDb, 'invitations', secondInviteId), secondInvite));
+  await assertSucceeds(updateDoc(doc(aDb, 'invitations', secondInviteId), { status: 'withdrawn', recipientRead: false, updatedAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(doc(cDb, 'blocks', cUid), { blockedUids: [aUid], updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(aDb, 'invitations', secondInviteId), { ...secondInvite, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(aDb, 'invitations', pairId(aUid, 'unregistered-real-uid')), {
+    ...invitation, toUid: 'unregistered-real-uid', createdAt: serverTimestamp(), updatedAt: serverTimestamp()
   }));
 });
 

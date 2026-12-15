@@ -65,6 +65,7 @@ test('explore skip can be undone and safety actions record daily hides, blocks, 
   service.block('p3');
   service.block('p3');
   assert.deepEqual(service.state().blocked, ['p3']);
+  assert.throws(() => service.sendInvite('p3'), /已封鎖/);
   service.report('p4', '假帳號');
   assert.equal(service.state().lastReport.target, 'p4');
   assert.equal(service.state().lastReport.reason, '假帳號');

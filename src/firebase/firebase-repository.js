@@ -140,6 +140,7 @@ export class FirebaseRepository {
       this.reportError(new Error('請只使用 @g.ncu.edu.tw 學校信箱。'));
       return;
     }
+    let initializationStep = 'Firebase Authentication / user reload';
     try {
       await firestoreRequest('Firebase Authentication / user reload', () => authSdk.reload(user));
       user = auth.currentUser || user;
@@ -161,25 +162,34 @@ export class FirebaseRepository {
       emit('firebaseauthchange');
       // A verification link can update emailVerified after the current ID token
       // was issued. Refresh so Rules sees email_verified=true on first access.
+      initializationStep = 'Firebase Authentication / ID token refresh';
       const tokenResult = await firestoreRequest('Firebase Authentication / ID token refresh', () => user.getIdTokenResult(true));
       this.authEmailClaim = String(tokenResult.claims?.email || user.email || '').trim();
       this.state.firebaseEmailVerifiedClaim = tokenResult.claims?.email_verified === true;
       if (tokenResult.claims?.email_verified !== true) {
         throw Object.assign(new Error('ID token 的 email_verified claim 仍為 false。'), { code: 'auth/email-not-verified', firebasePath: 'Firebase Authentication / claims.email_verified' });
       }
+      initializationStep = `users/${user.uid}（讀取）`;
       await this.loadPrivateProfile(user);
+      initializationStep = 'publicProfiles/*（探索查詢）';
       await this.loadCandidatePage(true);
+      initializationStep = 'groups/*（活動查詢）';
       await this.loadGroupPage(true);
+      initializationStep = `blocks/${user.uid}（讀取）`;
       await this.loadBlocks();
+      initializationStep = 'invitations/*（送出／收到邀請查詢）';
       await this.loadInvitations();
+      initializationStep = 'chats/*（好友聊天查詢與 friendProfiles 讀取）';
       await this.loadChats();
       this.watchGlobalCollections();
       this.state.firebaseStatus = 'ready';
       this.state.firebaseError = '';
+      initializationStep = `users/${user.uid}、publicProfiles/${user.uid}、friendProfiles/${user.uid}、blocks/${user.uid}、invitations/*、chats/*、groups/*（登入初始化寫入）`;
       await this.persistUserState();
       emit('firebaseauthchange');
     } catch (error) {
-      this.reportError(error, '登入後資料初始化');
+      if (error && typeof error === 'object') error.firebasePath ||= initializationStep;
+      this.reportError(error, initializationStep);
       emit('firebaseauthchange');
     }
   }
@@ -585,7 +595,8 @@ export class FirebaseRepository {
       const toUid = incoming ? uid : invite.personId;
       const status = ({ pending: 'pending', accepted: 'accepted', cancelled: 'withdrawn', declined: 'skipped' })[invite.status] || invite.status;
       const inviteRef = doc(db, 'invitations', pairId(fromUid, toUid));
-      const existing = await getDoc(inviteRef);
+      const path = `invitations/${pairId(fromUid, toUid)}`;
+      const existing = await firestoreRequest(`${path}（邀請狀態讀取）`, () => getDoc(inviteRef));
       const previous = existing.data();
       if (previous?.status === 'pending' && (previous.fromUid !== fromUid || previous.toUid !== toUid)) continue;
       const recipientRead = incoming ? Boolean(invite.read) : Boolean(previous?.recipientRead);
@@ -599,7 +610,7 @@ export class FirebaseRepository {
           if (previous[key] !== undefined) payload[key] = previous[key];
         }
       }
-      writes.push(setDoc(inviteRef, { ...payload, fromUid, toUid, status, createdAt }, { merge: true }));
+      writes.push(firestoreRequest(`${path}（${previous ? '狀態更新' : '建立'}）`, () => setDoc(inviteRef, { ...payload, fromUid, toUid, status, createdAt }, { merge: true })));
     }
     await Promise.all(writes);
   }
@@ -609,11 +620,12 @@ export class FirebaseRepository {
     for (const friend of this.state.friends || []) {
       if (friend.isMock || !friend.peerUid) continue;
       const chatRef = doc(db, 'chats', friend.id);
-      const chatSnap = await getDoc(chatRef);
+      const chatSnap = await firestoreRequest(`chats/${friend.id}（聊天讀取）`, () => getDoc(chatRef));
       if (!chatSnap.exists()) {
-        const accepted = await getDoc(doc(db, 'invitations', pairId(uid, friend.peerUid)));
+        const invitationId = pairId(uid, friend.peerUid);
+        const accepted = await firestoreRequest(`invitations/${invitationId}（建立聊天前確認同意）`, () => getDoc(doc(db, 'invitations', invitationId)));
         if (!accepted.exists() || accepted.data().status !== 'accepted') continue;
-        await setDoc(chatRef, { participants: [uid, friend.peerUid].sort(), lastMessage: friend.last || '', lastAt: serverTimestamp(), unreadByUid: { [uid]: 0, [friend.peerUid]: 0 } });
+        await firestoreRequest(`chats/${friend.id}（同意後建立）`, () => setDoc(chatRef, { participants: [uid, friend.peerUid].sort(), lastMessage: friend.last || '', lastAt: serverTimestamp(), unreadByUid: { [uid]: 0, [friend.peerUid]: 0 } }));
       }
       const known = this.persistedMessages.get(friend.id) || new Set();
       for (const message of friend.messages || []) {
@@ -622,11 +634,11 @@ export class FirebaseRepository {
         const batch = writeBatch(db);
         batch.set(messageRef, { senderUid: uid, content: String(message.text || '').slice(0, 1000), createdAt: serverTimestamp(), recalled: false });
         batch.update(chatRef, { lastMessage: String(message.text || '').slice(0, 1000), lastAt: serverTimestamp(), [`unreadByUid.${friend.peerUid}`]: increment(1), [`unreadByUid.${uid}`]: 0 });
-        await batch.commit();
+        await firestoreRequest(`chats/${friend.id}/messages/${message.id}（傳送訊息）`, () => batch.commit());
         known.add(message.id);
       }
       this.persistedMessages.set(friend.id, known);
-      if ((friend.unread || 0) === 0 && chatSnap.exists()) await updateDoc(chatRef, { [`unreadByUid.${uid}`]: 0 });
+      if ((friend.unread || 0) === 0 && chatSnap.exists()) await firestoreRequest(`chats/${friend.id}（讀取未讀狀態更新）`, () => updateDoc(chatRef, { [`unreadByUid.${uid}`]: 0 }));
     }
   }
 
@@ -635,7 +647,7 @@ export class FirebaseRepository {
     for (const activity of this.state.activities || []) {
       if (activity.isMock) continue;
       const groupRef = doc(db, 'groups', activity.id);
-      const existing = await getDoc(groupRef);
+      const existing = await firestoreRequest(`groups/${activity.id}（讀取）`, () => getDoc(groupRef));
       const participantUids = (activity.participants || []).map((item) => item.userId === 'me' ? uid : item.userId).filter(Boolean);
       const waitlistUids = (activity.waitlist || []).map((item) => item.userId === 'me' ? uid : item.userId).filter(Boolean);
       const pendingUids = (activity.joinRequests || []).filter((item) => item.status === 'pending').map((item) => item.userId === 'me' ? uid : item.userId).filter(Boolean);
@@ -653,7 +665,7 @@ export class FirebaseRepository {
           status: activity.status || 'open', createdAt: existing.exists() ? existing.data().createdAt : serverTimestamp(),
           updatedAt: serverTimestamp()
         };
-        await setDoc(groupRef, fields, { merge: true });
+        await firestoreRequest(`groups/${activity.id}（建立／更新）`, () => setDoc(groupRef, fields, { merge: true }));
       } else if (previous) {
         const addParticipant = participantUids.includes(uid) && !previous.participant;
         const removeParticipant = !participantUids.includes(uid) && previous.participant;
@@ -672,13 +684,13 @@ export class FirebaseRepository {
         if (removePending) patch.pendingUids = arrayRemove(uid);
         if (addNotice) patch.availabilityUids = arrayUnion(uid);
         if (removeNotice) patch.availabilityUids = arrayRemove(uid);
-        if (Object.keys(patch).length) await updateDoc(groupRef, { ...patch, updatedAt: serverTimestamp() });
+        if (Object.keys(patch).length) await firestoreRequest(`groups/${activity.id}（成員狀態更新）`, () => updateDoc(groupRef, { ...patch, updatedAt: serverTimestamp() }));
       }
       this.groupMemberships.set(activity.id, { participant: participantUids.includes(uid), waitlisted: waitlistUids.includes(uid), pending: pendingUids.includes(uid), availabilityNotice: availabilityUids.includes(uid) });
       const known = this.persistedGroupMessages.get(activity.id) || new Set();
       for (const message of activity.messages || []) {
         if (message.from !== 'me' || known.has(message.id)) continue;
-        await setDoc(doc(db, 'groups', activity.id, 'messages', message.id), { senderUid: uid, content: String(message.text || '').slice(0, 1000), createdAt: serverTimestamp() });
+        await firestoreRequest(`groups/${activity.id}/messages/${message.id}（傳送訊息）`, () => setDoc(doc(db, 'groups', activity.id, 'messages', message.id), { senderUid: uid, content: String(message.text || '').slice(0, 1000), createdAt: serverTimestamp() }));
         known.add(message.id);
       }
       this.persistedGroupMessages.set(activity.id, known);

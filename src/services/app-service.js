@@ -206,6 +206,7 @@ export const service = {
     if (!repository.state.session?.verified) throw new Error('請先模擬登入。');
     const person = repository.state.candidates.find((p) => p.id === id);
     if (!person) throw new Error('找不到這位同學。');
+    if ((repository.state.blocked || []).includes(id)) throw new Error('你已封鎖這位同學，請先解除封鎖再送出邀請。');
     if (hasFriendForPerson(repository.state, id, person.nickname)) throw new Error('你們已經是好友，可以直接前往聊天。');
     if (firebaseMode && repository.state.requests.some((request) => request.personId === id && request.status === 'pending')) throw new Error('對方已送出邀請，請到收到邀請中回覆。');
     if (repository.state.outgoingInvites.some((x) => x.personId === id && x.status === 'pending')) throw new Error('你已送出邀請，請等待對方回覆。');

@@ -1,6 +1,6 @@
 # NiceCU｜中央大學校園交友
 
-版本：**v1.1.0**。本專案依據 [最終系統規格書](./最終系統規格書.md) 開發，使用原生 HTML、CSS 與 JavaScript ES Modules，部署於 GitHub Pages。Firebase Web App 已設定；正式模式使用 Firebase Authentication 與 Cloud Firestore。網站不是中央大學官方產品。
+版本：**v1.1.1**。本專案依據 [最終系統規格書](./最終系統規格書.md) 開發，使用原生 HTML、CSS 與 JavaScript ES Modules，部署於 GitHub Pages。Firebase Web App 已設定；正式模式使用 Firebase Authentication 與 Cloud Firestore。網站不是中央大學官方產品。
 
 ## 架構與資料
 
