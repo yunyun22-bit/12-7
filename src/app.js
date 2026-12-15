@@ -1291,11 +1291,12 @@ function renderSearchResultTags(person, common) {
   const representativeRecords = [...tagRecords.filter((record) => record.filterMatch), ...tagRecords.filter((record) => !record.filterMatch && record.common), ...tagRecords.filter((record) => !record.filterMatch && !record.common)].filter((record, index, all) => all.findIndex((item) => item.key === record.key && item.value === record.value) === index).slice(0, 6);
   const shown = expanded ? ordered : ordered.filter((record) => !keys.includes(record.key)).concat(representativeRecords).sort((a, b) => Number(b.filterMatch) - Number(a.filterMatch) || Number(b.common) - Number(a.common) || keys.indexOf(a.key) - keys.indexOf(b.key)).slice(0, 3);
   const tagChips = shown.map(({ key, value, label, common: isCommon, filterMatch }) => {
-    const lead = filterMatch ? `符合${label}・` : isCommon ? `${label || '共同'}・` : `${labels[key] || label || '資料'}・`;
+    const tagLabel = label || labels[key] || '資料';
+    const lead = filterMatch ? `符合${tagLabel}・` : isCommon ? `${label || `共同${tagLabel}`}・` : `${tagLabel}・`;
     return `<span class="search-result-tag ${isCommon ? 'is-common' : ''} ${filterMatch ? 'is-match' : ''}">${esc(lead)}${highlightSearchText(value, [searchKeyword, ...(filterMatch ? [value] : [])])}</span>`;
   });
   const shownKeys = new Set(shown.map((record) => `${record.key}:${record.label || ''}:${record.value}`));
-  const remaining = representativeRecords.filter((record) => !shownKeys.has(`${record.key}:${record.label || ''}:${record.value}`)).length;
+  const remaining = ordered.filter((record) => !shownKeys.has(`${record.key}:${record.label || ''}:${record.value}`)).length;
   const more = remaining ? `<button type="button" class="search-result-more" data-action="toggle-search-result-tags" data-id="${esc(person.id)}" aria-expanded="false">+${remaining}</button>` : expanded ? `<button type="button" class="search-result-more" data-action="toggle-search-result-tags" data-id="${esc(person.id)}" aria-expanded="true">收合</button>` : '';
   return `${tagChips.join('') || '<span class="muted tiny">尚未分享標籤</span>'}${more}`;
 }
