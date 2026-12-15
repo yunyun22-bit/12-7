@@ -1560,3 +1560,18 @@ html[data-theme="dark"] .search-match-highlight{background:#74602c;color:#fff1b7
   .main-area:has(.explore-grid) .explore-grid{order:2}
   .main-area:has(.explore-grid) .explore-notifications{order:3;margin:8px auto 0}
 }
+
+/* Desktop: place the invite action beside each page heading and keep search
+   on the shared document scroll so its scrollbar cannot shift the content. */
+@media(min-width:781px){
+  .main-area{position:relative}
+  .main-area>.topbar{position:absolute;inset:0 0 auto;height:0;min-height:0;padding:0;border:0;background:transparent;overflow:visible;pointer-events:none}
+  .main-area>.topbar .top-actions{position:absolute;top:18px;right:calc(max(0px, (100% - 1120px)/2) + clamp(20px,4vw,56px));margin:0;pointer-events:auto}
+  .main-area:not(:has(.messages-layout))>.page-content{padding-top:24px}
+  .main-area:has(.search-results-view){display:block;height:auto;min-height:100vh;overflow:visible}
+  .main-area:has(.search-results-view)>.page-content{width:min(100%,1120px);max-width:1120px;margin:0 auto;padding:24px clamp(20px,4vw,56px) 56px;min-height:100vh;overflow:visible}
+  .main-area:has(.messages-layout){grid-template-rows:48px minmax(0,1fr) 0}
+  .main-area:has(.messages-layout)>.topbar{position:relative;inset:auto;height:48px;min-height:48px;padding:0 clamp(22px,4vw,56px);border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--surface),transparent 8%);pointer-events:auto}
+  .main-area:has(.messages-layout)>.topbar::before{content:"訊息";position:absolute;top:50%;left:calc(max(0px, (100% - 1120px)/2) + clamp(20px,4vw,56px));transform:translateY(-50%);font-size:1.15rem;font-weight:750;letter-spacing:-.03em;color:var(--ink)}
+  .main-area:has(.messages-layout)>.topbar .top-actions{position:static;margin-left:auto;pointer-events:auto}
+}
