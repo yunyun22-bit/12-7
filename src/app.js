@@ -616,7 +616,7 @@ function authView() {
 
 function verificationView() {
   const email = esc(service.state().session?.email || '你的學校信箱');
-  return `<main class="auth-wrap"><section class="auth-card login-card verification-card"><div class="auth-brand">${brandElement()}</div><p class="eyebrow">完成信箱驗證</p><h1>請先驗證學校信箱</h1><p class="muted">我們已寄出驗證信至 <strong>${email}</strong>。請點開信中的連結，再回來確認；驗證前無法進入 NiceCU 功能頁。</p><div class="verification-actions"><button class="btn primary full" type="button" data-action="refresh-email-verification">我已完成驗證，重新檢查</button><button class="btn outline full" type="button" data-action="resend-verification-email">重新寄送驗證信</button><button class="text-button" type="button" data-action="signout">登出</button></div><p class="auth-foot">我們只會顯示「已用學校信箱驗證」，不會公開你的信箱。</p></section></main>`;
+  return `<main class="auth-wrap"><section class="auth-card login-card verification-card"><div class="auth-brand">${brandElement()}</div><p class="eyebrow">完成信箱驗證</p><h1>請先驗證學校信箱</h1><p class="muted">請查看 <strong>${email}</strong> 的收件匣，點開驗證連結後回來重新檢查。若沒有看到郵件，可使用下方按鈕重寄。</p><div class="privacy-callout" role="note">也請檢查垃圾郵件、促銷郵件與學校信箱過濾規則。學校信箱可能會攔截 Firebase 預設寄件網域的郵件。</div><div class="verification-actions"><button class="btn primary full" type="button" data-action="refresh-email-verification">我已完成驗證，重新檢查</button><button class="btn outline full" type="button" data-action="resend-verification-email">重新寄送驗證信</button><button class="text-button" type="button" data-action="signout">登出</button></div><p class="auth-foot">我們只會顯示「已用學校信箱驗證」，不會公開你的信箱。</p></section></main>`;
 }
 
 function firebaseFailureView() {
@@ -2448,7 +2448,15 @@ async function handleAction(action, target) {
         toast('如果此信箱已註冊，重設密碼郵件已寄出。');
         break;
       }
-      case 'resend-verification-email': await service.resendVerificationEmail(); toast('驗證信已重新寄出。'); break;
+      case 'resend-verification-email':
+        try {
+          await service.resendVerificationEmail();
+          toast('驗證信已寄出，請查收收件匣與垃圾郵件，也請留意學校信箱過濾。');
+        } catch (error) {
+          const code = error.code && !String(error.message || '').includes(`錯誤碼：${error.code}`) ? `（錯誤碼：${error.code}）` : '';
+          toast(`${error.message || '驗證信寄送失敗。'}${code}`, 'error');
+        }
+        break;
       case 'refresh-email-verification': {
         const verified = await service.refreshEmailVerification();
         if (verified) { render(); toast('已用學校信箱驗證'); }
@@ -2946,7 +2954,8 @@ document.addEventListener('submit', async (event) => {
         await service.loginSchoolEmail(email, password);
       }
     } catch (error) {
-      toast(error.message || '登入或註冊失敗，請確認信箱與設定。', 'error');
+      const code = error.code && !String(error.message || '').includes(`錯誤碼：${error.code}`) ? `（錯誤碼：${error.code}）` : '';
+      toast(`${error.message || '登入或註冊失敗，請確認信箱與設定。'}${code}`, 'error');
     }
     return;
   }

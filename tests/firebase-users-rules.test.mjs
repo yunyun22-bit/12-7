@@ -6,6 +6,7 @@ import { buildPrivateUserDocument, privateProfileFieldNames } from '../src/fireb
 
 const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
 const repositorySource = await readFile(new URL('../src/firebase/firebase-repository.js', import.meta.url), 'utf8');
+const clientSource = await readFile(new URL('../src/firebase/firebase-client.js', import.meta.url), 'utf8');
 const appSource = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
 const userRules = rules.slice(rules.indexOf('match /users/{uid}'), rules.indexOf('match /publicProfiles/{uid}'));
 const scopes = new Set(['hidden', 'verified', 'friends']);
@@ -147,4 +148,22 @@ test('verified account bootstrap reloads Auth before refreshing the claim and ex
   assert.match(repositorySource, /claims\?\.email_verified === true/);
   assert.match(appSource, /Auth emailVerified/);
   assert.match(appSource, /ID token email_verified/);
+});
+
+test('verification email send and resend use the deployed page as an authorized continue URL', () => {
+  assert.equal((repositorySource.match(/sendEmailVerification\(/g) || []).length, 2);
+  assert.match(repositorySource, /sendEmailVerification\(credential\.user, this\.emailVerificationActionSettings\(\)\)/);
+  assert.match(repositorySource, /sendEmailVerification\(auth\.currentUser, this\.emailVerificationActionSettings\(\)\)/);
+  assert.match(repositorySource, /url: new URL\('\.\/', window\.location\.href\)\.href, handleCodeInApp: false/);
+});
+
+test('verification send failures retain the account, expose Firebase error codes, and keep a resend path visible', () => {
+  const createAccountBody = repositorySource.slice(repositorySource.indexOf('async createAccount('), repositorySource.indexOf('  async login('));
+  assert.doesNotMatch(createAccountBody, /deleteUser\(credential\.user\)/);
+  assert.match(createAccountBody, /throw firebaseAuthOperationError\(error\)/);
+  assert.match(repositorySource, /app\/rate-limit/);
+  for (const code of ['auth/too-many-requests','auth/unauthorized-continue-uri','auth/invalid-continue-uri']) assert.ok(clientSource.includes(code), `human-readable mapping includes ${code}`);
+  assert.match(appSource, /驗證信已寄出，請查收收件匣與垃圾郵件/);
+  assert.match(appSource, /data-action="resend-verification-email"/);
+  assert.match(appSource, /學校信箱可能會攔截 Firebase 預設寄件網域/);
 });

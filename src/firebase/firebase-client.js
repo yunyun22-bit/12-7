@@ -44,8 +44,19 @@ export function firebaseErrorMessage(error) {
   if (code === 'auth/invalid-credential' || code === 'auth/user-not-found' || code === 'auth/wrong-password') return '信箱或密碼不正確。';
   if (code === 'auth/requires-recent-login') return 'Firebase 要求最近登入驗證。請重新輸入目前的學校信箱密碼後重試。';
   if (code === 'auth/weak-password') return '密碼至少需要 8 個字元。';
-  if (code === 'auth/too-many-requests') return '操作次數較多，請稍後再試。';
+  if (code === 'auth/too-many-requests') return 'Firebase 暫時限制了驗證信寄送，請稍後再重試。';
+  if (code === 'auth/unauthorized-continue-uri') return '驗證信回跳網址的網域尚未加入 Firebase Authentication 授權網域。';
+  if (code === 'auth/invalid-continue-uri') return '驗證信回跳網址格式無效，請檢查網站網址設定。';
+  if (code === 'auth/operation-not-allowed') return 'Firebase 尚未啟用電子郵件／密碼登入。';
+  if (code === 'auth/invalid-email') return '學校信箱格式無效，請檢查後重試。';
+  if (code === 'auth/quota-exceeded') return 'Firebase 暫時限制了驗證信寄送，請稍後再重試。';
   if (code === 'permission-denied' || code === 'firestore/permission-denied') return '此帳號無法使用，或目前沒有讀取資料的權限。';
   if (code === 'unavailable' || code === 'auth/network-request-failed') return '網路連線失敗，請檢查網路後重試。';
   return error?.message || 'Firebase 服務目前無法完成這項操作，請稍後重試。';
+}
+
+export function firebaseAuthOperationError(error) {
+  const code = String(error?.code || 'unknown');
+  const message = firebaseErrorMessage(error);
+  return Object.assign(new Error(`${message}（錯誤碼：${code}）`), { code, cause: error });
 }

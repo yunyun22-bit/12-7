@@ -1,5 +1,5 @@
 import { initialState } from '../data/mock-data.js?v=nicecu-firebase-prototype-20261215';
-import { firebaseClient, firebaseErrorMessage, schoolEmailPattern } from './firebase-client.js';
+import { firebaseClient, firebaseAuthOperationError, firebaseErrorMessage, schoolEmailPattern } from './firebase-client.js';
 import { buildPrivateUserDocument, cleanPrivateProfile } from './private-user-document.js';
 import { buildBlocksDocument, buildFriendProfileDocument, buildPublicProfileDocument } from './profile-documents.js';
 import { deleteUserFirestoreData } from './account-cleanup.js';
@@ -38,7 +38,10 @@ function rateLimit(key, max, windowMs) {
   const now = Date.now();
   const storeKey = `nicecu-rate-${key}`;
   const recent = (JSON.parse(sessionStorage.getItem(storeKey) || '[]')).filter((time) => now - time < windowMs);
-  if (recent.length >= max) throw new Error('操作次數已達上限，請稍後再試。');
+  if (recent.length >= max) {
+    const retryAfterMs = Math.max(0, windowMs - (now - recent[0]));
+    throw Object.assign(new Error(`已達重寄上限，請約 ${Math.ceil(retryAfterMs / 60000)} 分鐘後再試。`), { code: 'app/rate-limit', retryAfterMs });
+  }
   recent.push(now);
   sessionStorage.setItem(storeKey, JSON.stringify(recent));
 }
@@ -692,12 +695,11 @@ export class FirebaseRepository {
     this.termsAcceptedAt = Timestamp.fromDate(acceptedAt);
     localStorage.setItem(`nicecu-terms:${credential.user.uid}`, acceptedAt.toISOString());
     try {
-      await authSdk.sendEmailVerification(credential.user);
+      await authSdk.sendEmailVerification(credential.user, this.emailVerificationActionSettings());
     } catch (error) {
-      localStorage.removeItem(`nicecu-terms:${credential.user.uid}`);
-      this.termsAcceptedAt = null;
-      await authSdk.deleteUser(credential.user).catch(() => {});
-      throw error;
+      // Keep the newly created account signed in so the verification page can
+      // offer resend after a transient send or configuration failure.
+      throw firebaseAuthOperationError(error);
     }
     this.state.session = { email: normalized, verified: false, uid: credential.user.uid };
     this.state.firebaseStatus = 'ready';
@@ -712,9 +714,18 @@ export class FirebaseRepository {
   }
 
   async resendVerification() {
-    if (!auth.currentUser || auth.currentUser.emailVerified) return;
+    if (!auth.currentUser) throw Object.assign(new Error('登入狀態已失效，請重新登入後重寄驗證信。'), { code: 'auth/no-current-user' });
+    if (auth.currentUser.emailVerified) throw Object.assign(new Error('此帳號已完成驗證，請直接登入。'), { code: 'auth/email-already-verified' });
     rateLimit('verify', 3, 60 * 60 * 1000);
-    await authSdk.sendEmailVerification(auth.currentUser);
+    try {
+      await authSdk.sendEmailVerification(auth.currentUser, this.emailVerificationActionSettings());
+    } catch (error) {
+      throw firebaseAuthOperationError(error);
+    }
+  }
+
+  emailVerificationActionSettings() {
+    return { url: new URL('./', window.location.href).href, handleCodeInApp: false };
   }
 
   async refreshVerification() {

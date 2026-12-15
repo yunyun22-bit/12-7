@@ -11,7 +11,15 @@
 5. Firestore → **規則**，將本專案根目錄 [firestore.rules](./firestore.rules) 全文貼入並按 **發布**。規則會檢查登入、已驗證的 `@g.ncu.edu.tw` 信箱及 `bannedEmails/{email}` 是否存在；前端不會讀取停權名單。一般使用者不能讀寫 `bannedEmails`；文件 ID 使用小寫學校信箱。
 6. 專案設定（齒輪）→ **一般 → 您的應用程式 → 新增應用程式 → Web**。註冊 Web App 後複製 Firebase SDK config。將 `apiKey`、`authDomain`、`projectId`、`storageBucket`、`messagingSenderId`、`appId` 分別貼到根目錄 [firebase-config.js](./firebase-config.js#L4-L11) 相同欄位的引號內。這是前端公開設定，不要貼服務帳號金鑰、私鑰或密碼。
 7. **App Check → Apps → Web app → Register**，選 reCAPTCHA v3。reCAPTCHA 管理頁允許網域填 `yunyun22-bit.github.io`，之後把產生的 **site key** 貼到 [firebase-config.js](./firebase-config.js#L13-L14) 的 `firebaseAppCheckSiteKey`。App Check 註冊後，先確認有效請求，再到 Firestore 的 App Check 頁面啟用 enforcement。site key 留空時 Firebase 仍會啟動，但不會初始化 App Check。
-8. 回到網站強制重新整理。有效 config 且 SDK 載入成功時網站會切換 Firebase；若 config 缺漏或初始化失敗，仍留在示範模式。Firebase Authentication 的驗證信寄送量受免費方案限制，請先確認 Firebase Console 顯示的當期額度。
+8. 回到網站強制重新整理。有效 config 且 SDK 載入成功時網站會切換 Firebase；若 config 缺漏或初始化失敗，仍留在示範模式。
+
+## 驗證信收不到時
+
+1. 註冊成功會呼叫 Firebase `sendEmailVerification`。重寄按鈕也會呼叫同一 API；初次寄送失敗時帳號會保留在未驗證狀態，驗證頁仍可重寄。畫面會顯示 Firebase 錯誤訊息和錯誤碼，重寄本機節流為每小時最多 3 次，超過時會顯示可重試時間。
+2. Firebase Console → **Authentication → Settings → Authorized domains**，確認有 `yunyun22-bit.github.io`。寄信時回跳 URL 會使用目前網站網址，因此正式網站的網域必須在此清單。若看到 `auth/unauthorized-continue-uri` 或 `auth/invalid-continue-uri`，先檢查此處和部署網址。
+3. Firebase Console → **Authentication → Templates → Email address verification**，確認驗證郵件範本啟用且內容保留驗證連結。可設定寄件者名稱與回覆地址。使用自訂寄件網域需要另外設定網域與 DNS，Spark 專案目前仍使用 Firebase 預設寄件網域。
+4. 使用者應檢查收件匣、垃圾郵件、促銷郵件與學校信箱的隔離或過濾規則。學校郵件閘道可能攔截 Firebase 預設網域的郵件，可請校方確認隔離信件或允許 Firebase 寄件者。
+5. 遇到 `auth/too-many-requests` 時依畫面提示稍後重試。請先查 Authentication 用量與錯誤碼，不要只憑「沒有收到」推定每日額度用完。
 
 ## 資料模型
 
