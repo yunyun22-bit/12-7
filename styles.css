@@ -1361,6 +1361,61 @@ html[data-theme="dark"] .search-match-highlight{background:#74602c;color:#fff1b7
 .activity-bookmark.bookmark{position:static;top:auto;right:auto;display:grid;place-items:center;flex:none;width:30px;height:30px;margin-left:auto;border:1px solid var(--line);background:var(--surface);color:var(--brand)}
 .activity-card .activity-body{height:auto;min-height:0}
 
+/* Round eleven phone layout corrections. */
+.brand-i-dot{background:currentColor}
+.avatar,.featured-avatar,.avatar-preview,.avatar-option-art,.summary-avatar,.modal-avatar{background:var(--avatar-bg,#CBE4F6)!important}
+.avatar-background-option{background:var(--avatar-swatch)!important}
+.featured-heading-copy .explore-metadata{display:flex;align-items:flex-start;align-content:flex-start;flex-wrap:wrap;gap:3px 8px;margin-top:5px;padding:0;font-size:.68rem;line-height:1.35}
+.featured-heading-copy .explore-metadata>span{white-space:normal;overflow-wrap:anywhere}
+.featured-body>.explore-metadata{display:none!important}
+.wizard-optional-fields{grid-column:1/-1;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.wizard-optional-fields>summary{cursor:pointer;color:var(--muted);font-size:.82rem;font-weight:700}
+.wizard-optional-grid{display:grid;gap:12px;margin-top:12px}
+.login-card{align-self:center}
+
+@media(max-width:780px){
+  .app-shell{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  .page-content{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  .auth-wrap:not(:has(.onboarding-wizard)){min-height:100svh;align-content:center;grid-auto-rows:max-content;gap:4px;padding-block:24px}
+  .auth-wrap:not(:has(.onboarding-wizard)) .auth-foot{margin:4px 18px}
+  .wizard-basic-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .wizard-basic-grid>.wizard-major-picker{grid-column:auto}
+  .wizard-optional-grid{grid-template-columns:minmax(0,1fr)}
+  .profile-card-pane[data-profile-pane="personal"]{grid-template-columns:minmax(0,1fr);gap:12px}
+  .profile-card-pane[data-profile-pane="personal"]>[data-choice-field="languages-profile"]{grid-column:auto}
+  .personal-layout{display:flex;flex-direction:column;gap:10px}
+  .personal-main{display:contents}
+  .personal-setting-list{order:0}
+  .profile-completion-card{order:1;gap:7px;margin:0;padding:11px 13px}
+  .profile-completion-head h2{font-size:.9rem}
+  .profile-completion-head p{font-size:.68rem}
+  .profile-completion-head>strong{font-size:1.1rem}
+  .profile-completion-progress progress{height:6px}
+  .profile-completion-suggestions{gap:3px}
+  .profile-completion-suggestions>strong{font-size:.68rem}
+  .profile-completion-suggestions button{padding:6px 8px;font-size:.68rem;line-height:1.3}
+  .personal-side{order:2;grid-row:auto}
+  .activity-grid{gap:8px}
+  .activity-card .activity-body{padding:11px}
+  .activity-card .activity-body>p{min-height:0;margin-bottom:8px;line-height:1.4}
+  .activity-card .activity-meta{gap:5px;padding-bottom:8px}
+  .activity-card .activity-participants{margin-top:7px}
+  .activity-card .activity-footer{padding-top:8px;gap:6px}
+  .activity-card .activity-card-topline{min-height:25px;gap:6px}
+  .activity-card .activity-bookmark{display:none!important}
+  .personal-setting-detail:has(.profile-card-editor)>.profile-card-editor{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+  .personal-setting-detail:has(.profile-card-editor)>.profile-card-editor>.profile-edit-actions{position:sticky;z-index:25;bottom:calc(64px + env(safe-area-inset-bottom));margin:0 -4px;padding:8px 4px;background:var(--surface);box-shadow:0 -8px 16px color-mix(in srgb,var(--surface) 80%,transparent)}
+  .personal-setting-detail:has(.profile-card-editor)>.profile-card-editor>.profile-edit-actions .btn{width:100%;min-height:46px}
+}
+
+@media(max-width:420px){
+  .search-keyword-field{gap:6px;padding-left:9px}
+  .search-keyword-field>input{font-size:.75rem;letter-spacing:-.02em}
+  .search-toolbar{gap:7px}
+  .search-filter-toggle{padding-inline:10px}
+  .featured-heading-copy .explore-metadata{gap:2px 6px;font-size:.62rem}
+}
+
 @media(max-width:420px){
   .profile-card-editor{padding:10px}
   .profile-card-pane[data-profile-pane="personal"]{gap:8px}
