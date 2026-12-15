@@ -52,6 +52,8 @@ export class FirebaseRepository {
     this.state.activities = this.state.activities.map((activity) => ({ ...activity, isMock: true }));
     this.state.firebaseStatus = 'connecting';
     this.state.firebaseError = '';
+    this.state.firebaseEmailVerified = false;
+    this.state.firebaseEmailVerifiedClaim = null;
     this.user = null;
     this.authEmailClaim = '';
     this.termsAcceptedAt = null;
@@ -107,6 +109,8 @@ export class FirebaseRepository {
       this.state.activities = this.state.activities.map((activity) => ({ ...activity, isMock: true }));
       this.state.session = null;
       this.authEmailClaim = '';
+      this.state.firebaseEmailVerified = false;
+      this.state.firebaseEmailVerifiedClaim = null;
       this.termsAcceptedAt = null;
       this.state.firebaseStatus = 'ready';
       this.state.firebaseError = '';
@@ -120,6 +124,8 @@ export class FirebaseRepository {
 
     const email = String(user.email || '').trim().toLowerCase();
     this.state.session = { email, verified: Boolean(user.emailVerified), uid: user.uid };
+    this.state.firebaseEmailVerified = Boolean(user.emailVerified);
+    this.state.firebaseEmailVerifiedClaim = null;
     this.state.firebaseError = '';
     this.state.firebaseErrorCode = '';
     this.state.firebaseErrorPath = '';
@@ -128,19 +134,30 @@ export class FirebaseRepository {
       this.reportError(new Error('請只使用 @g.ncu.edu.tw 學校信箱。'));
       return;
     }
-    if (!user.emailVerified) {
-      this.state.firebaseStatus = 'ready';
-      emit('firebaseauthchange');
-      return;
-    }
-
-    this.state.firebaseStatus = 'loading';
-    emit('firebaseauthchange');
     try {
+      await firestoreRequest('Firebase Authentication / user reload', () => authSdk.reload(user));
+      user = auth.currentUser || user;
+      this.user = user;
+      const refreshedEmail = String(user.email || '').trim().toLowerCase();
+      this.state.session = { email: refreshedEmail, verified: Boolean(user.emailVerified), uid: user.uid };
+      this.state.firebaseEmailVerified = Boolean(user.emailVerified);
+      if (!schoolEmailPattern.test(refreshedEmail)) {
+        await authSdk.signOut(auth);
+        throw new Error('請只使用 @g.ncu.edu.tw 學校信箱。');
+      }
+      if (!user.emailVerified) {
+        this.state.firebaseStatus = 'ready';
+        emit('firebaseauthchange');
+        return;
+      }
+
+      this.state.firebaseStatus = 'loading';
+      emit('firebaseauthchange');
       // A verification link can update emailVerified after the current ID token
       // was issued. Refresh so Rules sees email_verified=true on first access.
       const tokenResult = await firestoreRequest('Firebase Authentication / ID token refresh', () => user.getIdTokenResult(true));
       this.authEmailClaim = String(tokenResult.claims?.email || user.email || '').trim();
+      this.state.firebaseEmailVerifiedClaim = tokenResult.claims?.email_verified === true;
       if (tokenResult.claims?.email_verified !== true) {
         throw Object.assign(new Error('ID token 的 email_verified claim 仍為 false。'), { code: 'auth/email-not-verified', firebasePath: 'Firebase Authentication / claims.email_verified' });
       }

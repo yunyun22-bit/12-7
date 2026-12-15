@@ -5,6 +5,8 @@ import { initialState } from '../src/data/mock-data.js?v=nicecu-firebase-prototy
 import { buildPrivateUserDocument, privateProfileFieldNames } from '../src/firebase/private-user-document.js';
 
 const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
+const repositorySource = await readFile(new URL('../src/firebase/firebase-repository.js', import.meta.url), 'utf8');
+const appSource = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
 const userRules = rules.slice(rules.indexOf('match /users/{uid}'), rules.indexOf('match /publicProfiles/{uid}'));
 const scopes = new Set(['hidden', 'verified', 'friends']);
 const themes = new Set(['milk', 'forest', 'violet', 'blue', 'pink', 'dark']);
@@ -68,14 +70,18 @@ function checkUsersWrite(data, { uid, token, banned = false, existing = null, re
 }
 
 function payloadFor(uid, email, now) {
+  const completionFields = ['avatar','nickname','major','year','courses','availability','clubs','interests','personalityTags','appearanceTags','languages','gender','zodiac','mbti','religion','hometown'];
+  const completion = Math.round(completionFields.filter((key) => Array.isArray(initialState.profile[key])
+    ? initialState.profile[key].length > 0
+    : Boolean(String(initialState.profile[key] || '').trim())).length / completionFields.length * 100);
   return buildPrivateUserDocument({
     uid,
     email,
     profile: initialState.profile,
     theme: initialState.theme,
     notifications: { invitations: true, messages: true },
-    completion: 0,
-    discovery: { dismissed: [], skippedToday: [], notInterested: [] },
+    completion,
+    discovery: { dismissed: initialState.dismissed.slice(0, 300), skippedToday: initialState.skippedToday.slice(-300), notInterested: initialState.notInterested.slice(-300) },
     termsAcceptedAt: new TestTimestamp('2026-12-15T00:00:00.000Z'),
     createdAt: now,
     lastActiveAt: now
@@ -133,4 +139,12 @@ test('the production builder supplies all rule-required identity and timestamp f
   assert.ok(payload.termsAcceptedAt instanceof TestTimestamp);
   assert.ok(payload.createdAt instanceof TestTimestamp);
   assert.ok(payload.lastActiveAt instanceof TestTimestamp);
+});
+
+test('verified account bootstrap reloads Auth before refreshing the claim and exposes both verification states', () => {
+  assert.match(repositorySource, /authSdk\.reload\(user\)/);
+  assert.match(repositorySource, /user\.getIdTokenResult\(true\)/);
+  assert.match(repositorySource, /claims\?\.email_verified === true/);
+  assert.match(appSource, /Auth emailVerified/);
+  assert.match(appSource, /ID token email_verified/);
 });

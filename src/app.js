@@ -1,4 +1,4 @@
-import { service } from './services/app-service.js?v=firebase-users-write-audit-20261215';
+import { service } from './services/app-service.js?v=firebase-users-create-debug-20261215-v3';
 import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=nicecu-firebase-prototype-20261215';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
@@ -667,7 +667,9 @@ function firebaseFailureView() {
   const message = esc(state.firebaseError || '資料服務暫時無法使用。');
   const code = esc(state.firebaseErrorCode || 'unknown');
   const path = esc(state.firebaseErrorPath || 'Firebase 初始化');
-  return `<main class="auth-wrap"><section class="auth-card login-card"><div class="auth-brand">${brandElement()}</div><h1>暫時無法載入資料</h1><p class="muted">${message}</p><div class="privacy-callout firebase-diagnostic" role="status"><strong>錯誤代碼：</strong><code>${code}</code><br><strong>失敗路徑：</strong><code>${path}</code></div><div class="verification-actions"><button class="btn primary full" type="button" data-action="retry-firebase">重試連線</button><button class="btn outline full" type="button" data-action="signout">登出</button></div></section></main>`;
+  const emailVerified = state.firebaseEmailVerified === true ? 'true' : 'false';
+  const emailVerifiedClaim = state.firebaseEmailVerifiedClaim === null ? '尚未取得' : String(state.firebaseEmailVerifiedClaim);
+  return `<main class="auth-wrap"><section class="auth-card login-card"><div class="auth-brand">${brandElement()}</div><h1>暫時無法載入資料</h1><p class="muted">${message}</p><div class="privacy-callout firebase-diagnostic" role="status"><strong>錯誤代碼：</strong><code>${code}</code><br><strong>失敗路徑：</strong><code>${path}</code><br><strong>Auth emailVerified：</strong><code>${emailVerified}</code><br><strong>ID token email_verified：</strong><code>${emailVerifiedClaim}</code></div><div class="verification-actions"><button class="btn primary full" type="button" data-action="retry-firebase">重試連線</button><button class="btn outline full" type="button" data-action="signout">登出</button></div></section></main>`;
 }
 
 function onboardingView() {
