@@ -2283,6 +2283,57 @@ function confirmModal(title, message, action, value = '') {
   modal(title, `<p>${message}</p>`, `<button class="btn outline" data-action="close-modal">取消</button><button class="btn danger-btn" data-action="${action}" data-id="${value}">確認</button>`);
 }
 
+function accountDeletionErrorMessage(error) {
+  const code = String(error?.code || 'unknown');
+  const path = String(error?.firebasePath || 'Firebase Authentication / Firestore');
+  const stage = String(error?.firebaseStage || '刪除流程');
+  let message = '刪除沒有完成，請檢查連線後再試。';
+  if (code === 'auth/requires-recent-login') message = 'Firebase 要求最近登入驗證。請重新輸入目前的學校信箱密碼後重試。';
+  else if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') message = '密碼不正確，請重新輸入目前的學校信箱密碼。';
+  else if (code === 'permission-denied' || code === 'firestore/permission-denied') message = 'Firestore 權限不足，清理流程已停止；修正權限後可重新嘗試。';
+  else if (code === 'unavailable' || code === 'auth/network-request-failed') message = '網路連線中斷，請確認網路後重試。';
+  else if (code === 'account/password-required') message = '請輸入目前的學校信箱密碼以重新驗證。';
+  const partial = path.startsWith('Firebase Authentication')
+    ? '帳號尚未刪除。'
+    : '帳號尚未刪除；Firestore 可能已有部分資料清除，重試會繼續處理。';
+  return `${message}\n${partial}\n錯誤碼：${code}\n步驟：${stage}\n失敗路徑：${path}`;
+}
+
+function showDeleteAccountReauthModal() {
+  modal(
+    '重新驗證後刪除帳號',
+    `<form id="delete-account-reauth-form" class="stack-form"><p>為確認是本人操作，請輸入目前的學校信箱密碼。驗證成功後，系統會先清理可刪除的 Firestore 資料，再刪除 Firebase 登入帳號。</p><label for="delete-account-password">目前密碼<input id="delete-account-password" name="password" type="password" autocomplete="current-password" required></label><p id="delete-account-error" class="delete-account-error" role="alert" hidden></p></form>`,
+    '<button class="btn outline" data-action="close-modal">取消</button><button class="btn danger-btn" type="submit" form="delete-account-reauth-form">重新驗證並刪除</button>'
+  );
+  document.querySelector('#delete-account-password')?.focus();
+}
+
+async function submitDeleteAccountForm(form) {
+  const button = document.querySelector('#modal-root button[form="delete-account-reauth-form"]');
+  const password = form.elements.namedItem('password');
+  const errorBox = form.querySelector('#delete-account-error');
+  if (!password?.value) { password?.focus(); return; }
+  if (button) { button.disabled = true; button.textContent = '驗證並清理中…'; }
+  if (errorBox) { errorBox.hidden = true; errorBox.textContent = ''; }
+  try {
+    await service.deleteAccount(password.value);
+    selectedFriendId = null;
+    requestMode = false;
+    closeModal();
+    render();
+    toast('帳號及可清理資料已刪除');
+  } catch (error) {
+    if (errorBox) {
+      errorBox.textContent = accountDeletionErrorMessage(error);
+      errorBox.hidden = false;
+    }
+    password.value = '';
+    password.focus();
+  } finally {
+    if (button?.isConnected) { button.disabled = false; button.textContent = '重新驗證並刪除'; }
+  }
+}
+
 function clearSkipUndo() {
   if (skipUndoTimeout) clearTimeout(skipUndoTimeout);
   skipUndoTimeout = null;
@@ -2798,10 +2849,12 @@ async function handleAction(action, target) {
       case 'resume-discovery': service.pauseDiscovery(false); toast('已恢復推薦與搜尋曝光'); render(); break;
       case 'share-identity': modal('好友後分享個人資料', '<p>成為好友後，你可以自願公開真實姓名或照片。兩者與虛擬頭貼分開設定，預設不公開，且可撤回未來存取。</p><div class="privacy-callout">本階段使用虛構資料，分享開關以流程示意呈現。</div>', '<button class="btn primary" data-action="close-modal">了解</button>'); break;
       case 'report-self': modal('安全與檢舉', '<p>若遇到騷擾、詐騙或不受歡迎的追求，可使用檢舉與封鎖。此原型會模擬送出檢舉，不連接 AI 或外部服務。</p>', '<button class="btn primary" data-action="close-modal">了解</button>'); break;
-      case 'delete-account': confirmModal('刪除帳號', service.isFirebaseMode() ? '系統會清除你的個人資料、邀請、封鎖資料、你送出的訊息與對話索引。其他成員送出的聊天內容可能留在 Firestore，需由管理者清理。下一步會再次確認。' : '這會清除本機原型資料並登出。下一步會再次要求確認。', 'confirm-delete-step-two'); break;
-      case 'confirm-delete-step-two': confirmModal('最後確認刪除', '刪除後無法復原。安全檢舉紀錄可能保留；其他成員送出的私訊或群聊訊息可能需要管理者另行清理。確定繼續？', 'confirm-delete'); break;
+      case 'delete-account': confirmModal('刪除帳號', service.isFirebaseMode() ? '此操作會先要求重新輸入學校信箱密碼，再依序清理私人資料、公開與好友資料、邀請、封鎖清單、本人訊息、聊天索引與揪團資料，最後才刪除 Firebase 登入帳號。其他成員送出的私訊或共享群聊訊息可能因權限限制留在 Firestore，需由專案管理者清理。接下來會再次確認。' : '這會清除本機原型資料並登出。下一步會再次要求確認。', 'confirm-delete-step-two'); break;
+      case 'confirm-delete-step-two': confirmModal('最後確認刪除', '刪除後無法復原。安全檢舉紀錄可能保留；其他成員送出的私訊或共享群聊訊息可能殘留在 Firestore，需由專案管理者清理。確定繼續？', 'confirm-delete'); break;
       case 'confirm-delete':
-        await service.deleteAccount(); selectedFriendId = null; requestMode = false; closeModal(); render(); toast(service.isFirebaseMode() ? '帳號已刪除' : '模擬資料已清除'); break;
+        if (service.isFirebaseMode()) showDeleteAccountReauthModal();
+        else { service.deleteAccount(); selectedFriendId = null; requestMode = false; closeModal(); render(); toast('模擬資料已清除'); }
+        break;
       case 'close-modal': { const refreshProfile = !!document.querySelector('#modal-root .profile-edit-modal'); closeModal(); if (refreshProfile) render(); break; }
       case 'sent-requests': requestTab = 'sent'; render(); break;
       case 'toggle-menu': document.querySelector('.sidebar')?.classList.toggle('mobile-open'); break;
@@ -2877,6 +2930,10 @@ document.addEventListener('click', (event) => {
 document.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.target;
+  if (form.id === 'delete-account-reauth-form') {
+    await submitDeleteAccountForm(form);
+    return;
+  }
   if (form.id === 'firebase-auth-form') {
     const data = new FormData(form);
     const email = String(data.get('email') || '').trim();

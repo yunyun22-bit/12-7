@@ -3,6 +3,7 @@ import { firebaseClient, firebaseErrorMessage, schoolEmailPattern } from './fire
 import { buildPrivateUserDocument, cleanPrivateProfile } from './private-user-document.js';
 import { buildBlocksDocument, buildFriendProfileDocument, buildPublicProfileDocument } from './profile-documents.js';
 import { deleteUserFirestoreData } from './account-cleanup.js';
+import { deleteFirebaseAccount } from './account-deletion.js';
 import { migrateProfileTags } from '../data/profile-tag-migration.js?v=profile-tag-taxonomy-20261215';
 
 const { auth, authSdk, db, firestoreSdk } = firebaseClient;
@@ -753,13 +754,16 @@ export class FirebaseRepository {
     emit();
   }
 
-  async deleteAccount() {
+  async deleteAccount(password) {
     const user = this.user;
-    if (!user) return;
-    const uid = user.uid;
-    await deleteUserFirestoreData(uid, { db, sdk: firestoreSdk });
-    localStorage.removeItem(`nicecu-terms:${uid}`);
-    await authSdk.deleteUser(user);
+    if (!user) throw new Error('目前沒有登入帳號，請重新登入後再操作。');
+    await deleteFirebaseAccount({
+      user,
+      password,
+      authSdk,
+      clearFirestore: (uid) => deleteUserFirestoreData(uid, { db, sdk: firestoreSdk }),
+      afterDelete: (uid) => localStorage.removeItem(`nicecu-terms:${uid}`)
+    });
   }
 
   stop() { this.stopAllListeners(); this.authUnsubscribe?.(); }

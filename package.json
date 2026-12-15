@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/functional.test.mjs tests/onboarding-profile.test.mjs tests/firebase-users-rules.test.mjs",
+    "test": "node --test tests/functional.test.mjs tests/onboarding-profile.test.mjs tests/firebase-users-rules.test.mjs tests/account-deletion.test.mjs",
     "test:emulator": "firebase emulators:exec --only firestore --project demo-nicecu-users-create \"node --test tests/firestore-rules-emulator.test.mjs\"",
     "serve": "node scripts/serve.mjs"
   }

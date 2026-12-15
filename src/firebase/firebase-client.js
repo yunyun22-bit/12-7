@@ -42,6 +42,7 @@ export function firebaseErrorMessage(error) {
   const code = String(error?.code || '');
   if (code === 'auth/email-already-in-use') return '此學校信箱已註冊，請直接登入或重設密碼。';
   if (code === 'auth/invalid-credential' || code === 'auth/user-not-found' || code === 'auth/wrong-password') return '信箱或密碼不正確。';
+  if (code === 'auth/requires-recent-login') return 'Firebase 要求最近登入驗證。請重新輸入目前的學校信箱密碼後重試。';
   if (code === 'auth/weak-password') return '密碼至少需要 8 個字元。';
   if (code === 'auth/too-many-requests') return '操作次數較多，請稍後再試。';
   if (code === 'permission-denied' || code === 'firestore/permission-denied') return '此帳號無法使用，或目前沒有讀取資料的權限。';

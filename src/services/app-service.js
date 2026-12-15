@@ -408,8 +408,8 @@ export const service = {
     repository.save();
   },
   pauseDiscovery(value) { repository.state.profile.paused = value; repository.save(); },
-  deleteAccount() {
-    if (firebaseMode) return repository.deleteAccount();
+  deleteAccount(password) {
+    if (firebaseMode) return repository.deleteAccount(password);
     repository.reset();
   }
 };
