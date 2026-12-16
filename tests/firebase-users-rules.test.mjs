@@ -164,8 +164,8 @@ test('startup failures retain a collection-level stage and the deployed client c
   assert.match(repositorySource, /error\.firebasePath \|\|= initializationStep/);
   assert.match(repositorySource, /this\.state\.friends\.find\(\(item\) => !item\.isMock && item\.id === chatDoc\.id\) \|\| \{ messages: \[\] \}/);
   assert.match(repositorySource, /collection\(db, 'chats', chatId, 'messages'\), orderBy\('createdAt'\), limitToLast\(100\)/);
-  assert.match(indexSource, /nicecu-v1-1-6-direct-message-idempotency/);
-  assert.match(appSource, /const APP_VERSION = '1\.1\.6'/);
+  assert.match(indexSource, /nicecu-v1-1-7-group-cleanup/);
+  assert.match(appSource, /const APP_VERSION = '1\.1\.7'/);
 });
 
 test('verification email send and resend use the deployed page as an authorized continue URL', () => {

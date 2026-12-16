@@ -1,4 +1,4 @@
-import { service } from './services/app-service.js?v=direct-message-idempotency-20261216';
+import { service } from './services/app-service.js?v=group-cleanup-20261216';
 import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=nicecu-firebase-prototype-20261215';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
@@ -9,7 +9,7 @@ const dormOptions = [['女14舍','女14舍'],['國際學舍','國際學舍'],['�
 const dormGroups = { '中央宿舍': dormOptions.filter(([value]) => value !== '外宿').map(([value]) => value), '其他住宿': ['外宿'] };
 const app = document.querySelector('#app');
 const toastRoot = document.querySelector('#toast-root');
-const APP_VERSION = '1.1.6';
+const APP_VERSION = '1.1.7';
 const SEARCH_PAGE_SIZE = 24;
 let searchResultsVisible = SEARCH_PAGE_SIZE;
 let loadingSearchMore = false;
@@ -1572,7 +1572,7 @@ function renderMessages() {
         if (service.state().activeView === 'messages' && messageTab === 'groups') render();
       }, Math.max(0, selectedGroupEnd - Date.now() + 50));
     }
-    const groupItems = groups.length ? groups.map((activity) => `<button class="group-item ${selectedGroupId === activity.id ? 'chosen' : ''}" data-action="group-chat" data-id="${activity.id}"><span class="group-avatar">${activity.emoji}</span><span><strong>${esc(activity.title)}</strong><small>${activityIsEnded(activity) ? '活動已結束・唯讀' : '活動群組・成員 ' + activity.members + ' 人'}</small></span></button>`).join('') : '<div class="empty-state"><span class="empty-state-icon" aria-hidden="true">♧</span><strong>目前沒有活動群聊</strong><p>加入揪團活動後，就能在這裡交流。</p><button class="btn primary small" data-nav="activities">去揪團看看</button></div>';
+    const groupItems = groups.length ? groups.map((activity) => `<button class="group-item ${selectedGroupId === activity.id ? 'chosen' : ''}" data-action="group-chat" data-id="${activity.id}"><span class="group-avatar">${esc(activity.emoji || '🎓')}</span><span><strong>${esc(activity.title)}</strong><small>${activityIsEnded(activity) ? '活動已結束・唯讀' : '活動群組・成員 ' + activity.members + ' 人'}</small></span></button>`).join('') : '<div class="empty-state"><span class="empty-state-icon" aria-hidden="true">♧</span><strong>目前沒有活動群聊</strong><p>加入揪團活動後，就能在這裡交流。</p><button class="btn primary small" data-nav="activities">去揪團看看</button></div>';
     const messages = (group?.messages || []).map((message) => `<div class="message-row ${message.from === 'me' ? 'mine' : ''}">${message.from !== 'me' ? avatar(message.avatar || '🐰', 'tiny-avatar') : ''}<div class="message-content"><small class="group-sender">${esc(message.nickname || '同學')}</small><div class="bubble">${esc(message.text)}</div><div class="message-meta">${esc(message.time)}</div></div></div>`).join('') || '<div class="chat-empty"><span class="empty-state-icon" aria-hidden="true">✉</span><p>還沒有群組訊息，去揪團看看其他活動。</p><button type="button" class="btn primary small" data-nav="activities">前往揪團</button></div>';
     const readOnlyGroup = group && (group.status !== 'open' || groupEnded);
     const groupChat = group ? `<section class="chat-panel"><div class="chat-head"><button class="mobile-chat-back" data-action="back-messages-list" aria-label="返回訊息列表">‹</button><span><strong>${esc(group.title)}</strong><small>${readOnlyGroup ? '活動已結束或取消・唯讀' : '活動群組・成員 ' + group.members + ' 人'}</small></span><button class="icon-button" data-action="report-group" data-id="${group.id}" aria-label="檢舉">⚑</button></div><div class="chat-messages">${messages}</div>${readOnlyGroup ? '<div class="archive-notice">此活動已結束或取消，群聊僅供唯讀查看。</div>' : `${renderEmojiPicker()}<form id="group-message-form" class="composer" data-group="${group.id}"><input name="message" autocomplete="off" placeholder="傳送群組訊息…" maxlength="1000" aria-label="傳送群組訊息"><button type="button" class="composer-emoji" data-action="emoji-menu" aria-label="選擇表情" aria-expanded="false">☺</button><button class="send-button" type="submit" aria-label="傳送訊息">➤</button></form>`}<p class="chat-footnote">活動結束或取消後，群聊轉為唯讀且保留對話。這是前端顯示狀態，不會自動封存或刪除資料。</p></section>` : '<section class="chat-panel"><div class="empty-state"><span class="empty-state-icon" aria-hidden="true">♧</span><strong>還沒有活動群聊</strong><p>去揪團看看，加入活動後就能開始交流。</p><button class="btn primary small" data-nav="activities">前往揪團</button></div></section>';
@@ -2799,8 +2799,10 @@ async function handleAction(action, target) {
       case 'join-activity': {
         try {
           const result = service.joinActivity(id);
-          const messages = { joined: '已直接加入活動', 'application-pending': '已送出申請，等待發起人審核', 'application-cancelled': '已取消加入申請', 'waitlist-cancelled': '已取消候補', left: '已退出活動', promoted: '退出完成；你已依候補順序遞補加入', notified: '已退出活動；有空位時會通知你' };
-          closeModal(); toast(messages[result] || '活動狀態已更新'); render();
+          Promise.resolve(result).then((value) => {
+            const messages = { joined: '已直接加入活動', 'application-pending': '已送出申請，等待發起人審核', 'application-cancelled': '已取消加入申請', 'waitlist-cancelled': '已取消候補', left: '已退出活動，群聊已移除', promoted: '退出完成；你已依候補順序遞補加入', notified: '已退出活動；有空位時會通知你' };
+            closeModal(); toast(messages[value] || '活動狀態已更新'); render();
+          }).catch((error) => toast(`${error.firebasePath || `groups/${id}`}（${error.code || 'unknown'}）${error.message || '活動狀態更新失敗'}`, 'error'));
         } catch (error) { toast(error.message || '活動狀態更新失敗', 'error'); }
         break;
       }
@@ -2834,7 +2836,18 @@ async function handleAction(action, target) {
           .finally(() => { if (target.isConnected) target.disabled = false; });
         break;
       }
-      case 'cancel-activity': service.cancelActivity(id); toast('活動已取消'); showActivity(id); break;
+      case 'cancel-activity': {
+        target.disabled = true;
+        try {
+          Promise.resolve(service.cancelActivity(id)).then(() => {
+            if (selectedGroupId === id) selectedGroupId = null;
+            closeModal();
+            render();
+            toast('活動與群聊已刪除');
+          }).catch((error) => toast(`${error.firebasePath || `groups/${id}`}（${error.code || 'unknown'}）${error.message || '取消活動失敗'}`, 'error')).finally(() => { if (target.isConnected) target.disabled = false; });
+        } catch (error) { target.disabled = false; toast(`${error.firebasePath || `groups/${id}`}（${error.code || 'unknown'}）${error.message || '取消活動失敗'}`, 'error'); }
+        break;
+      }
       case 'save-activity': toast('已收藏活動（本機模擬）'); break;
       case 'select-friend': selectedFriendId = id; icebreakerRotation = 0; mobileChatOpen = true; service.markRead(id); render(); break;
       case 'open-friend-chat': selectedFriendId = id; icebreakerRotation = 0; mobileChatOpen = true; messageTab = 'friends'; requestMode = false; service.state().activeView = 'messages'; service.markRead(id); render(); break;

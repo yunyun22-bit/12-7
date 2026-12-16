@@ -2,7 +2,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { addDoc, arrayRemove, arrayUnion, collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 import * as firestoreSdk from 'firebase/firestore';
 import { initialState } from '../src/data/mock-data.js?v=nicecu-firebase-prototype-20261215';
 import { deleteUserFirestoreData } from '../src/firebase/account-cleanup.js';
@@ -373,6 +373,14 @@ test('two real accounts can approve and reject reviewed activity applications wi
     participantUids: arrayUnion(dUid), pendingUids: arrayRemove(dUid), updatedAt: serverTimestamp()
   }));
   await assertSucceeds(updateDoc(groupRef, { pendingUids: arrayRemove(dUid), updatedAt: serverTimestamp() }));
+
+  await assertSucceeds(updateDoc(bGroupRef, { participantUids: arrayRemove(bUid), updatedAt: serverTimestamp() }));
+  const afterExit = (await assertSucceeds(getDoc(groupRef))).data();
+  assert.deepEqual(afterExit.participantUids, [aUid], 'participant exit immediately reduces canonical member count');
+  await assertFails(getDocs(bMessages));
+  await assertSucceeds(deleteDoc(doc(aDb, 'groups', groupId, 'messages', 'from-b')));
+  await assertSucceeds(deleteDoc(groupRef));
+  assert.equal((await assertSucceeds(getDoc(bGroupRef))).exists(), false, 'host cancellation deletes the activity document');
 });
 
 test('two real accounts can invite, accept, create a chat, exchange messages, withdraw, and enforce blocks', async () => {

@@ -86,6 +86,10 @@ export class FirebaseRepository {
     this.lastFriendJson = '';
     this.watchedChatId = null;
     this.watchedGroupMessageId = null;
+    this.groupMembershipSnapshots = { members: new Map(), host: new Map() };
+    this.globalMembershipGroupIds = new Set();
+    this.cancelledGroupIds = new Set();
+    this.groupMembershipVersions = new Map();
     this.authUnsubscribe = authSdk.onAuthStateChanged(auth, (user) => this.handleAuthChange(user));
   }
 
@@ -347,6 +351,7 @@ export class FirebaseRepository {
     });
     const group = {
       ...data, id, isMock: false, hostUserId: data.hostUid,
+      emoji: ({ '吃飯': '🍜', '運動': '🏸', '讀書': '📚', '桌遊': '🎲', '校園活動': '🎓' })[data.category] || '🎓',
       host: profiles.get(data.hostUid)?.nickname || '活動發起人',
       startsAt: toIso(data.startsAt), endsAt: toIso(data.endsAt),
       date: toIso(data.startsAt), limit: Number(data.limit) || 2,
@@ -364,6 +369,41 @@ export class FirebaseRepository {
       availabilityNotice: (data.availabilityUids || []).includes(this.user?.uid)
     });
     return group;
+  }
+
+  async leaveGroupMember(activityId, { participantUids, waitlistUids }) {
+    this.groupMembershipVersions.set(activityId, (this.groupMembershipVersions.get(activityId) || 0) + 1);
+    const groupRef = doc(db, 'groups', activityId);
+    const patch = { participantUids, updatedAt: serverTimestamp() };
+    if (waitlistUids) patch.waitlistUids = waitlistUids;
+    await firestoreRequest(`groups/${activityId}（退出活動）`, () => updateDoc(groupRef, patch));
+    const previous = this.groupMemberships.get(activityId) || {};
+    this.groupMemberships.set(activityId, { ...previous, participant: false });
+  }
+
+  async cancelGroup(activityId) {
+    this.cancelledGroupIds.add(activityId);
+    const groupRef = doc(db, 'groups', activityId);
+    try {
+      while (true) {
+        const messages = await firestoreRequest(`groups/${activityId}/messages/*（取消活動清理）`, () => getDocs(query(collection(db, 'groups', activityId, 'messages'), limit(450))));
+        if (messages.empty) break;
+        const batch = writeBatch(db);
+        messages.docs.forEach((message) => batch.delete(message.ref));
+        await firestoreRequest(`groups/${activityId}/messages/*（刪除群聊訊息）`, () => batch.commit());
+      }
+      await firestoreRequest(`groups/${activityId}（刪除已取消活動）`, () => deleteDoc(groupRef));
+    } catch (error) {
+      this.cancelledGroupIds.delete(activityId);
+      throw error;
+    }
+    this.groupMemberships.delete(activityId);
+    this.persistedGroupMessages.delete(activityId);
+    if (this.watchedGroupMessageId === activityId) {
+      this.groupMessageUnsubscribe?.();
+      this.groupMessageUnsubscribe = null;
+      this.watchedGroupMessageId = null;
+    }
   }
 
   async loadBlocks() {
@@ -442,6 +482,31 @@ export class FirebaseRepository {
     this.globalUnsubscribes.push(onSnapshot(chats, (snapshot) => {
       this.applyChatSnapshot(snapshot).catch((error) => this.reportOptionalError(error, 'chats/*（聊天資料降級載入）'));
     }, (error) => this.reportOptionalError(error, 'chats/*（聊天即時監聽）')));
+    const groups = collection(db, 'groups');
+    for (const [kind, q] of [
+      ['members', query(groups, where('participantUids', 'array-contains', this.user.uid), limit(100))],
+      ['host', query(groups, where('hostUid', '==', this.user.uid), limit(100))]
+    ]) this.globalUnsubscribes.push(onSnapshot(q, (snapshot) => this.applyMembershipGroupSnapshot(kind, snapshot), (error) => this.reportOptionalError(error, 'groups/*（我的活動即時同步）')));
+  }
+
+  applyMembershipGroupSnapshot(kind, snapshot) {
+    const current = this.groupMembershipSnapshots[kind];
+    const previousIds = this.globalMembershipGroupIds;
+    this.groupMembershipSnapshots[kind] = new Map(snapshot.docs.map((item) => [item.id, item]));
+    const combined = new Map([...this.groupMembershipSnapshots.members, ...this.groupMembershipSnapshots.host]);
+    const nextIds = new Set(combined.keys());
+    const removed = [...previousIds].filter((id) => !nextIds.has(id));
+    const existing = new Map(this.state.activities.filter((activity) => !activity.isMock).map((activity) => [activity.id, activity]));
+    for (const id of removed) existing.delete(id);
+    for (const [id, item] of combined) {
+      const mapped = this.mapGroup(id, item.data());
+      mapped.messages = existing.get(id)?.messages || [];
+      existing.set(id, mapped);
+    }
+    this.globalMembershipGroupIds = nextIds;
+    const mocks = this.state.activities.filter((activity) => activity.isMock);
+    this.state.activities = [...mocks, ...existing.values()];
+    emit();
   }
 
   async applyChatSnapshot(snapshot) {
@@ -513,8 +578,14 @@ export class FirebaseRepository {
       const q = query(collection(db, 'groups'), orderBy('startsAt'), limit(PAGE_SIZE));
       this.viewUnsubscribes.push(onSnapshot(q, (snapshot) => {
         const mocks = this.state.activities.filter((item) => item.isMock);
-        const groups = snapshot.docs.map((item) => this.mapGroup(item.id, item.data()));
-        this.state.activities = [...mocks, ...groups];
+        const existing = new Map(this.state.activities.filter((item) => !item.isMock).map((item) => [item.id, item]));
+        for (const item of snapshot.docs) {
+          const group = this.mapGroup(item.id, item.data());
+          group.messages = existing.get(item.id)?.messages || [];
+          existing.set(item.id, group);
+        }
+        for (const change of snapshot.docChanges()) if (change.type === 'removed' && !this.globalMembershipGroupIds.has(change.doc.id)) existing.delete(change.doc.id);
+        this.state.activities = [...mocks, ...existing.values()];
         emit();
       }, (error) => this.reportOptionalError(error, 'groups/*（活動即時監聽）')));
     }
@@ -575,6 +646,10 @@ export class FirebaseRepository {
     this.groupMessageUnsubscribe = null;
     this.watchedChatId = null;
     this.watchedGroupMessageId = null;
+    this.groupMembershipSnapshots = { members: new Map(), host: new Map() };
+    this.globalMembershipGroupIds = new Set();
+    this.cancelledGroupIds.clear();
+    this.groupMembershipVersions.clear();
   }
 
   save() {
@@ -765,9 +840,11 @@ export class FirebaseRepository {
   async persistGroups() {
     const uid = this.user.uid;
     for (const activity of this.state.activities || []) {
-      if (activity.isMock) continue;
+      if (activity.isMock || this.cancelledGroupIds.has(activity.id)) continue;
+      const membershipVersion = this.groupMembershipVersions.get(activity.id) || 0;
       const groupRef = doc(db, 'groups', activity.id);
       const existing = await firestoreRequest(`groups/${activity.id}（讀取）`, () => getDoc(groupRef));
+      if (this.cancelledGroupIds.has(activity.id) || membershipVersion !== (this.groupMembershipVersions.get(activity.id) || 0)) continue;
       const participantUids = (activity.participants || []).map((item) => item.userId === 'me' ? uid : item.userId).filter(Boolean);
       const waitlistUids = (activity.waitlist || []).map((item) => item.userId === 'me' ? uid : item.userId).filter(Boolean);
       const pendingUids = (activity.joinRequests || []).filter((item) => item.status === 'pending').map((item) => item.userId === 'me' ? uid : item.userId).filter(Boolean);
@@ -806,7 +883,7 @@ export class FirebaseRepository {
         if (removeNotice) patch.availabilityUids = arrayRemove(uid);
         if (Object.keys(patch).length) await firestoreRequest(`groups/${activity.id}（成員狀態更新）`, () => updateDoc(groupRef, { ...patch, updatedAt: serverTimestamp() }));
       }
-      this.groupMemberships.set(activity.id, { participant: participantUids.includes(uid), waitlisted: waitlistUids.includes(uid), pending: pendingUids.includes(uid), availabilityNotice: availabilityUids.includes(uid) });
+      if (membershipVersion === (this.groupMembershipVersions.get(activity.id) || 0)) this.groupMemberships.set(activity.id, { participant: participantUids.includes(uid), waitlisted: waitlistUids.includes(uid), pending: pendingUids.includes(uid), availabilityNotice: availabilityUids.includes(uid) });
       const known = this.persistedGroupMessages.get(activity.id) || new Set();
       for (const message of activity.messages || []) {
         if (message.from !== 'me' || known.has(message.id)) continue;

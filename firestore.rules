@@ -191,11 +191,8 @@ service cloud.firestore {
         && data.participantUids is list && data.participantUids.size() > 0 && data.participantUids.size() <= data.limit
         && data.participantUids.toSet().size() == data.participantUids.size()
         && data.waitlistUids is list && data.waitlistUids.size() <= 300
-        && data.waitlistUids.toSet().size() == data.waitlistUids.size()
         && data.pendingUids is list && data.pendingUids.size() <= 300
-        && data.pendingUids.toSet().size() == data.pendingUids.size()
         && data.availabilityUids is list && data.availabilityUids.size() <= 300
-        && data.availabilityUids.toSet().size() == data.availabilityUids.size()
         && data.status in ['open','cancelled','ended']
         && data.createdAt is timestamp && data.updatedAt is timestamp;
     }
@@ -236,11 +233,8 @@ service cloud.firestore {
         && current.participantUids.size() <= prior.limit
         && current.participantUids.toSet().size() == current.participantUids.size()
         && current.waitlistUids is list && current.waitlistUids.size() <= 300
-        && current.waitlistUids.toSet().size() == current.waitlistUids.size()
         && current.pendingUids is list && current.pendingUids.size() <= 300
-        && current.pendingUids.toSet().size() == current.pendingUids.size()
         && current.availabilityUids is list && current.availabilityUids.size() <= 300
-        && current.availabilityUids.toSet().size() == current.availabilityUids.size()
         && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantUids','updatedAt'])
             && newPeople.difference(oldPeople).hasOnly([uid]) && oldPeople.difference(newPeople).hasOnly([uid])
@@ -295,7 +289,6 @@ service cloud.firestore {
         && current.participantUids.size() <= prior.limit
         && current.participantUids.toSet().size() == current.participantUids.size()
         && current.pendingUids is list && current.pendingUids.size() <= 300
-        && current.pendingUids.toSet().size() == current.pendingUids.size()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantUids','pendingUids','updatedAt'])
         && current.waitlistUids == prior.waitlistUids
         && current.availabilityUids == prior.availabilityUids

@@ -351,6 +351,17 @@ test('activity capacity has no fixed application ceiling; hosts choose the capac
   assert.throws(() => service.joinActivity(activity.id), /名額已滿/);
 });
 
+test('host cancellation immediately removes the activity and group inbox safely falls back to an icon', async () => {
+  verifiedSession();
+  const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  service.createActivity({ title: '取消後應消失', category: '讀書', date: '6/1 14:00', place: '圖書館', limit: 8, description: '', joinMode: '自由加入' });
+  const activity = service.state().activities[0];
+  await service.cancelActivity(activity.id);
+  assert.equal(service.state().activities.some((item) => item.id === activity.id), false);
+  assert.match(appSource, /esc\(activity\.emoji \|\| '🎓'\)/);
+  assert.doesNotMatch(appSource, /<span class="group-avatar">\$\{activity\.emoji\}<\/span>/);
+});
+
 test('profile editor uses categorized single-select MBTI and zodiac fields', () => {
   const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
   const profileEditor = appSource.slice(appSource.indexOf('function renderProfileCardEditor'), appSource.indexOf('function editProfileSection'));

@@ -1,4 +1,4 @@
-import { firebaseMode, firebaseNotice, repository } from '../data/data-access.js?v=direct-message-idempotency-20261216';
+import { firebaseMode, firebaseNotice, repository } from '../data/data-access.js?v=group-cleanup-20261216';
 import { migrateProfileTags } from '../data/profile-tag-migration.js?v=profile-tag-taxonomy-20261215';
 
 const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -394,6 +394,21 @@ export const service = {
     if (!activity || activity.status !== 'open') throw new Error('活動目前無法退出。');
     ensureActivityCollections(activity);
     if (!activity.participants.some((person) => person.userId === userId)) throw new Error('找不到這位活動參加者。');
+    if (firebaseMode && !activity.isMock) {
+      if (userId !== 'me') throw new Error('真人帳號只能退出自己的活動。');
+      const participantUids = activity.participants.map((person) => person.userId === 'me' ? repository.state.session.uid : person.userId).filter((uid) => uid && uid !== repository.state.session.uid);
+      const waitlistUids = activity.waitlist.map((person) => person.userId === 'me' ? repository.state.session.uid : person.userId).filter(Boolean);
+      const promoted = activity.members - 1 < activity.limit ? waitlistUids[0] : null;
+      if (promoted) {
+        participantUids.push(promoted);
+        waitlistUids.shift();
+      }
+      return repository.leaveGroupMember(id, { participantUids, waitlistUids }).then(() => {
+        const result = leaveActivity(activity, userId);
+        repository.save();
+        return activity.availabilityNotice === 'me' ? 'notified' : result;
+      });
+    }
     const result = leaveActivity(activity, userId);
     repository.save();
     return activity.availabilityNotice === 'me' ? 'notified' : result;
@@ -415,7 +430,25 @@ export const service = {
     }
     repository.save();
   },
-  cancelActivity(id) { const activity = repository.state.activities.find((item) => item.id === id); if (!(activity?.hostUserId === 'me' || activity?.host === repository.state.profile.nickname)) throw new Error('只有發起人可取消活動。'); if (activity.status !== 'open') return; activity.status = 'cancelled'; repository.save(); },
+  cancelActivity(id) {
+    const activity = repository.state.activities.find((item) => item.id === id);
+    if (!(activity?.hostUserId === 'me' || activity?.host === repository.state.profile.nickname)) throw new Error('只有發起人可取消活動。');
+    if (activity.status !== 'open') return;
+    const removeLocally = () => {
+      repository.state.activities = repository.state.activities.filter((item) => item.id !== id);
+      repository.save();
+    };
+    if (firebaseMode && !activity.isMock) {
+      const deletion = repository.cancelGroup(id);
+      removeLocally();
+      return deletion.catch((error) => {
+        if (!repository.state.activities.some((item) => item.id === id)) repository.state.activities.unshift(activity);
+        repository.save();
+        throw error;
+      });
+    }
+    removeLocally();
+  },
   createActivity(data) {
     rateLimitAction('activity', 5, 24 * 60 * 60 * 1000);
     const limit = Number(data.limit);
