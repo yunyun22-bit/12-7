@@ -1,4 +1,4 @@
-import { firebaseMode, firebaseNotice, repository } from '../data/data-access.js?v=firebase-users-create-debug-20261215-v3';
+import { firebaseMode, firebaseNotice, repository } from '../data/data-access.js?v=message-reliability-20261216';
 import { migrateProfileTags } from '../data/profile-tag-migration.js?v=profile-tag-taxonomy-20261215';
 
 const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -254,11 +254,12 @@ export const service = {
     reconcileInviteFriendState();
     repository.save();
   },
-  sendMessage(friendId, text) {
+  async sendMessage(friendId, text) {
     rateLimitAction('message', 200, 24 * 60 * 60 * 1000);
     const friend = repository.state.friends.find((item) => item.id === friendId);
     if (!friend) throw new Error('目前無法傳送訊息。');
     const message = { id: makeId('m'), from: 'me', text, time: clock(), sentAt: Date.now() };
+    if (firebaseMode) await repository.sendDirectMessage(friend, message);
     friend.messages.push(message);
     friend.last = text;
     friend.time = message.time;
@@ -275,14 +276,15 @@ export const service = {
     activity.messages.push({ id: makeId('gm'), from: 'me', nickname: repository.state.profile.nickname, avatar: repository.state.profile.avatar, text, time: clock() });
     repository.save();
   },
-  recallMessage(friendId, messageId) {
+  async recallMessage(friendId, messageId) {
     const friend = repository.state.friends.find((item) => item.id === friendId);
     const message = friend?.messages.find((item) => item.id === messageId);
     if (!message || message.from !== 'me') throw new Error('只能收回自己送出的訊息。');
     if (Date.now() - message.sentAt > 5 * 60 * 1000) throw new Error('訊息送出超過 5 分鐘，無法收回。');
-    message.text = '你收回了一則訊息';
+    if (firebaseMode) await repository.recallDirectMessage(friend, message);
+    message.text = '訊息已收回';
     message.recalled = true;
-    if (friend.messages.at(-1)?.id === messageId) friend.last = '你收回了一則訊息';
+    if (friend.messages.at(-1)?.id === messageId) friend.last = '訊息已收回';
     repository.save();
   },
   markRead(friendId) {

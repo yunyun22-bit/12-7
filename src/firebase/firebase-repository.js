@@ -515,7 +515,6 @@ export class FirebaseRepository {
           const fromMe = message.senderUid === this.user.uid;
           return { id: messageDoc.id, from: fromMe ? 'me' : 'them', text: message.recalled ? '訊息已收回' : message.content, recalled: Boolean(message.recalled), sentAt: message.createdAt?.toMillis?.() || Date.now(), time: message.createdAt ? new Date(message.createdAt.toDate?.() || message.createdAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) : '' };
         });
-        this.persistedMessages.set(friend.id, new Set(friend.messages.map((message) => message.id)));
         emit();
       }, (error) => this.reportOptionalError(error, `chats/${friend.id}/messages/*（訊息即時監聽）`));
     }
@@ -702,18 +701,29 @@ export class FirebaseRepository {
       if (!accepted.exists() || accepted.data().status !== 'accepted') return;
       await firestoreRequest(`chats/${friend.id}（同意後建立）`, () => setDoc(chatRef, { participants: [uid, friend.peerUid].sort(), lastMessage: friend.last || '', lastAt: serverTimestamp(), unreadByUid: { [uid]: 0, [friend.peerUid]: 0 } }));
     }
-    const known = this.persistedMessages.get(friend.id) || new Set();
-    for (const message of friend.messages || []) {
-      if (message.from !== 'me' || known.has(message.id)) continue;
-      const messageRef = doc(db, 'chats', friend.id, 'messages', message.id);
-      const batch = writeBatch(db);
-      batch.set(messageRef, { senderUid: uid, content: String(message.text || '').slice(0, 1000), createdAt: serverTimestamp(), recalled: false });
-      batch.update(chatRef, { lastMessage: String(message.text || '').slice(0, 1000), lastAt: serverTimestamp(), [`unreadByUid.${friend.peerUid}`]: increment(1), [`unreadByUid.${uid}`]: 0 });
-      await firestoreRequest(`chats/${friend.id}/messages/${message.id}（傳送訊息）`, () => batch.commit());
-      known.add(message.id);
-    }
-    this.persistedMessages.set(friend.id, known);
     if ((friend.unread || 0) === 0 && chatSnap.exists()) await firestoreRequest(`chats/${friend.id}（讀取未讀狀態更新）`, () => updateDoc(chatRef, { [`unreadByUid.${uid}`]: 0 }));
+  }
+
+  async sendDirectMessage(friend, message) {
+    const uid = this.user.uid;
+    const chatRef = doc(db, 'chats', friend.id);
+    await this.persistChat(friend, uid);
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'chats', friend.id, 'messages', message.id), {
+      senderUid: uid, content: String(message.text || '').slice(0, 1000), createdAt: serverTimestamp(), recalled: false
+    });
+    batch.update(chatRef, {
+      lastMessage: String(message.text || '').slice(0, 1000), lastAt: serverTimestamp(),
+      [`unreadByUid.${friend.peerUid}`]: increment(1), [`unreadByUid.${uid}`]: 0
+    });
+    await firestoreRequest(`chats/${friend.id}/messages/${message.id}（傳送訊息）`, () => batch.commit());
+  }
+
+  async recallDirectMessage(friend, message) {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'chats', friend.id, 'messages', message.id), { content: '訊息已收回', recalled: true });
+    if (friend.messages.at(-1)?.id === message.id) batch.update(doc(db, 'chats', friend.id), { lastMessage: '訊息已收回' });
+    await firestoreRequest(`chats/${friend.id}/messages/${message.id}（收回訊息）`, () => batch.commit());
   }
 
   async persistGroups() {

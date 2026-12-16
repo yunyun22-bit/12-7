@@ -385,6 +385,16 @@ test('two real accounts can invite, accept, create a chat, exchange messages, wi
   bBatch.update(bChatRef, { lastMessage: '你好，A！', lastAt: serverTimestamp(), [`unreadByUid.${aUid}`]: 1, [`unreadByUid.${bUid}`]: 0 });
   await assertSucceeds(bBatch.commit());
   assert.equal((await assertSucceeds(getDocs(collection(bDb, 'chats', inviteId, 'messages')))).size, 2);
+  await assertSucceeds(updateDoc(doc(aDb, 'chats', inviteId, 'messages', 'from-a'), { content: '訊息已收回', recalled: true }));
+  const refreshedHistory = await assertSucceeds(getDocs(collection(bDb, 'chats', inviteId, 'messages')));
+  assert.equal(refreshedHistory.size, 2, 'messages remain available after a fresh read');
+  assert.equal(refreshedHistory.docs.find((message) => message.id === 'from-a').data().recalled, true, 'peer sees sender recall');
+  await assertFails(updateDoc(doc(bDb, 'chats', inviteId, 'messages', 'from-a'), { content: '偽造收回', recalled: true }));
+  const staleMessage = doc(aDb, 'chats', inviteId, 'messages', 'older-than-five-minutes');
+  await assertSucceeds(setDoc(staleMessage, { senderUid: aUid, content: '較早訊息', createdAt: Timestamp.fromDate(new Date(Date.now() - 6 * 60 * 1000)), recalled: false }));
+  await assertFails(updateDoc(staleMessage, { content: '訊息已收回', recalled: true }));
+  const nonFriendMessage = doc(collection(cDb, 'chats', inviteId, 'messages'), 'from-c');
+  await assertFails(setDoc(nonFriendMessage, { senderUid: cUid, content: '未成為好友不可傳送', createdAt: serverTimestamp(), recalled: false }));
 
   const secondInviteId = pairId(aUid, cUid);
   const secondInvite = { ...invitation, toUid: cUid, toNickname: 'C同學', displayNickname: 'A同學' };

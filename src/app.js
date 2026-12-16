@@ -1,4 +1,4 @@
-import { service } from './services/app-service.js?v=explore-rewatch-20261215';
+import { service } from './services/app-service.js?v=message-reliability-20261216';
 import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=nicecu-firebase-prototype-20261215';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
@@ -9,7 +9,7 @@ const dormOptions = [['女14舍','女14舍'],['國際學舍','國際學舍'],['�
 const dormGroups = { '中央宿舍': dormOptions.filter(([value]) => value !== '外宿').map(([value]) => value), '其他住宿': ['外宿'] };
 const app = document.querySelector('#app');
 const toastRoot = document.querySelector('#toast-root');
-const APP_VERSION = '1.1.3';
+const APP_VERSION = '1.1.4';
 const SEARCH_PAGE_SIZE = 24;
 let searchResultsVisible = SEARCH_PAGE_SIZE;
 let loadingSearchMore = false;
@@ -2827,7 +2827,10 @@ async function handleAction(action, target) {
       case 'group-chat': selectedGroupId = id; messageTab = 'groups'; mobileChatOpen = true; service.state().activeView = 'messages'; render(); break;
       case 'back-messages-list': mobileChatOpen = false; render(); break;
       case 'quick-message': document.querySelector('#message-form input[name="message"]').value = target.dataset.value; document.querySelector('#message-form').requestSubmit(); break;
-      case 'recall-message': service.recallMessage(target.dataset.friend, id); toast('訊息已收回'); render(); break;
+      case 'recall-message':
+        target.disabled = true;
+        service.recallMessage(target.dataset.friend, id).then(() => { toast('訊息已收回'); render(); }).catch((error) => toast(error.message || '訊息收回失敗，請稍後重試。', 'error'));
+        break;
       case 'emoji-menu': {
         const panel = target.closest('.chat-panel')?.querySelector('[data-emoji-picker]');
         if (panel) {
@@ -3004,8 +3007,17 @@ document.addEventListener('submit', async (event) => {
   if (form.id === 'message-form') {
     const text = String(new FormData(form).get('message') || '').trim();
     if (!text || !selectedFriendId) return;
-    service.sendMessage(selectedFriendId, text); render();
-    setTimeout(() => { const box = document.querySelector('.chat-messages'); if (box) box.scrollTop = box.scrollHeight; }, 0);
+    const submit = form.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    try {
+      await service.sendMessage(selectedFriendId, text);
+      render();
+      setTimeout(() => { const box = document.querySelector('.chat-messages'); if (box) box.scrollTop = box.scrollHeight; }, 0);
+    } catch (error) {
+      toast(error.message || '訊息傳送失敗，請稍後重試。', 'error');
+    } finally {
+      if (submit.isConnected) submit.disabled = false;
+    }
   }
   if (form.id === 'group-message-form') {
     const text = String(new FormData(form).get('message') || '').trim();

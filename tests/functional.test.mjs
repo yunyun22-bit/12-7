@@ -115,18 +115,18 @@ test('incoming accept creates a friend; decline does not', () => {
   assert.equal(service.state().requests.find((r) => r.id === 'r2').status, 'declined');
 });
 
-test('messages send and recall only within five minutes', () => {
+test('messages send and recall only within five minutes', async () => {
   verifiedSession();
-  const msg = service.sendMessage('f1', '測試訊息');
+  const msg = await service.sendMessage('f1', '測試訊息');
   assert.equal(service.state().friends.find((f) => f.id === 'f1').messages.at(-1).text, '測試訊息');
-  service.recallMessage('f1', msg.id);
+  await service.recallMessage('f1', msg.id);
   assert.equal(service.state().friends.find((f) => f.id === 'f1').messages.at(-1).recalled, true);
   const oldNow = Date.now;
   try {
     Date.now = () => oldNow() + 6 * 60 * 1000;
-    const expired = service.sendMessage('f1', '過期訊息');
+    const expired = await service.sendMessage('f1', '過期訊息');
     Date.now = () => oldNow() + 12 * 60 * 1000;
-    assert.throws(() => service.recallMessage('f1', expired.id), /超過 5 分鐘/);
+    await assert.rejects(service.recallMessage('f1', expired.id), /超過 5 分鐘/);
   } finally { Date.now = oldNow; }
 });
 

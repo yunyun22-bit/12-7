@@ -148,6 +148,7 @@ service cloud.firestore {
       let peerUid = prior.participants[0] == uid ? prior.participants[1] : prior.participants[0];
       let ownUnread = current.unreadByUid.get(uid, -1);
       let peerUnread = current.unreadByUid.get(peerUid, -1);
+      let priorOwnUnread = prior.unreadByUid.get(uid, 0);
       let priorPeerUnread = prior.unreadByUid.get(peerUid, 0);
       return uid in prior.participants
         // Chat shape is checked on create. Keep updates narrow and cheap because
@@ -157,11 +158,15 @@ service cloud.firestore {
         && current.unreadByUid is map
         && current.unreadByUid.keys().hasOnly(prior.participants)
         && current.unreadByUid.keys().hasAll(prior.participants)
-        && ownUnread is int && ownUnread == 0
+        && ownUnread is int
+        && (ownUnread == 0 || (current.lastMessage == '訊息已收回' && ownUnread == priorOwnUnread))
         && peerUnread is int && peerUnread >= 0 && peerUnread <= 1000
         && ((current.lastAt == request.time
               && current.lastMessage is string && current.lastMessage.size() <= 1000
               && peerUnread == priorPeerUnread + 1)
+          || (current.lastMessage == '訊息已收回'
+              && current.lastAt == prior.lastAt
+              && peerUnread == priorPeerUnread)
           || (current.lastMessage == prior.lastMessage
               && current.lastAt == prior.lastAt
               && peerUnread == priorPeerUnread));
@@ -351,6 +356,7 @@ service cloud.firestore {
         allow update: if canUseApp() && resource.data.senderUid == request.auth.uid
           && request.resource.data.senderUid == resource.data.senderUid
           && request.resource.data.createdAt == resource.data.createdAt
+          && request.time < resource.data.createdAt + duration.value(5, 'm')
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['content','recalled'])
           && request.resource.data.content == '訊息已收回'
           && request.resource.data.recalled == true && resource.data.recalled == false;
