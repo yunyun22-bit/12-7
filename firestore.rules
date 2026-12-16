@@ -181,20 +181,13 @@ service cloud.firestore {
     }
     function validGroup(data, id) {
       return data.keys().hasOnly(['title','category','startsAt','endsAt','place','description','limit','joinMode','hostUid','participantUids','waitlistUids','pendingUids','availabilityUids','status','createdAt','updatedAt'])
-        && data.title is string && data.title.size() > 0 && data.title.size() <= 80
-        && data.category is string && data.category.size() <= 24
-        && data.place is string && data.place.size() <= 120
-        && data.description is string && data.description.size() <= 500
-        && data.startsAt is timestamp && data.endsAt is timestamp && data.endsAt > data.startsAt
+        && data.title is string && data.title.size() > 0
+        && data.startsAt is timestamp && data.endsAt is timestamp
         && data.limit is int && data.limit >= 2 && data.limit <= 100
-        && data.joinMode in ['direct','approval'] && data.hostUid is string
-        && data.participantUids is list && data.participantUids.size() > 0 && data.participantUids.size() <= data.limit
-        && data.participantUids.toSet().size() == data.participantUids.size()
-        && data.waitlistUids is list && data.waitlistUids.size() <= 300
-        && data.pendingUids is list && data.pendingUids.size() <= 300
-        && data.availabilityUids is list && data.availabilityUids.size() <= 300
-        && data.status in ['open','cancelled','ended']
-        && data.createdAt is timestamp && data.updatedAt is timestamp;
+        && data.joinMode in ['direct','approval']
+        && data.participantUids == [request.auth.uid]
+        && data.waitlistUids == [] && data.pendingUids == [] && data.availabilityUids == []
+        && data.createdAt == request.time && data.updatedAt == request.time;
     }
     function validGroupMessage(data) {
       return data.keys().hasOnly(['senderUid','content','createdAt'])
@@ -214,7 +207,7 @@ service cloud.firestore {
         && data.joinMode in ['direct','approval']
         && data.status in ['open','cancelled','ended'];
     }
-    function memberTransition(groupId) {
+    function memberTransition() {
       let prior = resource.data;
       let current = request.resource.data;
       let uid = request.auth.uid;
@@ -226,42 +219,40 @@ service cloud.firestore {
       let newPending = current.pendingUids.toSet();
       let oldNotify = prior.availabilityUids.toSet();
       let newNotify = current.availabilityUids.toSet();
-      // Validate only the membership arrays changed by this operation.
       return current.hostUid == prior.hostUid
         && current.createdAt == prior.createdAt && current.updatedAt == request.time
-        && current.participantUids is list && current.participantUids.size() > 0
-        && current.participantUids.size() <= prior.limit
-        && current.participantUids.toSet().size() == current.participantUids.size()
-        && current.waitlistUids is list && current.waitlistUids.size() <= 300
-        && current.pendingUids is list && current.pendingUids.size() <= 300
-        && current.availabilityUids is list && current.availabilityUids.size() <= 300
         && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantUids','updatedAt'])
+            && current.participantUids is list && current.participantUids.size() > 0
+            && current.participantUids.size() <= prior.limit
+            && current.participantUids.toSet().size() == current.participantUids.size()
             && newPeople.difference(oldPeople).hasOnly([uid]) && oldPeople.difference(newPeople).hasOnly([uid])
-            && sameSet(newWait, oldWait) && sameSet(newPending, oldPending) && sameSet(newNotify, oldNotify)
             && ((uid in newPeople && !(uid in oldPeople) && prior.status == 'open' && prior.joinMode == 'direct' && oldPeople.size() < prior.limit && !(uid in oldWait) && !(uid in oldPending))
               || (uid in oldPeople && !(uid in newPeople))))
           || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantUids','waitlistUids','updatedAt'])
+            && current.participantUids is list && current.participantUids.size() > 0
+            && current.participantUids.size() <= prior.limit
+            && current.waitlistUids is list && current.waitlistUids.size() <= 300
+            && current.participantUids.toSet().size() == current.participantUids.size()
             && uid in oldPeople && !(uid in newPeople)
             && oldPeople.difference(newPeople).hasOnly([uid])
-            && sameSet(newPending, oldPending) && sameSet(newNotify, oldNotify)
             && ((oldWait.size() == 0 && newPeople.difference(oldPeople).size() == 0 && sameSet(newWait, oldWait))
               || (oldWait.size() > 0 && prior.status == 'open' && newPeople.difference(oldPeople).hasOnly([prior.waitlistUids[0]])
                 && prior.waitlistUids[0] in newPeople && !(prior.waitlistUids[0] in newWait)
                 && oldWait.difference(newWait).hasOnly([prior.waitlistUids[0]])
                 && newWait.difference(oldWait).size() == 0)))
           || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pendingUids','updatedAt'])
-            && sameSet(newPeople, oldPeople) && sameSet(newWait, oldWait) && sameSet(newNotify, oldNotify)
+            && current.pendingUids is list && current.pendingUids.size() <= 300
             && newPending.difference(oldPending).hasOnly([uid]) && oldPending.difference(newPending).hasOnly([uid])
             && ((uid in newPending && !(uid in oldPending) && prior.status == 'open' && prior.joinMode == 'approval' && oldPeople.size() < prior.limit && !(uid in oldWait) && !(uid in oldPeople))
               || (uid in oldPending && !(uid in newPending))))
           || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['waitlistUids','updatedAt'])
-            && sameSet(newPeople, oldPeople) && sameSet(newPending, oldPending) && sameSet(newNotify, oldNotify)
+            && current.waitlistUids is list && current.waitlistUids.size() <= 300
             && newWait.difference(oldWait).hasOnly([uid]) && oldWait.difference(newWait).hasOnly([uid])
             && ((uid in newWait && !(uid in oldWait) && prior.status == 'open' && oldPeople.size() >= prior.limit && !(uid in oldPending) && !(uid in oldPeople))
               || (uid in oldWait && !(uid in newWait))))
           || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['availabilityUids','updatedAt'])
-            && sameSet(newPeople, oldPeople) && sameSet(newWait, oldWait) && sameSet(newPending, oldPending)
+            && current.availabilityUids is list && current.availabilityUids.size() <= 300
             && newNotify.difference(oldNotify).hasOnly([uid]) && oldNotify.difference(newNotify).hasOnly([uid])
             && ((uid in newNotify && !(uid in oldNotify) && prior.status == 'open' && oldPeople.size() >= prior.limit)
               || (uid in oldNotify && !(uid in newNotify)))))
@@ -389,22 +380,23 @@ service cloud.firestore {
       allow get, list: if canUseApp();
       allow create: if canUseApp() && validGroup(request.resource.data, groupId)
         && request.resource.data.hostUid == request.auth.uid
-        && request.resource.data.participantUids == [request.auth.uid]
-        && request.resource.data.waitlistUids == [] && request.resource.data.pendingUids == [] && request.resource.data.availabilityUids == []
-        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+        && request.resource.data.updatedAt == request.time;
       allow update: if canUseApp()
+        && request.auth.uid == resource.data.hostUid
         && request.resource.data.hostUid == resource.data.hostUid
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedAt == request.time
-        && ((request.auth.uid == resource.data.hostUid
-              && validGroupHostEdit(request.resource.data, resource.data)
-              && request.resource.data.participantUids == resource.data.participantUids
-              && request.resource.data.waitlistUids == resource.data.waitlistUids
-              && request.resource.data.pendingUids == resource.data.pendingUids
-              && request.resource.data.availabilityUids == resource.data.availabilityUids
-              )
-            || (request.auth.uid == resource.data.hostUid && hostDecision(groupId))
-            || (request.auth.uid != resource.data.hostUid && memberTransition(groupId)));
+        && validGroupHostEdit(request.resource.data, resource.data)
+        && request.resource.data.participantUids == resource.data.participantUids
+        && request.resource.data.waitlistUids == resource.data.waitlistUids
+        && request.resource.data.pendingUids == resource.data.pendingUids
+        && request.resource.data.availabilityUids == resource.data.availabilityUids;
+      allow update: if canUseApp()
+        && request.auth.uid == resource.data.hostUid
+        && hostDecision(groupId);
+      allow update: if canUseApp()
+        && request.auth.uid != resource.data.hostUid
+        && memberTransition();
       allow delete: if canUseApp() && resource.data.hostUid == request.auth.uid;
       match /messages/{messageId} {
         function parentGroup() { return get(/databases/$(database)/documents/groups/$(groupId)); }
