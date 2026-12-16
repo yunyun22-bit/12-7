@@ -222,13 +222,24 @@ service cloud.firestore {
       return current.hostUid == prior.hostUid
         && current.createdAt == prior.createdAt && current.updatedAt == request.time
         && (
+          // Put self-exit first: this is a small, common path and should not
+          // evaluate every unrelated join/queue branch before it can succeed.
+          (uid in oldPeople && !(uid in newPeople)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantUids','updatedAt'])
+            && current.participantUids is list && current.participantUids.size() > 0
+            && current.participantUids.size() <= prior.limit
+            && current.participantUids.toSet().size() == current.participantUids.size()
+            && oldPeople.difference(newPeople).hasOnly([uid])
+            && newPeople.difference(oldPeople).size() == 0)
+          ||
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantUids','updatedAt'])
             && current.participantUids is list && current.participantUids.size() > 0
             && current.participantUids.size() <= prior.limit
             && current.participantUids.toSet().size() == current.participantUids.size()
             && newPeople.difference(oldPeople).hasOnly([uid]) && oldPeople.difference(newPeople).hasOnly([uid])
-            && ((uid in newPeople && !(uid in oldPeople) && prior.status == 'open' && prior.joinMode == 'direct' && oldPeople.size() < prior.limit && !(uid in oldWait) && !(uid in oldPending))
-              || (uid in oldPeople && !(uid in newPeople))))
+            && uid in newPeople && !(uid in oldPeople)
+            && prior.status == 'open' && prior.joinMode == 'direct'
+            && oldPeople.size() < prior.limit && !(uid in oldWait) && !(uid in oldPending))
           || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantUids','waitlistUids','updatedAt'])
             && current.participantUids is list && current.participantUids.size() > 0
             && current.participantUids.size() <= prior.limit
