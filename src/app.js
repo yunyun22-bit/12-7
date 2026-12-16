@@ -1,4 +1,4 @@
-import { service } from './services/app-service.js?v=message-reliability-20261216';
+import { service } from './services/app-service.js?v=reviewed-activities-20261216';
 import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=nicecu-firebase-prototype-20261215';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
@@ -9,7 +9,7 @@ const dormOptions = [['女14舍','女14舍'],['國際學舍','國際學舍'],['�
 const dormGroups = { '中央宿舍': dormOptions.filter(([value]) => value !== '外宿').map(([value]) => value), '其他住宿': ['外宿'] };
 const app = document.querySelector('#app');
 const toastRoot = document.querySelector('#toast-root');
-const APP_VERSION = '1.1.4';
+const APP_VERSION = '1.1.5';
 const SEARCH_PAGE_SIZE = 24;
 let searchResultsVisible = SEARCH_PAGE_SIZE;
 let loadingSearchMore = false;
@@ -2817,8 +2817,22 @@ async function handleAction(action, target) {
         } catch (error) { toast(error.message || '空位通知設定失敗', 'error'); }
         break;
       }
-      case 'approve-join': service.respondActivityRequest(target.dataset.activity, id, true); toast('已核准加入申請'); showActivity(target.dataset.activity); break;
-      case 'decline-join': service.respondActivityRequest(target.dataset.activity, id, false); toast('已略過加入申請'); showActivity(target.dataset.activity); break;
+      case 'approve-join': {
+        target.disabled = true;
+        service.respondActivityRequest(target.dataset.activity, id, true)
+          .then(() => { toast('已核准加入申請'); showActivity(target.dataset.activity); })
+          .catch((error) => toast(`${error.firebasePath || `groups/${target.dataset.activity}`}（${error.code || 'unknown'}）${error.message || '無法核准加入申請。'}`, 'error'))
+          .finally(() => { if (target.isConnected) target.disabled = false; });
+        break;
+      }
+      case 'decline-join': {
+        target.disabled = true;
+        service.respondActivityRequest(target.dataset.activity, id, false)
+          .then(() => { toast('已略過加入申請'); showActivity(target.dataset.activity); })
+          .catch((error) => toast(`${error.firebasePath || `groups/${target.dataset.activity}`}（${error.code || 'unknown'}）${error.message || '無法拒絕加入申請。'}`, 'error'))
+          .finally(() => { if (target.isConnected) target.disabled = false; });
+        break;
+      }
       case 'cancel-activity': service.cancelActivity(id); toast('活動已取消'); showActivity(id); break;
       case 'save-activity': toast('已收藏活動（本機模擬）'); break;
       case 'select-friend': selectedFriendId = id; icebreakerRotation = 0; mobileChatOpen = true; service.markRead(id); render(); break;

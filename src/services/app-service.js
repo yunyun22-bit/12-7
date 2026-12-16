@@ -1,4 +1,4 @@
-import { firebaseMode, firebaseNotice, repository } from '../data/data-access.js?v=message-reliability-20261216';
+import { firebaseMode, firebaseNotice, repository } from '../data/data-access.js?v=reviewed-activities-20261216';
 import { migrateProfileTags } from '../data/profile-tag-migration.js?v=profile-tag-taxonomy-20261215';
 
 const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -372,12 +372,13 @@ export const service = {
     repository.save();
     return activity.availabilityNotice === 'me' ? 'notified' : result;
   },
-  respondActivityRequest(activityId, requestId, accept) {
+  async respondActivityRequest(activityId, requestId, accept) {
     const activity = repository.state.activities.find((item) => item.id === activityId);
     const request = activity?.joinRequests?.find((item) => item.id === requestId);
     if (!activity || !request || request.status !== 'pending') return;
     ensureActivityCollections(activity);
     if (accept && activity.members >= activity.limit) throw new Error('活動名額已滿，無法核准。');
+    if (firebaseMode && !activity.isMock) await repository.respondToGroupRequest(activityId, request.userId, accept);
     request.status = accept ? 'accepted' : 'declined';
     if (accept) {
       if (!activity.participants.some((person) => person.userId === request.userId)) {

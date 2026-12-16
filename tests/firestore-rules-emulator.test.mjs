@@ -2,7 +2,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { addDoc, collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { addDoc, arrayRemove, arrayUnion, collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 import * as firestoreSdk from 'firebase/firestore';
 import { initialState } from '../src/data/mock-data.js?v=nicecu-firebase-prototype-20261215';
 import { deleteUserFirestoreData } from '../src/firebase/account-cleanup.js';
@@ -328,6 +328,53 @@ test('first post-login invitation, chat, group and report writes stay within the
   }));
 });
 
+test('two real accounts can approve and reject reviewed activity applications with participant-only group chat', async () => {
+  const aUid = 'review-host-a';
+  const bUid = 'review-applicant-b';
+  const cUid = 'review-applicant-c';
+  const dUid = 'review-nonhost-applicant-d';
+  const account = (uid) => testEnv.authenticatedContext(uid, { email: `${uid}@g.ncu.edu.tw`, email_verified: true }).firestore();
+  const aDb = account(aUid);
+  const bDb = account(bUid);
+  const cDb = account(cUid);
+  const dDb = account(dUid);
+  const groupId = 'reviewed-activity-dual-account';
+  const groupRef = doc(aDb, 'groups', groupId);
+  await assertSucceeds(setDoc(groupRef, {
+    title: '需審核活動', category: '讀書',
+    startsAt: Timestamp.fromDate(new Date('2027-01-01T10:00:00.000Z')),
+    endsAt: Timestamp.fromDate(new Date('2027-01-01T12:00:00.000Z')),
+    place: '圖書館', description: '雙帳號規則測試', limit: 10, joinMode: 'approval', hostUid: aUid,
+    participantUids: [aUid], waitlistUids: [], pendingUids: [], availabilityUids: [],
+    status: 'open', createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+  }));
+
+  const bGroupRef = doc(bDb, 'groups', groupId);
+  await assertSucceeds(updateDoc(bGroupRef, { pendingUids: arrayUnion(bUid), updatedAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(groupRef, {
+    participantUids: arrayUnion(bUid), pendingUids: arrayRemove(bUid), updatedAt: serverTimestamp()
+  }));
+  const approved = (await assertSucceeds(getDoc(bGroupRef))).data();
+  assert.deepEqual(new Set(approved.participantUids), new Set([aUid, bUid]));
+  assert.deepEqual(approved.pendingUids, []);
+  const bMessages = collection(bDb, 'groups', groupId, 'messages');
+  await assertSucceeds(getDocs(bMessages));
+  await assertSucceeds(setDoc(doc(bMessages, 'from-b'), {
+    senderUid: bUid, content: '已進入群聊', createdAt: serverTimestamp()
+  }));
+  assert.equal((await assertSucceeds(getDocs(collection(aDb, 'groups', groupId, 'messages')))).size, 1);
+
+  await assertSucceeds(updateDoc(doc(cDb, 'groups', groupId), { pendingUids: arrayUnion(cUid), updatedAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(groupRef, { pendingUids: arrayRemove(cUid), updatedAt: serverTimestamp() }));
+  assert.ok(!(await assertSucceeds(getDoc(doc(cDb, 'groups', groupId)))).data().participantUids.includes(cUid));
+
+  await assertSucceeds(updateDoc(doc(dDb, 'groups', groupId), { pendingUids: arrayUnion(dUid), updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(bDb, 'groups', groupId), {
+    participantUids: arrayUnion(dUid), pendingUids: arrayRemove(dUid), updatedAt: serverTimestamp()
+  }));
+  await assertSucceeds(updateDoc(groupRef, { pendingUids: arrayRemove(dUid), updatedAt: serverTimestamp() }));
+});
+
 test('two real accounts can invite, accept, create a chat, exchange messages, withdraw, and enforce blocks', async () => {
   const aUid = 'two-account-a';
   const bUid = 'two-account-b';
@@ -373,20 +420,34 @@ test('two real accounts can invite, accept, create a chat, exchange messages, wi
   assert.equal((await assertSucceeds(getDoc(doc(aDb, 'friendProfiles', bUid)))).exists(), true);
 
   const chatRef = doc(aDb, 'chats', inviteId);
+  const bMessagesQuery = query(collection(bDb, 'chats', inviteId, 'messages'), orderBy('createdAt'), limitToLast(100));
+  let stopBMessages;
+  const bLiveReceive = new Promise((resolve, reject) => {
+    stopBMessages = onSnapshot(bMessagesQuery, (snapshot) => {
+      if (snapshot.size > 0) {
+        stopBMessages();
+        resolve(snapshot);
+      }
+    }, reject);
+  });
   const aMessage = doc(collection(aDb, 'chats', inviteId, 'messages'), 'from-a');
   const aBatch = writeBatch(aDb);
   aBatch.set(aMessage, { senderUid: aUid, content: '你好，B！', createdAt: serverTimestamp(), recalled: false });
   aBatch.update(chatRef, { lastMessage: '你好，B！', lastAt: serverTimestamp(), [`unreadByUid.${bUid}`]: 1, [`unreadByUid.${aUid}`]: 0 });
   await assertSucceeds(aBatch.commit());
+  const liveMessagesForB = await bLiveReceive;
+  assert.equal(liveMessagesForB.docs[0].data().content, '你好，B！', 'B receives A message through the ordered live query');
   const bChatRef = doc(bDb, 'chats', inviteId);
   const bMessage = doc(collection(bDb, 'chats', inviteId, 'messages'), 'from-b');
   const bBatch = writeBatch(bDb);
   bBatch.set(bMessage, { senderUid: bUid, content: '你好，A！', createdAt: serverTimestamp(), recalled: false });
   bBatch.update(bChatRef, { lastMessage: '你好，A！', lastAt: serverTimestamp(), [`unreadByUid.${aUid}`]: 1, [`unreadByUid.${bUid}`]: 0 });
   await assertSucceeds(bBatch.commit());
-  assert.equal((await assertSucceeds(getDocs(collection(bDb, 'chats', inviteId, 'messages')))).size, 2);
+  const bConversationAfterReply = await assertSucceeds(getDocs(bMessagesQuery));
+  assert.equal(bConversationAfterReply.size, 2, 'B conversation is nonempty and uses the same orderBy query as the client');
+  assert.deepEqual(bConversationAfterReply.docs.map((message) => message.data().content), ['你好，B！', '你好，A！']);
   await assertSucceeds(updateDoc(doc(aDb, 'chats', inviteId, 'messages', 'from-a'), { content: '訊息已收回', recalled: true }));
-  const refreshedHistory = await assertSucceeds(getDocs(collection(bDb, 'chats', inviteId, 'messages')));
+  const refreshedHistory = await assertSucceeds(getDocs(bMessagesQuery));
   assert.equal(refreshedHistory.size, 2, 'messages remain available after a fresh read');
   assert.equal(refreshedHistory.docs.find((message) => message.id === 'from-a').data().recalled, true, 'peer sees sender recall');
   await assertFails(updateDoc(doc(bDb, 'chats', inviteId, 'messages', 'from-a'), { content: '偽造收回', recalled: true }));

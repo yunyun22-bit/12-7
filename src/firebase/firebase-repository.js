@@ -176,7 +176,12 @@ export class FirebaseRepository {
       initializationStep = 'publicProfiles/*（探索查詢）';
       await this.loadCandidatePage(true);
       initializationStep = 'groups/*（活動查詢）';
-      await this.loadGroupPage(true);
+      try {
+        await this.loadGroupPage(true);
+      } catch (error) {
+        this.state.activities = this.state.activities.filter((activity) => activity.isMock);
+        this.reportOptionalError(error, error?.firebasePath || 'groups/*（活動查詢）');
+      }
       initializationStep = `blocks/${user.uid}（讀取）`;
       await this.loadBlocks();
       initializationStep = 'invitations/*（送出／收到邀請查詢）';
@@ -317,7 +322,19 @@ export class FirebaseRepository {
 
   loadMoreGroups() {
     if (!this.hasMoreGroups || this.loadingGroups) return Promise.resolve(false);
-    return this.loadGroupPage(false).then(() => { emit(); return true; }).catch((error) => { this.reportError(error); return false; });
+    return this.loadGroupPage(false).then(() => { emit(); return true; }).catch((error) => { this.reportOptionalError(error, error?.firebasePath || 'groups/*（載入更多活動）'); return false; });
+  }
+
+  async respondToGroupRequest(activityId, applicantUid, accept) {
+    const path = `groups/${activityId}（${accept ? '同意加入申請' : '拒絕加入申請'}）`;
+    const patch = { pendingUids: arrayRemove(applicantUid), updatedAt: serverTimestamp() };
+    if (accept) patch.participantUids = arrayUnion(applicantUid);
+    try {
+      await firestoreRequest(path, () => updateDoc(doc(db, 'groups', activityId), patch));
+    } catch (error) {
+      this.reportOptionalError(error, error?.firebasePath || path);
+      throw error;
+    }
   }
 
   mapGroup(id, data) {
@@ -442,14 +459,15 @@ export class FirebaseRepository {
       }
       if (privatePeer?.exists()) peer = { ...(peer || {}), ...privatePeer.data(), id: peerUid, uid: peerUid, isMock: false };
       if (peer && !this.state.candidates.some((person) => person.id === peerUid)) this.state.candidates.push({ ...migrateProfileTags(peer), id: peerUid, uid: peerUid, lastActiveAt: toIso(peer.lastActiveAt) });
-      const friend = {
+      const friend = this.state.friends.find((item) => !item.isMock && item.id === chatDoc.id) || { messages: [] };
+      Object.assign(friend, {
         id: chatDoc.id, chatId: chatDoc.id, peerUid, personId: peerUid,
         nickname: peer?.nickname || data.participantNames?.[peerUid] || '同學',
         avatar: peer?.avatar || 'cat', avatarBg: peer?.avatarBg || '#CBE4F6',
         major: peer?.major || '', year: peer?.year || '', last: data.lastMessage || '你們已成為好友，可以打聲招呼。',
         time: data.lastAt ? new Date(data.lastAt.toDate?.() || data.lastAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) : '',
-        unread: Number(data.unreadByUid?.[this.user.uid]) || 0, messages: [], isMock: false
-      };
+        unread: Number(data.unreadByUid?.[this.user.uid]) || 0, messages: friend.messages || [], isMock: false
+      });
       return friend;
     }));
     const mocks = this.state.friends.filter((friend) => friend.isMock);
@@ -498,7 +516,7 @@ export class FirebaseRepository {
         const groups = snapshot.docs.map((item) => this.mapGroup(item.id, item.data()));
         this.state.activities = [...mocks, ...groups];
         emit();
-      }, (error) => this.reportError(error, 'groups/*（活動即時監聽）')));
+      }, (error) => this.reportOptionalError(error, 'groups/*（活動即時監聽）')));
     }
     const friend = this.state.friends.find((item) => item.id === selectedFriendId && !item.isMock);
     if (view !== 'messages' || !friend) {
@@ -508,7 +526,8 @@ export class FirebaseRepository {
     } else if (this.watchedChatId !== friend.id) {
       this.chatUnsubscribe?.();
       this.watchedChatId = friend.id;
-      const q = query(collection(db, 'chats', friend.id, 'messages'), orderBy('createdAt'), limitToLast(100));
+      const chatId = friend.chatId || friend.id;
+      const q = query(collection(db, 'chats', chatId, 'messages'), orderBy('createdAt'), limitToLast(100));
       this.chatUnsubscribe = onSnapshot(q, (snapshot) => {
         friend.messages = snapshot.docs.map((messageDoc) => {
           const message = messageDoc.data();
@@ -516,7 +535,7 @@ export class FirebaseRepository {
           return { id: messageDoc.id, from: fromMe ? 'me' : 'them', text: message.recalled ? '訊息已收回' : message.content, recalled: Boolean(message.recalled), sentAt: message.createdAt?.toMillis?.() || Date.now(), time: message.createdAt ? new Date(message.createdAt.toDate?.() || message.createdAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) : '' };
         });
         emit();
-      }, (error) => this.reportOptionalError(error, `chats/${friend.id}/messages/*（訊息即時監聽）`));
+      }, (error) => this.reportOptionalError(error, `chats/${chatId}/messages/*（訊息即時監聽）`));
     }
     const activity = this.state.activities.find((item) => item.id === selectedGroupId && !item.isMock);
     if (view !== 'messages' || !activity) {
@@ -535,7 +554,7 @@ export class FirebaseRepository {
         });
         this.persistedGroupMessages.set(activity.id, new Set(activity.messages.map((message) => message.id)));
         emit();
-      }, (error) => this.reportError(error, `groups/${activity.id}/messages/*（群組訊息即時監聽）`));
+      }, (error) => this.reportOptionalError(error, `groups/${activity.id}/messages/*（群組訊息即時監聽）`));
     }
   }
 
@@ -611,7 +630,11 @@ export class FirebaseRepository {
     await firestoreRequest(`blocks/${uid}（建立／更新）`, () => setDoc(doc(db, 'blocks', uid), buildBlocksDocument({ uid, blockedUids: this.state.blocked || [], updatedAt: serverTimestamp(), limit: LIST_MAX }), { merge: true }));
     await this.persistInvitations();
     await this.persistChats();
-    await this.persistGroups();
+    try {
+      await this.persistGroups();
+    } catch (error) {
+      this.reportOptionalError(error, error?.firebasePath || 'groups/*（活動同步）');
+    }
   }
 
   invitationPayload(invite, fromUid, toUid, status) {

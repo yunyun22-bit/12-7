@@ -216,7 +216,8 @@ service cloud.firestore {
       let newPending = current.pendingUids.toSet();
       let oldNotify = prior.availabilityUids.toSet();
       let newNotify = current.availabilityUids.toSet();
-      return validGroup(current, groupId) && current.hostUid == prior.hostUid
+      // The parent update rule validates the full document once.
+      return current.hostUid == prior.hostUid
         && current.createdAt == prior.createdAt && current.updatedAt == request.time
         && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantUids','updatedAt'])
@@ -264,13 +265,14 @@ service cloud.firestore {
       let newPending = current.pendingUids.toSet();
       let addedPeople = newPeople.difference(oldPeople);
       let removedPending = oldPending.difference(newPending);
-      return validGroup(current, groupId) && current.hostUid == prior.hostUid
+      // validGroup is already checked by the parent update rule. Avoid running
+      // the full group schema walk twice during each host decision.
+      return current.hostUid == prior.hostUid
         && current.createdAt == prior.createdAt && current.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantUids','pendingUids','updatedAt'])
         && current.waitlistUids == prior.waitlistUids
         && current.availabilityUids == prior.availabilityUids
-        && addedPeople.size() <= 1 && removedPending.size() <= 1
-        && (addedPeople.size() == 1 || removedPending.size() == 1)
+        && addedPeople.size() <= 1 && removedPending.size() == 1
         && (addedPeople.size() == 0 || sameSet(addedPeople, removedPending))
         && oldPeople.difference(newPeople).size() == 0
         && newPeople.size() <= prior.limit
