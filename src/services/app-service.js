@@ -1,4 +1,4 @@
-import { firebaseMode, firebaseNotice, repository } from '../data/data-access.js?v=reviewed-activities-20261216';
+import { firebaseMode, firebaseNotice, repository } from '../data/data-access.js?v=direct-message-idempotency-20261216';
 import { migrateProfileTags } from '../data/profile-tag-migration.js?v=profile-tag-taxonomy-20261215';
 
 const makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -258,13 +258,39 @@ export const service = {
     rateLimitAction('message', 200, 24 * 60 * 60 * 1000);
     const friend = repository.state.friends.find((item) => item.id === friendId);
     if (!friend) throw new Error('目前無法傳送訊息。');
-    const message = { id: makeId('m'), from: 'me', text, time: clock(), sentAt: Date.now() };
-    if (firebaseMode) await repository.sendDirectMessage(friend, message);
+    friend.messages ||= [];
+    const message = { id: makeId('m'), clientMessageId: makeId('cm'), from: 'me', text, time: clock(), sentAt: Date.now(), status: firebaseMode ? 'sending' : 'sent' };
     friend.messages.push(message);
     friend.last = text;
     friend.time = message.time;
     repository.save();
+    try {
+      if (firebaseMode) await repository.sendDirectMessage(friend, message);
+      message.status = 'sent';
+      repository.save();
+    } catch (error) {
+      message.status = 'failed';
+      repository.save();
+      throw error;
+    }
     return message;
+  },
+  async retryMessage(friendId, messageId) {
+    const friend = repository.state.friends.find((item) => item.id === friendId);
+    const message = friend?.messages.find((item) => item.id === messageId && item.from === 'me' && item.status === 'failed');
+    if (!friend || !message) throw new Error('找不到可重送的訊息。');
+    message.status = 'sending';
+    repository.save();
+    try {
+      if (firebaseMode) await repository.sendDirectMessage(friend, message);
+      message.status = 'sent';
+      repository.save();
+      return message;
+    } catch (error) {
+      message.status = 'failed';
+      repository.save();
+      throw error;
+    }
   },
   sendGroupMessage(activityId, text) {
     rateLimitAction('group-message', 200, 24 * 60 * 60 * 1000);

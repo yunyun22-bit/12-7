@@ -432,11 +432,15 @@ test('two real accounts can invite, accept, create a chat, exchange messages, wi
   });
   const aMessage = doc(collection(aDb, 'chats', inviteId, 'messages'), 'from-a');
   const aBatch = writeBatch(aDb);
-  aBatch.set(aMessage, { senderUid: aUid, content: '你好，B！', createdAt: serverTimestamp(), recalled: false });
+  aBatch.set(aMessage, { senderUid: aUid, clientMessageId: 'client-from-a-1', content: '你好，B！', createdAt: serverTimestamp(), recalled: false });
   aBatch.update(chatRef, { lastMessage: '你好，B！', lastAt: serverTimestamp(), [`unreadByUid.${bUid}`]: 1, [`unreadByUid.${aUid}`]: 0 });
   await assertSucceeds(aBatch.commit());
   const liveMessagesForB = await bLiveReceive;
   assert.equal(liveMessagesForB.docs[0].data().content, '你好，B！', 'B receives A message through the ordered live query');
+  assert.equal(liveMessagesForB.size, 1, 'A double-click results in one persisted message document');
+  assert.equal((await assertSucceeds(getDoc(aMessage))).data().clientMessageId, 'client-from-a-1', 'refresh can reconcile the optimistic message by its client id');
+  await assertFails(setDoc(aMessage, { senderUid: aUid, clientMessageId: 'client-from-a-1', content: '你好，B！', createdAt: serverTimestamp(), recalled: false }));
+  assert.equal((await assertSucceeds(getDocs(bMessagesQuery))).size, 1, 'repeating the same client write cannot create a second message');
   const bChatRef = doc(bDb, 'chats', inviteId);
   const bMessage = doc(collection(bDb, 'chats', inviteId, 'messages'), 'from-b');
   const bBatch = writeBatch(bDb);

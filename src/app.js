@@ -1,4 +1,4 @@
-import { service } from './services/app-service.js?v=reviewed-activities-20261216';
+import { service } from './services/app-service.js?v=direct-message-idempotency-20261216';
 import { themes, avatarOptions, avatarBackgrounds } from './data/mock-data.js?v=nicecu-firebase-prototype-20261215';
 import { majorGroups, clubGroups } from './data/campus-options.js';
 import { courseCatalog, courseCatalogIsLive, courseCatalogUpdatedAt, loadCourseCatalog } from './data/course-catalog.js';
@@ -9,7 +9,7 @@ const dormOptions = [['女14舍','女14舍'],['國際學舍','國際學舍'],['�
 const dormGroups = { '中央宿舍': dormOptions.filter(([value]) => value !== '外宿').map(([value]) => value), '其他住宿': ['外宿'] };
 const app = document.querySelector('#app');
 const toastRoot = document.querySelector('#toast-root');
-const APP_VERSION = '1.1.5';
+const APP_VERSION = '1.1.6';
 const SEARCH_PAGE_SIZE = 24;
 let searchResultsVisible = SEARCH_PAGE_SIZE;
 let loadingSearchMore = false;
@@ -32,6 +32,7 @@ let activityFilter = '全部';
 let activityOnlyOpenSpots = false;
 let activityOnlyMyFreeTime = false;
 let activityExpiryTimer = null;
+const sendingFriendMessages = new Set();
 let messageTab = 'friends';
 let mobileChatOpen = false;
 let selectedGroupId = null;
@@ -1583,9 +1584,9 @@ function renderMessages() {
     const displayName = personDisplayName(person);
     return `<div class="inbox-item-wrap"><button class="inbox-item ${selectedFriendId === friend.id ? 'chosen' : ''}" data-action="select-friend" data-id="${friend.id}">${avatar(person.avatar || friend.avatar, '', person.avatarBg || friend.avatarBg)}<span class="inbox-copy"><strong>${esc(displayName)}</strong><small>${esc(friend.last || '你們已成為好友，打聲招呼吧！')}</small></span><span class="inbox-time">${esc(friend.time)}${friend.unread ? `<i>${friend.unread}</i>` : ''}</span></button><button class="friend-row-options" data-action="friend-options" data-id="${friend.id}" aria-label="管理 ${esc(displayName)}" title="好友管理">···</button></div>`;
   }).join('') : '<div class="empty-state"><span class="empty-state-icon" aria-hidden="true">✉</span><strong>目前沒有訊息</strong><p>去探索看看，認識新朋友後就能開始聊天。</p><button class="btn primary small" data-nav="explore">去探索看看</button></div>';
-  const chatMessages = selected?.messages.map((message) => `<div class="message-row ${message.from === 'me' ? 'mine' : ''}">${message.from !== 'me' ? avatar(selected.avatar, 'tiny-avatar') : ''}<div class="message-content"><div class="bubble ${message.recalled ? 'recalled' : ''}">${esc(message.text)}</div><div class="message-meta">${esc(message.time)} ${message.recalled ? '' : message.from === 'me' && Date.now() - (message.sentAt || 0) <= 5 * 60 * 1000 ? '<button data-action="recall-message" data-friend="' + selected.id + '" data-id="' + message.id + '" title="送出五分鐘內可收回">收回</button>' : ''}</div></div></div>`).join('') || '';
+  const chatMessages = selected?.messages.map((message) => `<div class="message-row ${message.from === 'me' ? 'mine' : ''}">${message.from !== 'me' ? avatar(selected.avatar, 'tiny-avatar') : ''}<div class="message-content"><div class="bubble ${message.recalled ? 'recalled' : ''}">${esc(message.text)}</div><div class="message-meta">${message.status === 'sending' ? '傳送中…' : ''} ${message.status === 'failed' ? '<span class="message-send-error">傳送失敗</span> <button type="button" data-action="retry-message" data-friend="' + selected.id + '" data-id="' + message.id + '">重送</button>' : ''} ${esc(message.time)} ${message.recalled ? '' : message.from === 'me' && Date.now() - (message.sentAt || 0) <= 5 * 60 * 1000 ? '<button data-action="recall-message" data-friend="' + selected.id + '" data-id="' + message.id + '" title="送出五分鐘內可收回">收回</button>' : ''}</div></div></div>`).join('') || '';
   const selectedPerson = selected ? resolveFriendPerson(selected, s) : null;
-  const friendsChat = selected ? `<section class="chat-panel"><div class="chat-head"><button class="mobile-chat-back" data-action="back-messages-list" aria-label="返回訊息列表">‹</button><span><strong>${esc(personDisplayName(selectedPerson))}</strong><small>好友・匿名名片</small></span><button class="icon-button" data-action="chat-options" data-id="${selected.id}">···</button></div>${renderIcebreaker(selectedPerson)}<div class="chat-messages">${chatMessages || '<div class="chat-empty">打聲招呼，開始認識新朋友吧！<div class="suggested-greeting"><button class="pill" data-action="quick-message" data-value="嗨！很開心認識你！">嗨，很開心認識你</button><button class="pill" data-action="quick-message" data-value="你最近在忙什麼課程呢？">聊聊最近的課程</button></div></div>'}</div>${renderEmojiPicker()}<form id="message-form" class="composer"><input name="message" autocomplete="off" placeholder="輸入訊息…" maxlength="1000" aria-label="輸入訊息"><button type="button" class="composer-emoji" data-action="emoji-menu" aria-label="選擇表情" aria-expanded="false">☺</button><button class="send-button" type="submit" aria-label="傳送訊息">➤</button></form><p class="chat-footnote">訊息僅限好友間文字與 Emoji；送出後 5 分鐘內可收回。</p></section>` : '<section class="chat-panel"><div class="empty-state"><span class="empty-state-icon" aria-hidden="true">♡</span><strong>還沒有訊息</strong><p>前往探索送出邀請，成為好友後就能聊天。</p><button class="btn primary small" data-nav="explore">前往探索</button></div></section>';
+  const friendsChat = selected ? `<section class="chat-panel"><div class="chat-head"><button class="mobile-chat-back" data-action="back-messages-list" aria-label="返回訊息列表">‹</button><span><strong>${esc(personDisplayName(selectedPerson))}</strong><small>好友・匿名名片</small></span><button class="icon-button" data-action="chat-options" data-id="${selected.id}">···</button></div>${renderIcebreaker(selectedPerson)}<div class="chat-messages">${chatMessages || '<div class="chat-empty">打聲招呼，開始認識新朋友吧！<div class="suggested-greeting"><button class="pill" data-action="quick-message" data-value="嗨！很開心認識你！">嗨，很開心認識你</button><button class="pill" data-action="quick-message" data-value="你最近在忙什麼課程呢？">聊聊最近的課程</button></div></div>'}</div>${renderEmojiPicker()}<form id="message-form" class="composer"><input name="message" autocomplete="off" placeholder="輸入訊息…" maxlength="1000" aria-label="輸入訊息" ${sendingFriendMessages.has(selected.id) ? 'disabled' : ''}><button type="button" class="composer-emoji" data-action="emoji-menu" aria-label="選擇表情" aria-expanded="false" ${sendingFriendMessages.has(selected.id) ? 'disabled' : ''}>☺</button><button class="send-button" type="submit" aria-label="傳送訊息" ${sendingFriendMessages.has(selected.id) ? 'disabled' : ''}>➤</button></form><p class="chat-footnote">訊息僅限好友間文字與 Emoji；送出後 5 分鐘內可收回。</p></section>` : '<section class="chat-panel"><div class="empty-state"><span class="empty-state-icon" aria-hidden="true">♡</span><strong>還沒有訊息</strong><p>前往探索送出邀請，成為好友後就能聊天。</p><button class="btn primary small" data-nav="explore">前往探索</button></div></section>';
   return `<div class="messages-layout ${mobileChatOpen ? 'mobile-conversation-open' : 'mobile-inbox-only'}"><aside class="inbox-panel">${inboxHeader}<div class="inbox-list">${friendItems}</div></aside>${friendsChat}</div>`;
 }
 function avatarEditor(compact = false) {
@@ -2841,6 +2842,12 @@ async function handleAction(action, target) {
       case 'group-chat': selectedGroupId = id; messageTab = 'groups'; mobileChatOpen = true; service.state().activeView = 'messages'; render(); break;
       case 'back-messages-list': mobileChatOpen = false; render(); break;
       case 'quick-message': document.querySelector('#message-form input[name="message"]').value = target.dataset.value; document.querySelector('#message-form').requestSubmit(); break;
+      case 'retry-message': {
+        const friendId = target.dataset.friend;
+        target.disabled = true;
+        service.retryMessage(friendId, id).then(() => toast('訊息已送出')).catch((error) => toast(error.message || '訊息重送失敗。', 'error')).finally(() => { if (target.isConnected) target.disabled = false; });
+        break;
+      }
       case 'recall-message':
         target.disabled = true;
         service.recallMessage(target.dataset.friend, id).then(() => { toast('訊息已收回'); render(); }).catch((error) => toast(error.message || '訊息收回失敗，請稍後重試。', 'error')).finally(() => { if (target.isConnected) target.disabled = false; });
@@ -3019,18 +3026,24 @@ document.addEventListener('submit', async (event) => {
     render();
   }
   if (form.id === 'message-form') {
+    event.preventDefault();
     const text = String(new FormData(form).get('message') || '').trim();
     if (!text || !selectedFriendId) return;
+    const friendId = selectedFriendId;
+    if (sendingFriendMessages.has(friendId)) return;
+    sendingFriendMessages.add(friendId);
     const submit = form.querySelector('button[type="submit"]');
     submit.disabled = true;
+    form.querySelector('input[name="message"]').disabled = true;
     try {
-      await service.sendMessage(selectedFriendId, text);
-      render();
+      await service.sendMessage(friendId, text);
+      if (document.querySelector('#message-form') === form) form.reset();
       setTimeout(() => { const box = document.querySelector('.chat-messages'); if (box) box.scrollTop = box.scrollHeight; }, 0);
     } catch (error) {
       toast(error.message || '訊息傳送失敗，請稍後重試。', 'error');
     } finally {
-      if (submit.isConnected) submit.disabled = false;
+      sendingFriendMessages.delete(friendId);
+      if (service.state().activeView === 'messages' && selectedFriendId === friendId) render();
     }
   }
   if (form.id === 'group-message-form') {

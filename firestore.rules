@@ -172,8 +172,9 @@ service cloud.firestore {
               && peerUnread == priorPeerUnread));
     }
     function validMessage(data) {
-      return data.keys().hasOnly(['senderUid','content','createdAt','recalled'])
+      return data.keys().hasOnly(['senderUid','clientMessageId','content','createdAt','recalled'])
         && data.senderUid == request.auth.uid
+        && (!('clientMessageId' in data) || (data.clientMessageId is string && data.clientMessageId.size() <= 128))
         && data.content is string && data.content.size() <= 1000
         && data.createdAt is timestamp && data.createdAt <= request.time
         && data.recalled is bool && data.recalled == false;

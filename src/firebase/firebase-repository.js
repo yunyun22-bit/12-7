@@ -529,11 +529,17 @@ export class FirebaseRepository {
       const chatId = friend.chatId || friend.id;
       const q = query(collection(db, 'chats', chatId, 'messages'), orderBy('createdAt'), limitToLast(100));
       this.chatUnsubscribe = onSnapshot(q, (snapshot) => {
-        friend.messages = snapshot.docs.map((messageDoc) => {
+        const persisted = snapshot.docs.map((messageDoc) => {
           const message = messageDoc.data();
           const fromMe = message.senderUid === this.user.uid;
-          return { id: messageDoc.id, from: fromMe ? 'me' : 'them', text: message.recalled ? '訊息已收回' : message.content, recalled: Boolean(message.recalled), sentAt: message.createdAt?.toMillis?.() || Date.now(), time: message.createdAt ? new Date(message.createdAt.toDate?.() || message.createdAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) : '' };
+          return { id: messageDoc.id, clientMessageId: message.clientMessageId || messageDoc.id, from: fromMe ? 'me' : 'them', text: message.recalled ? '訊息已收回' : message.content, recalled: Boolean(message.recalled), sentAt: message.createdAt?.toMillis?.() || Date.now(), time: message.createdAt ? new Date(message.createdAt.toDate?.() || message.createdAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) : '', status: 'sent' };
         });
+        const serverIds = new Set(persisted.map((message) => message.id));
+        const clientIds = new Set(persisted.map((message) => message.clientMessageId));
+        const pending = (friend.messages || []).filter((message) => message.from === 'me'
+          && !serverIds.has(message.id) && !clientIds.has(message.clientMessageId)
+          && (message.status === 'sending' || message.status === 'failed'));
+        friend.messages = [...persisted, ...pending].sort((a, b) => a.sentAt - b.sentAt);
         emit();
       }, (error) => this.reportOptionalError(error, `chats/${chatId}/messages/*（訊息即時監聽）`));
     }
@@ -730,10 +736,17 @@ export class FirebaseRepository {
   async sendDirectMessage(friend, message) {
     const uid = this.user.uid;
     const chatRef = doc(db, 'chats', friend.id);
+    const messageRef = doc(db, 'chats', friend.id, 'messages', message.id);
+    const existing = await firestoreRequest(`chats/${friend.id}/messages/${message.id}（確認重送）`, () => getDoc(messageRef));
+    if (existing.exists()) {
+      const data = existing.data();
+      if (data.senderUid === uid && (data.clientMessageId || data.id) === (message.clientMessageId || message.id) && data.content === String(message.text || '').slice(0, 1000)) return;
+      throw Object.assign(new Error('訊息識別碼已存在但內容不符，為避免重複送出已停止重送。'), { code: 'app/message-id-conflict', firebasePath: `chats/${friend.id}/messages/${message.id}` });
+    }
     await this.persistChat(friend, uid);
     const batch = writeBatch(db);
-    batch.set(doc(db, 'chats', friend.id, 'messages', message.id), {
-      senderUid: uid, content: String(message.text || '').slice(0, 1000), createdAt: serverTimestamp(), recalled: false
+    batch.set(messageRef, {
+      senderUid: uid, clientMessageId: message.clientMessageId || message.id, content: String(message.text || '').slice(0, 1000), createdAt: serverTimestamp(), recalled: false
     });
     batch.update(chatRef, {
       lastMessage: String(message.text || '').slice(0, 1000), lastAt: serverTimestamp(),

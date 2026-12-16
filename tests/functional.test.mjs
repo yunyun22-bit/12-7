@@ -130,6 +130,18 @@ test('messages send and recall only within five minutes', async () => {
   } finally { Date.now = oldNow; }
 });
 
+test('direct message sender guards duplicate submit and exposes same-id retry flow', () => {
+  const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  const serviceSource = readFileSync(new URL('../src/services/app-service.js', import.meta.url), 'utf8');
+  const repositorySource = readFileSync(new URL('../src/firebase/firebase-repository.js', import.meta.url), 'utf8');
+  assert.match(appSource, /sendingFriendMessages\.has\(friendId\)[\s\S]*?sendingFriendMessages\.add\(friendId\)/);
+  assert.match(appSource, /data-action="retry-message"/);
+  assert.match(serviceSource, /status: firebaseMode \? 'sending' : 'sent'/);
+  assert.match(serviceSource, /retryMessage\(friendId, messageId\)/);
+  assert.match(repositorySource, /clientMessageId: message\.clientMessageId \|\| message\.id/);
+  assert.match(repositorySource, /確認重送/);
+});
+
 test('profile privacy and theme update in the mock repository without local persistence', () => {
   verifiedSession();
   service.updateProfile({ nickname: '測試小熊', avatar: 'bear', avatarBg: '#F7C6DF' });
