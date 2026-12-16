@@ -2829,7 +2829,7 @@ async function handleAction(action, target) {
       case 'quick-message': document.querySelector('#message-form input[name="message"]').value = target.dataset.value; document.querySelector('#message-form').requestSubmit(); break;
       case 'recall-message':
         target.disabled = true;
-        service.recallMessage(target.dataset.friend, id).then(() => { toast('訊息已收回'); render(); }).catch((error) => toast(error.message || '訊息收回失敗，請稍後重試。', 'error'));
+        service.recallMessage(target.dataset.friend, id).then(() => { toast('訊息已收回'); render(); }).catch((error) => toast(error.message || '訊息收回失敗，請稍後重試。', 'error')).finally(() => { if (target.isConnected) target.disabled = false; });
         break;
       case 'emoji-menu': {
         const panel = target.closest('.chat-panel')?.querySelector('[data-emoji-picker]');
