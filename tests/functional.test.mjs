@@ -288,11 +288,11 @@ test('incoming invite cards open a full profile with accept and skip actions', (
   assert.doesNotMatch(appSource.slice(appSource.indexOf('function renderPeerDetails'), appSource.indexOf('const searchFilterLabels')), /renderPeerDetailRow\("外表"/);
 });
 
-test('ended group chats become read-only without claiming scheduled deletion', () => {
+test('ended and cancelled groups disappear from the inbox instead of remaining read-only', () => {
   const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
   const rulesSource = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
-  assert.match(appSource, /活動結束或取消後，群聊轉為唯讀且保留對話。這是前端顯示狀態，不會自動封存或刪除資料。/);
-  assert.match(appSource, /const readOnlyGroup = group && \(group\.status !== 'open' \|\| groupEnded\)/);
+  assert.match(appSource, /const groups = s\.activities\.filter\(\(activity\) => \(activity\.joined \|\| activity\.host === s\.profile\.nickname\) && !activityIsEnded\(activity\)\)/);
+  assert.doesNotMatch(appSource, /唯讀|archive-notice|readOnlyGroup/);
   assert.match(rulesSource, /parentGroup\(\)\.data\.endsAt > request\.time/);
   assert.doesNotMatch(appSource, /活動結束 72 小時後封存，30 天後刪除/);
   assert.doesNotMatch(rulesSource, /scheduledDeletion|deleteAfter|archiveAfter/);
