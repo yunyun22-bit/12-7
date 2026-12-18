@@ -9,7 +9,7 @@ const dormOptions = [['女14舍','女14舍'],['國際學舍','國際學舍'],['�
 const dormGroups = { '中央宿舍': dormOptions.filter(([value]) => value !== '外宿').map(([value]) => value), '其他住宿': ['外宿'] };
 const app = document.querySelector('#app');
 const toastRoot = document.querySelector('#toast-root');
-const APP_VERSION = '1.1.7';
+const APP_VERSION = '1.1.8';
 const SEARCH_PAGE_SIZE = 24;
 let searchResultsVisible = SEARCH_PAGE_SIZE;
 let loadingSearchMore = false;
@@ -19,8 +19,10 @@ let requestTab = 'received';
 let sentInviteStatus = 'pending';
 let choicePickerState = null;
 let choiceParentModalHTML = null;
+let choiceParentModalScroll = null;
 let profileTagPanelState = null;
 let profileTagParentModalHTML = null;
+let profileTagParentModalScroll = null;
 let profileTagPanelTouchY = null;
 let searchFilters = { major: '', year: '', course: [], dorm: '', club: '', interest: [], language: [], availability: [], studentType: '', zodiac: '', mbti: '' };
 let searchKeyword = '';
@@ -1878,7 +1880,7 @@ function modal(title, body, actions = '') {
   markRequiredLabels(root);
 }
 
-function closeModal() { document.querySelector('#modal-root')?.replaceChildren(); choiceParentModalHTML = null; profileTagParentModalHTML = null; profileTagPanelState = null; coursePickerState = null; }
+function closeModal() { document.querySelector('#modal-root')?.replaceChildren(); choiceParentModalHTML = null; choiceParentModalScroll = null; profileTagParentModalHTML = null; profileTagParentModalScroll = null; profileTagPanelState = null; coursePickerState = null; }
 
 function captureModalHTML(root) {
   const clone = root.cloneNode(true);
@@ -1895,11 +1897,34 @@ function captureModalHTML(root) {
   return clone.innerHTML;
 }
 
+function captureModalScroll(root) {
+  const modalElement = root?.querySelector('.modal');
+  return modalElement ? {
+    modal: modalElement.scrollTop,
+    body: modalElement.querySelector(':scope > .modal-body')?.scrollTop || 0
+  } : null;
+}
+
+function restoreModalScroll(root, saved) {
+  if (!root || !saved) return;
+  const restore = () => {
+    const modalElement = root.querySelector('.modal');
+    if (!modalElement) return;
+    modalElement.scrollTop = saved.modal;
+    const body = modalElement.querySelector(':scope > .modal-body');
+    if (body) body.scrollTop = saved.body;
+  };
+  restore();
+  requestAnimationFrame(restore);
+}
+
 function cancelChoicePicker() {
   const root = document.querySelector('#modal-root');
   if (choiceParentModalHTML && root) root.innerHTML = choiceParentModalHTML;
   else closeModal();
+  restoreModalScroll(root, choiceParentModalScroll);
   choiceParentModalHTML = null;
+  choiceParentModalScroll = null;
   choicePickerState = null;
 }
 
@@ -1920,11 +1945,55 @@ function profileTagPanelMarkup() {
   const search = `<label class="profile-tag-panel-search"><span aria-hidden="true">⌕</span><input type="search" data-profile-tag-search value="${esc(state.query)}" placeholder="搜尋此大類標籤" autocomplete="off"><button type="button" data-action="clear-profile-tag-search" aria-label="清除搜尋" ${state.query ? '' : 'hidden'}>×</button></label>`;
   const custom = `<div class="profile-tag-panel-custom"><button type="button" class="profile-tag-custom-toggle" data-action="toggle-profile-tag-custom" aria-expanded="${Boolean(state.customExpanded)}">＋ 自己加</button><div class="profile-tag-custom-form" ${state.customExpanded ? '' : 'hidden'}><label for="profile-tag-custom-input">自己加的標籤</label><div><input id="profile-tag-custom-input" data-profile-tag-custom-input maxlength="40" placeholder="輸入標籤後新增"><button type="button" class="btn soft" data-action="add-profile-tag-custom">新增</button></div></div></div>`;
   const actions = `<div class="profile-tag-panel-footer-actions"><button type="button" class="btn outline" data-action="cancel-profile-tag-panel">取消</button><button type="button" class="btn primary" data-action="apply-profile-tag-panel">完成（已選 ${count}）</button></div>`;
-  modal(`選擇${state.macro === 'interests' ? '興趣' : state.macro === 'appearanceTags' ? '外貌' : '個性'}・${state.majorLabel}`, `<div class="profile-tag-sheet-handle" aria-hidden="true"><span></span></div>${search}${warnings ? `<div class="profile-tag-panel-warnings" aria-live="polite">${warnings}</div>` : ''}<div class="profile-tag-panel-sections">${sections}</div>`, `${custom}${actions}`);
+  modal(`選擇${state.macro === 'interests' ? '興趣' : state.macro === 'appearanceTags' ? '外貌' : '個性'}・${state.majorLabel}`, `<div class="profile-tag-sheet-handle" aria-hidden="true"><span></span></div>${search}<div class="profile-tag-panel-warnings" aria-live="polite">${warnings}</div><div class="profile-tag-panel-sections">${sections}</div>`, `${custom}${actions}`);
   const panel = document.querySelector('#modal-root .modal');
   panel?.classList.add('profile-tag-panel-modal');
   const close = panel?.querySelector(':scope > header .icon-button');
   if (close) close.dataset.action = 'cancel-profile-tag-panel';
+}
+
+function profileTagPanelCounts() {
+  const state = profileTagPanelState;
+  if (!state) return { count: 0, interestTotal: 0 };
+  const selectedValues = [...new Set(state.sections.flatMap((section) => section.selected))];
+  return {
+    count: selectedValues.length,
+    interestTotal: state.macro === 'interests'
+      ? new Set([...(state.interestSelectionsOutsideMajor || []), ...selectedValues]).size
+      : state.interestCount
+  };
+}
+
+function updateProfileTagPanelSummary() {
+  const state = profileTagPanelState;
+  if (!state) return;
+  const { count, interestTotal } = profileTagPanelCounts();
+  document.querySelectorAll('#modal-root [data-action="toggle-profile-tag-option"]').forEach((button) => {
+    const section = state.sections.find((item) => item.key === button.dataset.sectionKey);
+    const selected = Boolean(section?.selected.includes(button.dataset.value));
+    button.classList.toggle('is-selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
+  const selectedCount = document.querySelector('#modal-root .profile-tag-panel-footer-actions [data-action="apply-profile-tag-panel"]');
+  if (selectedCount) selectedCount.textContent = `完成（已選 ${count}）`;
+  const warnings = document.querySelector('#modal-root .profile-tag-panel-warnings');
+  if (warnings) warnings.innerHTML = `${count > 5 ? '<p class="profile-tag-panel-warning">這類超過 5 個，建議精簡；人物卡會較擁擠。</p>' : ''}${state.macro === 'interests' && interestTotal > 15 ? '<p class="profile-tag-panel-warning">興趣超過 15 個，建議精簡；人物卡會較擁擠。</p>' : ''}`;
+}
+
+function renderProfileTagOptionChip(section, value) {
+  const selected = section.selected.includes(value);
+  const searchValue = `${section.label} ${value}`.toLocaleLowerCase();
+  return `<button type="button" class="profile-tag-option-chip ${selected ? 'is-selected' : ''}" data-action="toggle-profile-tag-option" data-section-key="${esc(section.key)}" data-value="${esc(value)}" data-profile-tag-search-value="${esc(searchValue)}" aria-pressed="${selected}">${esc(value)}</button>`;
+}
+
+function addProfileTagOptionToPanel(section, value) {
+  const root = document.querySelector('#modal-root');
+  const sectionElement = [...(root?.querySelectorAll('[data-profile-tag-section]') || [])]
+    .find((element) => element.dataset.profileTagSection === section.key);
+  const cloud = sectionElement?.querySelector('.profile-tag-chip-cloud');
+  if (!cloud) return;
+  cloud.querySelector('.profile-tag-no-options')?.remove();
+  cloud.insertAdjacentHTML('beforeend', renderProfileTagOptionChip(section, value));
 }
 
 function openProfileTagPanel(target) {
@@ -1937,6 +2006,7 @@ function openProfileTagPanel(target) {
   if (!form || !editor || !major || !customOptionsField) return;
   const root = document.querySelector('#modal-root');
   profileTagParentModalHTML = root?.querySelector('.modal') ? captureModalHTML(root) : null;
+  profileTagParentModalScroll = captureModalScroll(root);
   const fields = [...editor.querySelectorAll(`[data-profile-tag-major="${majorId}"]`)];
   const sections = fields.map((field) => ({
     key: field.dataset.profileTagCategory,
@@ -1970,7 +2040,9 @@ function cancelProfileTagPanel() {
   const root = document.querySelector('#modal-root');
   if (profileTagParentModalHTML !== null && root) root.innerHTML = profileTagParentModalHTML;
   else root?.replaceChildren();
+  restoreModalScroll(root, profileTagParentModalScroll);
   profileTagParentModalHTML = null;
+  profileTagParentModalScroll = null;
   profileTagPanelState = null;
 }
 
@@ -1980,14 +2052,16 @@ function applyProfileTagPanel() {
   if (!state || !root) return;
   if (profileTagParentModalHTML !== null) root.innerHTML = profileTagParentModalHTML;
   else root.replaceChildren();
+  restoreModalScroll(root, profileTagParentModalScroll);
   const form = document.querySelector('#profile-form');
-  if (!form) { profileTagParentModalHTML = null; profileTagPanelState = null; return; }
+  if (!form) { profileTagParentModalHTML = null; profileTagParentModalScroll = null; profileTagPanelState = null; return; }
   for (const section of state.sections) updateChoiceField(section.fieldId, section.selected);
   const optionsField = form.querySelector('[data-profile-tag-custom-options]');
   if (optionsField) optionsField.value = JSON.stringify(state.customOptions);
   const editor = form.querySelector(`[data-profile-tag-editor="${state.macro}"]`);
   if (editor) refreshProfileTagEditor(editor);
   profileTagParentModalHTML = null;
+  profileTagParentModalScroll = null;
   profileTagPanelState = null;
 }
 
@@ -2037,14 +2111,20 @@ function profileTagPanelAddCustom() {
   if (!section) return;
   const duplicate = state.sections.find((item) => item.options.includes(value));
   section = duplicate || section;
-  if (!section.options.includes(value)) section.options.push(value);
+  const addOption = !section.options.includes(value);
+  if (addOption) section.options.push(value);
   if (!section.selected.includes(value)) section.selected.push(value);
   state.customOptions[state.macro] ||= {};
   state.customOptions[state.macro][section.key] = [...new Set([...(state.customOptions[state.macro][section.key] || []), value])];
-  input.value = '';
-  state.query = '';
-  profileTagPanelMarkup();
-  document.querySelector('#modal-root [data-profile-tag-custom-input]')?.focus();
+  if (addOption) addProfileTagOptionToPanel(section, value);
+  const search = document.querySelector('#modal-root [data-profile-tag-search]');
+  if (search && search.value) {
+    search.value = '';
+    updateProfileTagPanelSearch(search);
+  }
+  if (input) input.value = '';
+  updateProfileTagPanelSummary();
+  document.querySelector('#modal-root [data-profile-tag-custom-input]')?.focus({ preventScroll: true });
 }
 
 function choicePickerConfig(kind, fieldId) {
@@ -2093,9 +2173,10 @@ function choicePickerConfig(kind, fieldId) {
 
 function choiceLabel(_kind, value) { return value; }
 
-function renderChoiceOption(state, value, category = '') {
+function renderChoiceOption(state, value, category = '', searchText = `${category} ${value}`) {
   const chosen = state.selected.includes(value);
-  return `<button type="button" class="choice-option ${chosen ? 'is-selected' : ''}" data-action="choose-choice-option" data-value="${esc(value)}" aria-pressed="${chosen}"><span>${esc(choiceLabel(state.kind, value))}${category ? `<small class="choice-option-category">${esc(category)}</small>` : ''}</span><span class="choice-check" aria-hidden="true">${chosen ? '✓' : ''}</span></button>`;
+  const searchValue = searchText.normalize('NFKC').toLocaleLowerCase();
+  return `<button type="button" class="choice-option ${chosen ? 'is-selected' : ''}" data-action="choose-choice-option" data-value="${esc(value)}" data-choice-search-value="${esc(searchValue)}" aria-pressed="${chosen}"><span>${esc(choiceLabel(state.kind, value))}${category ? `<small class="choice-option-category">${esc(category)}</small>` : ''}</span><span class="choice-check" aria-hidden="true">${chosen ? '✓' : ''}</span></button>`;
 }
 
 function normalizeChoiceSearchQuery(value) {
@@ -2136,8 +2217,7 @@ function renderChoicePicker() {
     const knownValues = new Set(Object.values(state.groups).flat());
     const customValues = state.allowOther ? state.selected.filter((value) => !knownValues.has(value)) : [];
     const options = [...values, ...customValues].map((value) => {
-      const haystack = `${state.category} ${value}`.toLocaleLowerCase();
-      return renderChoiceOption(state, value).replace('data-value=', `data-choice-search-value="${esc(haystack)}" data-value=`);
+      return renderChoiceOption(state, value, '', `${state.category} ${value}`);
     }).join('');
     const customLabel = state.kind.startsWith('tag-interest') || state.kind.startsWith('interests') ? '興趣' : state.kind.startsWith('tag-personality') ? '個性標籤' : state.kind.startsWith('tag-appearance') ? '外表標籤' : '語言';
     const otherForm = state.allowOther ? `<div class="choice-other-entry"><label for="choice-other-input">在「${esc(state.category)}」新增自訂項目</label><div><input id="choice-other-input" data-choice-other maxlength="40" placeholder="輸入自訂${customLabel}..." autocomplete="off"><button type="button" class="btn soft small" data-action="add-choice-other">＋ 新增</button></div></div>` : '';
@@ -2151,9 +2231,65 @@ function renderChoicePicker() {
 
 function openChoicePicker(kind, fieldId = '') {
   const root = document.querySelector('#modal-root');
-  if (root?.querySelector('.profile-edit-modal')) choiceParentModalHTML = captureModalHTML(root);
+  if (root?.querySelector('.profile-edit-modal')) {
+    choiceParentModalHTML = captureModalHTML(root);
+    choiceParentModalScroll = captureModalScroll(root);
+  }
   choicePickerState = choicePickerConfig(kind, fieldId);
   renderChoicePicker();
+}
+
+function syncChoicePickerSelection() {
+  const state = choicePickerState;
+  const root = document.querySelector('#modal-root');
+  if (!state || !root) return;
+  root.querySelectorAll('[data-action="choose-choice-option"]').forEach((button) => {
+    const selected = state.selected.includes(button.dataset.value);
+    button.classList.toggle('is-selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+    const check = button.querySelector('.choice-check');
+    if (check) check.textContent = selected ? '✓' : '';
+  });
+  root.querySelectorAll('.schedule-cell, .schedule-weekend').forEach((button) => {
+    const selected = state.selected.includes(button.dataset.value);
+    button.classList.toggle('is-selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+    const check = button.matches('.schedule-cell') ? button : button.querySelector('b');
+    if (check) check.textContent = button.matches('.schedule-cell') ? (selected ? '✓' : '') : (selected ? '✓ 已選' : '選擇整天');
+  });
+  let summary = root.querySelector('.choice-selected-summary');
+  if (!state.selected.length) {
+    summary?.remove();
+  } else {
+    const chips = state.selected.map((value) => `<span class="choice-selected-chip">${esc(choiceLabel(state.kind, value))}<button type="button" data-action="remove-choice-value" data-value="${esc(value)}" aria-label="移除${esc(value)}">×</button></span>`).join('');
+    if (!summary) {
+      summary = document.createElement('div');
+      summary.className = 'choice-selected-summary';
+      root.querySelector('.modal-body')?.append(summary);
+    }
+    summary.innerHTML = `<span>已選 ${state.selected.length} 項</span><div class="choice-selected-chips">${chips}</div>`;
+  }
+  const confirm = root.querySelector('[data-action="confirm-choice-picker"]');
+  if (confirm) confirm.textContent = `完成選擇${state.selected.length ? `（${state.selected.length}）` : ''}`;
+}
+
+function ensureChoiceSearchResults() {
+  const state = choicePickerState;
+  const body = document.querySelector('#modal-root .choice-picker-modal .modal-body');
+  if (!state || !body || state.schedule) return null;
+  let results = body.querySelector('.choice-search-results');
+  if (results) return results;
+  const noResults = state.kind === 'major' ? '找不到相關科系' : state.kind.includes('club') ? '找不到相關社團' : '找不到相關選項';
+  results = document.createElement('div');
+  results.className = 'choice-option-list choice-search-results';
+  results.setAttribute('role', 'listbox');
+  results.setAttribute('aria-label', '搜尋所有分類的選項');
+  if (state.multiple) results.setAttribute('aria-multiselectable', 'true');
+  const options = Object.entries(state.groups).flatMap(([category, values]) => values.map((value) => renderChoiceOption(state, value, category))).join('');
+  results.innerHTML = `${options}<p class="choice-empty-category" data-choice-search-empty hidden>${noResults}</p>`;
+  const summary = body.querySelector('.choice-selected-summary');
+  body.insertBefore(results, summary || null);
+  return results;
 }
 
 function updateChoiceField(fieldId, values) {
@@ -2179,7 +2315,9 @@ function applyChoicePicker(values = choicePickerState?.selected || []) {
   if (choiceParentModalHTML) {
     const root = document.querySelector('#modal-root');
     if (root) root.innerHTML = choiceParentModalHTML;
+    restoreModalScroll(root, choiceParentModalScroll);
     choiceParentModalHTML = null;
+    choiceParentModalScroll = null;
     updateChoiceField(state.fieldId, selected);
   } else {
     updateChoiceField(state.fieldId, selected);
@@ -2190,13 +2328,24 @@ function applyChoicePicker(values = choicePickerState?.selected || []) {
 
 function updateChoiceSearch(input) {
   if (!choicePickerState) return;
-  const selectionStart = input.selectionStart;
-  const selectionEnd = input.selectionEnd;
   choicePickerState.query = input.value.trim();
-  renderChoicePicker();
-  const next = document.querySelector('#modal-root [data-choice-search]');
-  next?.focus();
-  if (selectionStart !== null && selectionEnd !== null) next?.setSelectionRange(selectionStart, selectionEnd);
+  const query = normalizeChoiceSearchQuery(choicePickerState.query);
+  const root = document.querySelector('#modal-root');
+  const clear = root?.querySelector('[data-action="clear-choice-search"]');
+  if (clear) clear.hidden = !query;
+  const results = ensureChoiceSearchResults();
+  if (!results) return;
+  results.hidden = !query;
+  root.querySelectorAll('.choice-category-list, .choice-detail-heading, .choice-other-entry, .choice-option-list:not(.choice-search-results), .choice-all-option').forEach((element) => {
+    element.hidden = Boolean(query);
+  });
+  let matches = 0;
+  results.querySelectorAll('[data-action="choose-choice-option"]').forEach((option) => {
+    option.hidden = Boolean(query) && !option.dataset.choiceSearchValue.includes(query);
+    if (!option.hidden) matches++;
+  });
+  const empty = results.querySelector('[data-choice-search-empty]');
+  if (empty) empty.hidden = !query || matches > 0;
 }
 
 
@@ -2516,22 +2665,30 @@ async function handleAction(action, target) {
         if (!choicePickerState) break;
         const value = target.dataset.value;
         if (choicePickerState.visual || !choicePickerState.multiple) applyChoicePicker([value]);
-        else if (choicePickerState.selected.includes(value)) { choicePickerState.selected = choicePickerState.selected.filter((x) => x !== value); renderChoicePicker(); }
+        else if (choicePickerState.selected.includes(value)) { choicePickerState.selected = choicePickerState.selected.filter((x) => x !== value); syncChoicePickerSelection(); }
         else if (choicePickerState.maxSelected && choicePickerState.selected.length >= choicePickerState.maxSelected) toast(`最多選擇 ${choicePickerState.maxSelected} 個主打標籤`, 'error');
-        else { choicePickerState.selected = [...choicePickerState.selected, value]; renderChoicePicker(); }
+        else { choicePickerState.selected = [...choicePickerState.selected, value]; syncChoicePickerSelection(); }
         break;
       }
       case 'confirm-choice-picker': applyChoicePicker(); break;
       case 'cancel-choice-picker': cancelChoicePicker(); break;
-      case 'remove-choice-value': if (choicePickerState) { choicePickerState.selected = choicePickerState.selected.filter((value) => value !== target.dataset.value); renderChoicePicker(); } break;
+      case 'remove-choice-value': if (choicePickerState) { choicePickerState.selected = choicePickerState.selected.filter((value) => value !== target.dataset.value); syncChoicePickerSelection(); } break;
       case 'add-choice-other': {
         const input = document.querySelector('#modal-root [data-choice-other]');
         const value = input?.value.trim();
         if (!value || !choicePickerState) break;
-        if (!choicePickerState.selected.includes(value)) choicePickerState.selected.push(value);
-        choicePickerState.query = '';
-        renderChoicePicker();
-        document.querySelector('#modal-root [data-choice-other]')?.focus();
+        const state = choicePickerState;
+        if (!state.selected.includes(value)) state.selected.push(value);
+        if (state.category && !Object.values(state.groups).some((values) => values.includes(value))) {
+          state.groups = { ...state.groups, [state.category]: [...(state.groups[state.category] || []), value] };
+          const list = document.querySelector('#modal-root .choice-option-list:not(.choice-search-results)');
+          const empty = list?.querySelector('.choice-empty-category');
+          empty?.remove();
+          list?.insertAdjacentHTML('beforeend', renderChoiceOption(state, value));
+        }
+        if (input) input.value = '';
+        syncChoicePickerSelection();
+        document.querySelector('#modal-root [data-choice-other]')?.focus({ preventScroll: true });
         break;
       }
       case 'clear-choice': {
@@ -2768,14 +2925,16 @@ async function handleAction(action, target) {
         if (!section) break;
         const value = target.dataset.value;
         section.selected = section.selected.includes(value) ? section.selected.filter((item) => item !== value) : [...section.selected, value];
-        profileTagPanelMarkup();
+        updateProfileTagPanelSummary();
         break;
       }
       case 'toggle-profile-tag-custom': {
         if (!profileTagPanelState) break;
         profileTagPanelState.customExpanded = !profileTagPanelState.customExpanded;
-        profileTagPanelMarkup();
-        if (profileTagPanelState.customExpanded) document.querySelector('#modal-root [data-profile-tag-custom-input]')?.focus();
+        target.setAttribute('aria-expanded', String(profileTagPanelState.customExpanded));
+        const customForm = document.querySelector('#modal-root .profile-tag-custom-form');
+        if (customForm) customForm.hidden = !profileTagPanelState.customExpanded;
+        if (profileTagPanelState.customExpanded) document.querySelector('#modal-root [data-profile-tag-custom-input]')?.focus({ preventScroll: true });
         break;
       }
       case 'add-profile-tag-custom': profileTagPanelAddCustom(); break;

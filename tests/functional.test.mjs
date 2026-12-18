@@ -247,6 +247,21 @@ test('avatar editor offers eight original image roles without labels and the six
   assert.match(appSource, /preview\.outerHTML = `<div class="theme-grid"/);
 });
 
+test('tag pickers update selection and search in place while preserving modal scroll', () => {
+  const appSource = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  const profileToggle = appSource.slice(appSource.indexOf("case 'toggle-profile-tag-option'"), appSource.indexOf("case 'toggle-profile-tag-custom'"));
+  const choiceToggle = appSource.slice(appSource.indexOf("case 'choose-choice-option'"), appSource.indexOf("case 'confirm-choice-picker'"));
+  const searchUpdater = appSource.slice(appSource.indexOf('function updateChoiceSearch'), appSource.indexOf('function showProfile'));
+  assert.match(profileToggle, /updateProfileTagPanelSummary\(\)/);
+  assert.doesNotMatch(profileToggle, /profileTagPanelMarkup\(\)/);
+  assert.match(choiceToggle, /syncChoicePickerSelection\(\)/);
+  assert.doesNotMatch(choiceToggle, /renderChoicePicker\(\)/);
+  assert.match(searchUpdater, /ensureChoiceSearchResults\(\)/);
+  assert.doesNotMatch(searchUpdater, /renderChoicePicker\(\)/);
+  assert.match(appSource, /restoreModalScroll\(root, profileTagParentModalScroll\)/);
+  assert.match(appSource, /restoreModalScroll\(root, choiceParentModalScroll\)/);
+});
+
 test('mock discovery contains 100 unique, varied candidate profiles', () => {
   const candidates = initialState.candidates;
   assert.equal(candidates.length, 100);
